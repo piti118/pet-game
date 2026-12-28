@@ -20,7 +20,7 @@ import {
 } from './catalog.js';
 import { advance, dayOf, now } from './clock.js';
 import { $, clamp, esc } from './dom.js';
-import { BASIC, allPacks, canPlay, getPack, levelName } from './exercises.js';
+import { BASIC, allPacks, canPlay, getPack, levelName, stages } from './exercises.js';
 import { install, isInstalled, isPhone, onInstallable } from './install.js';
 import { Money } from './money.js';
 import { RIGHT_NEEDED, REST_MS, WRONG_ALLOWED, newPuzzle, restLeft } from './puzzle.js';
@@ -63,7 +63,8 @@ let who = 'kid',
   Q = null,
   resetting = false;
 const levelIn = (pack) => S.levels[pack] || 1,
-  titleOf = (t) => esc((t.lv ? levelName(t.pack, t.lv) : getPack(t.pack)?.title) || 'Lesson');
+  titleOf = (t) => esc((t.lv ? levelName(t.pack, t.lv) : getPack(t.pack)?.title) || 'Lesson'),
+  isPuzzles = (t) => !!getPack(t.pack)?.stage;
 const left = () => S.tasks.filter((t) => !t.done && canPlay(t)).length,
   has = (k) => S.own.includes(k),
   pet = () => PETS[S.cur].n,
@@ -214,7 +215,13 @@ World.on({
     if (t && !t.lv && x.lv) S.levels[t.pack] = x.lv;
     save();
   },
+  met(look) {
+    if (trying || S.met.includes(look)) return;
+    S.met.push(look);
+    save();
+  },
   lesson(x) {
+    if (trying) return tried();
     const t = S.tasks.find((t) => t.id === C);
     C = null;
     tab = 'desk';
@@ -257,6 +264,7 @@ World.on({
     closing();
   },
   home() {
+    if (trying) return tried();
     C = null;
     render();
   },
@@ -275,12 +283,9 @@ const trail = () => {
 };
 const desk = () => {
   const l = left();
-  return `<div class="page"><h1>${S.tasks.length ? (l ? `${l} ${l === 1 ? 'lesson' : 'lessons'} today` : 'Lessons all done!') : 'No lessons today'}</h1>${trail()}${S.tasks.map((t) => `<button class="job ${t.done ? 'done' : ''}" data-a="lesson:${t.id}" ${t.done || !canPlay(t) ? 'disabled' : ''}>${ICON.math}<span><b>${titleOf(t)}</b>${!canPlay(t) ? 'Not on this phone' : t.done ? 'Done!' : t.i ? `${t.n - t.i} more to make` : `${t.n} treats to make`}</span>${t.done ? '<span class="pts">✓</span>' : coins(t.pts)}</button>`).join('') || p('A rest day. The trail waits for you.')}<h2>Did one of these? Tell a grown-up</h2><div class="habits kid">${S.habits.map((h) => `<button data-a="tell:${h.id}">${ICON[h.ic]}${esc(h.name)}${coins(h.pts)}${h.n ? '<i>✓</i>' : ''}</button>`).join('')}</div></div>`;
+  return `<div class="page"><h1>${S.tasks.length ? (l ? `${l} ${l === 1 ? 'lesson' : 'lessons'} today` : 'Lessons all done!') : 'No lessons today'}</h1>${trail()}${S.tasks.map((t) => `<button class="job ${t.done ? 'done' : ''}" data-a="lesson:${t.id}" ${t.done || !canPlay(t) ? 'disabled' : ''}>${ICON.math}<span><b>${titleOf(t)}</b>${!canPlay(t) ? 'Not on this phone' : t.done ? 'Done!' : t.i ? `${t.n - t.i} more to do` : `${t.n} ${isPuzzles(t) ? `puzzles, ${esc(getPack(t.pack).stage)}` : 'treats to make'}`}</span>${t.done ? '<span class="pts">✓</span>' : coins(t.pts)}</button>`).join('') || p('A rest day. The trail waits for you.')}<h2>Did one of these? Tell a grown-up</h2><div class="habits kid">${S.habits.map((h) => `<button data-a="tell:${h.id}">${ICON[h.ic]}${esc(h.name)}${coins(h.pts)}${h.n ? '<i>✓</i>' : ''}</button>`).join('')}</div></div>`;
 };
-const lesson = (id) => {
-  const t = S.tasks.find((t) => t.id === id);
-  if (!t || t.done || !canPlay(t)) return;
-  C = id;
+const startMath = (t, more) =>
   play('math', {
     n: t.n,
     i: t.i,
@@ -288,9 +293,25 @@ const lesson = (id) => {
     lv: t.lv,
     auto: levelIn(t.pack),
     levels: getPack(t.pack).levels,
-    friend: guest(),
-    fill: S.trail / 7,
+    mix: getPack(t.pack).mix,
+    met: [...S.met],
+    ...more,
   });
+const lesson = (id) => {
+  const t = S.tasks.find((t) => t.id === id);
+  if (!t || t.done || !canPlay(t)) return;
+  C = id;
+  startMath(t, { friend: guest(), fill: S.trail / 7 });
+};
+/* A parent tries one question of the lesson they are choosing. It earns nothing and saves nothing. */
+let trying = false;
+const tryOut = () => {
+  trying = true;
+  startMath({ ...D, n: 1, i: 0, stars: 0 }, { met: [] });
+};
+const tried = () => {
+  trying = false;
+  render();
 };
 /* All of today's lessons done: one more day on the trail. */
 const stamp = () => {
@@ -613,22 +634,41 @@ const habit = () =>
   open(
     `<h1>${B.id ? 'Edit habit' : 'New habit'}</h1><div class="f"><label for="hname">What did she do?</label><input id="hname" maxlength="30" value="${esc(B.name)}" placeholder="Fed the cat" autocomplete="off"></div><div class="chips ic">${PICS.map((k) => `<button data-a="hic:${k}" aria-label="${k} picture" aria-pressed="${B.ic === k}">${ICON[k]}</button>`).join('')}</div><div style="display:grid;justify-content:center">${step('hp', Money.face(B.pts))}</div><button class="go" data-a="hsave">Save</button><div class="row">${B.id ? '<button class="go alt" data-a="hdel">Remove</button>' : ''}${back}</div>`,
   );
+const lessonName = (t) => {
+  const pack = getPack(t.pack);
+  if (!pack) return 'Not on this phone';
+  return esc(
+    pack.stage ? `${pack.stage} ${t.lv ? levelName(t.pack, t.lv) : pack.title}` : levelName(t.pack, t.lv),
+  );
+};
+/* What a level is about, for a parent. Each grade has four, A to D. */
+const STAGE_NOTE = {
+  '': 'Counting, adding and sharing up to 16.',
+  '1C': 'Second half of grade 1. Numbers to 100.',
+  '1D': 'End of grade 1. Past 100, measuring, clocks and logic.',
+  '2A': 'Start of grade 2. Place value, the number line and bigger sums.',
+  '2B': 'Towards the middle of grade 2. Taking away, secret numbers and harder logic.',
+};
 const lessons = () =>
   D
     ? draft()
-    : `<div class="page"><h1>${left() ? `${left()} to do today` : S.tasks.length ? 'All done today' : 'No lessons set'}</h1>${S.tasks.map((t) => `<div class="job ${t.done ? 'done' : ''}">${ICON.math}<span><b>${esc(levelName(t.pack, t.lv) || 'Not on this phone')}</b>${t.n} questions, ${t.rep ? 'every day' : 'today only'}${t.done ? '. Done' : ''}</span>${coins(t.pts)}<div class="row"><button class="go alt" data-a="draft:${t.id}" ${canPlay(t) ? '' : 'disabled'}>Edit</button><button class="go alt" data-a="del:${t.id}">Remove</button></div></div>`).join('')}<button class="go" data-a="draft:0">Add a lesson</button><h2>7-day trail: day ${S.trail}</h2><p class="note">Finishing the day's lessons adds a day. Did she do them on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}</div>`;
+    : `<div class="page"><h1>${left() ? `${left()} to do today` : S.tasks.length ? 'All done today' : 'No lessons set'}</h1>${S.tasks.map((t) => `<div class="job ${t.done ? 'done' : ''}">${ICON.math}<span><b>${lessonName(t)}</b>${t.n} questions, ${t.rep ? 'every day' : 'today only'}${t.done ? '. Done' : ''}</span>${coins(t.pts)}<div class="row"><button class="go alt" data-a="draft:${t.id}" ${canPlay(t) ? '' : 'disabled'}>Edit</button><button class="go alt" data-a="del:${t.id}">Remove</button></div></div>`).join('')}<button class="go" data-a="draft:0">Add a lesson</button><h2>7-day trail: day ${S.trail}</h2><p class="note">Finishing the day's lessons adds a day. Did she do them on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}</div>`;
 const draft = () => {
   const d = D;
-  return `<div class="page"><h1>${d.id ? 'Edit lesson' : 'Add a lesson'}</h1><div class="f"><h2>Which lesson?</h2><div class="chips">${allPacks()
-    .flatMap((pack) =>
-      [0, ...pack.levels.map((_, i) => i + 1)].map(
-        (i) =>
-          `<button data-a="lv:${pack.id}:${i}" aria-pressed="${d.pack === pack.id && d.lv === i}">${esc(levelName(pack.id, i))}</button>`,
-      ),
-    )
-    .join(
-      '',
-    )}</div><p class="note">${d.lv ? 'The game makes new questions each time and checks the answers.' : `Gets harder or easier by itself. She is at: ${esc(levelName(d.pack, levelIn(d.pack)).toLowerCase())}.`}</p></div><div class="f"><h2>How many questions?</h2><div class="chips">${[3, 5, 10].map((n) => `<button data-a="num:${n}" aria-pressed="${d.n === n}">${n}</button>`).join('')}</div></div><div class="f"><h2>She earns</h2>${step('pts', Money.face(d.pts))}<p class="note">A normal day of food, soap and light costs about ${Money.text(dayCost())}.</p></div><div class="f"><h2>When?</h2><div class="chips"><button data-a="rep:0" aria-pressed="${!d.rep}">Today only</button><button data-a="rep:1" aria-pressed="${d.rep}">Every day</button></div></div><button class="go" data-a="save">${d.id ? 'Save' : 'Put it on her desk'}</button><button class="go alt" data-a="drop">Back</button></div>`;
+  const pack = getPack(d.pack);
+  const chip = (action, on, text) => `<button data-a="${action}" aria-pressed="${on}">${esc(text)}</button>`;
+  const topics = allPacks().filter((p) => p.stage === pack.stage);
+  return `<div class="page"><h1>${d.id ? 'Edit lesson' : 'Add a lesson'}</h1><div class="f"><h2>Level</h2><div class="chips">${stages()
+    .map((s) => chip(`stage:${s}`, s === pack.stage, s || 'First steps'))
+    .join('')}</div><p class="note">${STAGE_NOTE[pack.stage] || ''}</p></div>${
+    topics.length > 1
+      ? `<div class="f"><h2>Topic</h2><div class="chips">${topics.map((p) => chip(`lv:${p.id}:0`, p === pack, p.title)).join('')}</div><p class="note">${esc(pack.about)}</p></div>`
+      : ''
+  }${
+    pack.mix
+      ? ''
+      : `<div class="f"><h2>Which kind?</h2><div class="chips">${[{}, ...pack.levels].map((_, i) => chip(`lv:${pack.id}:${i}`, d.lv === i, levelName(pack.id, i))).join('')}</div><p class="note">${d.lv ? 'The game makes new questions each time and checks the answers.' : `Gets harder or easier by itself. She is at: ${esc(levelName(d.pack, levelIn(d.pack)).toLowerCase())}.`}</p></div>`
+  }<button class="go alt" data-a="try">Try one yourself</button><div class="f"><h2>How many questions?</h2><div class="chips">${[3, 5, 10].map((n) => `<button data-a="num:${n}" aria-pressed="${d.n === n}">${n}</button>`).join('')}</div></div><div class="f"><h2>She earns</h2>${step('pts', Money.face(d.pts))}<p class="note">A normal day of food, soap and light costs about ${Money.text(dayCost())}.</p></div><div class="f"><h2>When?</h2><div class="chips"><button data-a="rep:0" aria-pressed="${!d.rep}">Today only</button><button data-a="rep:1" aria-pressed="${d.rep}">Every day</button></div></div><button class="go" data-a="save">${d.id ? 'Save' : 'Put it on her desk'}</button><button class="go alt" data-a="drop">Back</button></div>`;
 };
 const dayCost = () => Math.round(S.price.berry * 2 + S.price.soap / 5 + S.price.power / 5);
 const prices = () =>
@@ -992,6 +1032,11 @@ const A = {
     D.i = D.stars = 0;
     render();
   },
+  stage(s) {
+    if (getPack(D.pack).stage === s) return;
+    A.lv(allPacks().find((pack) => pack.stage === s).id, 0);
+  },
+  try: tryOut,
   num(n) {
     D.n = +n;
     D.i = D.stars = 0;

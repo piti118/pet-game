@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "puzzle-1d-mix",
+  "title": "A bit of everything",
+  "about": "A different kind of puzzle each time, from every topic of this level.",
+  "language": "en",
+  "stage": "1D",
+  "tags": ["math", "puzzles", "1d", "mix"],
+  "mix": ["puzzle-1d-numbers", "puzzle-1d-measure", "puzzle-1d-solve"]
+}

@@ -17,21 +17,22 @@ Node 22 or newer. There is nothing to install.
 
 ```sh
 npm start        # play the source at http://localhost:8000 (no offline copy)
-npm test         # saves, time, PIN puzzle and exercise packs
+npm test         # saves, time, PIN puzzle, exercise packs and every puzzle's answers
 npm run preview  # the built game, with the offline copy
 ```
 
 `tests/browser/run.mjs` plays the built game in a phone-sized Chromium. It needs Playwright on your machine.
 
-| Where                 | What                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| `site/src/app.js`     | Every screen, and what each tap does                                                 |
-| `site/src/world/`     | The 3D pets, their clothes and the care games                                        |
-| `site/src/state.js`   | What a save looks like, and how old ones are upgraded                                |
-| `site/src/storage.js` | Keeping the save on the phone, spare copies and backup codes                         |
-| `site/src/catalog.js` | Pets, items, prices and recipes                                                      |
-| `site/exercises/`     | Lessons, as [exercise packs](site/exercises/README.md): data, separate from the game |
-| `site/sw.js`          | The offline copy. `scripts/build.mjs` gives it the list of files                     |
+| Where                 | What                                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| `site/src/app.js`     | Every screen, and what each tap does                                                                |
+| `site/src/world/`     | The 3D pets, their clothes and the care games                                                       |
+| `site/src/puzzles/`   | The rules of every puzzle: making one, checking it, giving help. The boards are in `world/board.js` |
+| `site/src/state.js`   | What a save looks like, and how old ones are upgraded                                               |
+| `site/src/storage.js` | Keeping the save on the phone, spare copies and backup codes                                        |
+| `site/src/catalog.js` | Pets, items, prices and recipes                                                                     |
+| `site/exercises/`     | Lessons, as [exercise packs](site/exercises/README.md): data, separate from the game                |
+| `site/sw.js`          | The offline copy. `scripts/build.mjs` gives it the list of files                                    |
 
 ## Release
 

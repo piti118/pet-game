@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "id": "puzzle-1c-compare",
+  "title": "Which is more?",
+  "about": "Order numbers and sums to 100, and make two sides equal.",
+  "language": "en",
+  "stage": "1C",
+  "tags": ["math", "puzzles", "1c", "comparing", "ordering", "equal"],
+  "levels": [
+    {
+      "name": "Small to big",
+      "type": "order",
+      "form": "number",
+      "numbers": [10, 99],
+      "cards": 4
+    },
+    {
+      "name": "Make both sides the same",
+      "type": "equation",
+      "template": "_ + _ = _ + _",
+      "numbers": [1, 9],
+      "extra": 1
+    },
+    {
+      "name": "Sums in order",
+      "type": "order",
+      "form": "sum",
+      "numbers": [6, 20],
+      "cards": 3
+    },
+    {
+      "name": "Which side is bigger?",
+      "type": "equation",
+      "template": "_ + ? > _ + ?",
+      "numbers": [1, 12],
+      "shown": [1, 12],
+      "extra": 1
+    },
+    {
+      "name": "Same on both sides",
+      "type": "equation",
+      "template": "? + _ = ? + _",
+      "numbers": [1, 15],
+      "shown": [5, 30],
+      "extra": 1
+    },
+    {
+      "name": "Sums and take aways in order",
+      "type": "order",
+      "form": "mixed",
+      "numbers": [11, 30],
+      "cards": 4
+    }
+  ]
+}

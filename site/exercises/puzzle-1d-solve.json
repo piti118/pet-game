@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "id": "puzzle-1d-solve",
+  "title": "Think it through",
+  "about": "Clues, routes and mystery numbers. Less counting, more thinking.",
+  "language": "en",
+  "stage": "1D",
+  "tags": ["math", "puzzles", "1d", "problem solving", "logic"],
+  "levels": [
+    {
+      "name": "Three in a row",
+      "type": "lineup",
+      "friends": 3
+    },
+    {
+      "name": "Berry walk",
+      "type": "path",
+      "rule": "visit",
+      "size": 4,
+      "steps": [6, 10]
+    },
+    {
+      "name": "Mystery number",
+      "type": "mystery",
+      "numbers": [10, 60],
+      "cards": 6,
+      "clues": ["more", "less", "tens", "ones"],
+      "count": 2
+    },
+    {
+      "name": "Four in a row",
+      "type": "lineup",
+      "friends": 4
+    },
+    {
+      "name": "Sum walk",
+      "type": "path",
+      "rule": "sum",
+      "size": 3,
+      "steps": [4, 6],
+      "numbers": [1, 5]
+    },
+    {
+      "name": "Harder mystery number",
+      "type": "mystery",
+      "numbers": [10, 99],
+      "cards": 8,
+      "clues": ["more", "less", "tens", "ones", "up", "down"],
+      "count": 3
+    }
+  ]
+}

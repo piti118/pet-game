@@ -1,0 +1,363 @@
+/* A wrong answer key would teach her the wrong thing. So every built-in puzzle level is asked many times, and each
+   answer is judged a second time here, from what she sees on the screen, without using the game's own checking. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { BASIC, allPacks, checkPack, getPack, isPuzzle, levelName, stages } from '../site/src/exercises.js';
+import { PUZZLES, lookOf, makePuzzle, play, usesTiles } from '../site/src/puzzles/index.js';
+import { clueText } from '../site/src/puzzles/boards.js';
+import { loadBuiltInPacks } from './packs.mjs';
+
+loadBuiltInPacks();
+
+/* The same questions on every run, so a failure can be looked into. */
+const seeded = (seed) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const LEVELS = allPacks()
+  .filter((pack) => !pack.mix)
+  .flatMap((pack) => pack.levels.filter(isPuzzle).map((level) => [`${pack.id}: ${level.name}`, level]));
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+const permutations = (list) =>
+  list.length < 2
+    ? [list]
+    : list.flatMap((x, i) => permutations([...list.slice(0, i), ...list.slice(i + 1)]).map((r) => [x, ...r]));
+
+/* What the tiles say once they are placed, read from their labels. */
+const shown = (q, at) => q.cells.map((c) => (c.slot === undefined ? c.t : q.tiles[at[c.slot]].t));
+const calculate = (text) => {
+  assert.match(text, /^[\d +\-()]+$/);
+  return Function(`return ${text.replace(/\b0+(\d)/g, '$1')}`)();
+};
+const truth = (text) => {
+  const bits = text.split(/ ([=<>]) /);
+  for (let i = 1; i < bits.length; i += 2) {
+    const [a, b] = [calculate(bits[i - 1]), calculate(bits[i + 1])];
+    if (!(bits[i] === '=' ? a === b : bits[i] === '<' ? a < b : a > b)) return false;
+  }
+  return true;
+};
+const totals = (q) => q.parts.map((p) => p.total);
+const isTrueClue = (row, { rule, a, b }) => {
+  const [i, j] = [row.indexOf(a), row.indexOf(b)];
+  return {
+    first: i === 0,
+    last: i === row.length - 1,
+    left: i < j,
+    next: i - j === 1 || j - i === 1,
+    apart: i - j > 1 || j - i > 1,
+  }[rule];
+};
+/* Does the sequence follow its rule? */
+const follows = {
+  step: (n) => n.every((x, i) => i < 2 || x - n[i - 1] === n[1] - n[0]),
+  grow: (n) => n.every((x, i) => i < 2 || x - n[i - 1] === n[i - 1] - n[i - 2] + 1),
+  two: (n) => n.every((x, i) => i < 2 || x === n[i - 1] + n[i - 2]),
+  double: (n) => n.every((x, i) => !i || x === 2 * n[i - 1]),
+};
+const repeats = (list) =>
+  [1, 2, 3, 4].some((size) => list.every((x, i) => i < size || x === list[i - size]) && size < list.length);
+
+const JUDGE = {
+  grid: (q, at) => {
+    const n = shown(q, at).map(Number);
+    const rows = Array.from({ length: q.size }, (_, r) => sum(n.slice(r * q.size, (r + 1) * q.size)));
+    const columns = Array.from({ length: q.size }, (_, c) => sum(n.filter((_, i) => i % q.size === c)));
+    return [...rows, ...columns].join() === totals(q).join();
+  },
+  tower: (q, at) => {
+    const n = shown(q, at).map(Number);
+    const rows = Array.from({ length: q.rows }, (_, r) =>
+      n.slice((r * (r + 1)) / 2, ((r + 1) * (r + 2)) / 2),
+    );
+    return rows.slice(0, -1).every((row, r) =>
+      row.every((x, i) => {
+        const [a, b] = [rows[r + 1][i], rows[r + 1][i + 1]];
+        return x === (q.op === 'add' ? a + b : Math.max(a, b) - Math.min(a, b));
+      }),
+    );
+  },
+  corners: (q, at) => {
+    const n = shown(q, at).map(Number);
+    return n.every((a, i) => {
+      const b = n[(i + 1) % n.length];
+      return totals(q)[i] === (q.op === 'add' ? a + b : Math.max(a, b) - Math.min(a, b));
+    });
+  },
+  equation: (q, at) => {
+    const n = shown(q, at);
+    return truth(q.tokens.map((t) => t.op || (t.cells ? t.cells.map((c) => n[c]).join('') : t.n)).join(' '));
+  },
+  pattern: (q, at) => {
+    const n = shown(q, at);
+    return q.rule === 'shapes' ? repeats(n) : follows[q.rule](n.map(Number));
+  },
+  order: (q, at) => {
+    const n = shown(q, at).map(calculate);
+    const key = q.to === null ? n : n.map((x) => Math.abs(x - q.to));
+    return key.every((x, i) => !i || (q.down ? key[i - 1] > x : key[i - 1] < x));
+  },
+  secret: (q, at) => {
+    const n = shown(q, at).map(Number);
+    return q.parts.every(
+      (p) =>
+        calculate(p.cells.map((c, i) => `${i ? (p.signs?.[i] < 0 ? '-' : '+') : ''} ${n[c]}`).join(' ')) ===
+        p.total,
+    );
+  },
+  lineup: (q, at) => {
+    const row = at.map((t) => q.tiles[t].v);
+    return q.parts.every((clue) => isTrueClue(row, clue));
+  },
+  basket: (q, on) => sum(q.cards.filter((_, i) => on[i])) === q.total,
+  mystery: (q, on) => q.cards.every((n, i) => on[i] !== q.clues.every((c) => saysTrue(clueText(c), n))),
+  path: (q, way) => {
+    const at = way.map((c) => [c % q.size, (c - (c % q.size)) / q.size]);
+    const oneByOne = at.every(([x, y], i) => !i || (x - at[i - 1][0]) ** 2 + (y - at[i - 1][1]) ** 2 === 1);
+    if (!oneByOne || new Set(way).size < way.length || way[0] !== q.start || way.at(-1) !== q.end)
+      return false;
+    if (q.rule === 'sum') return sum(way.map((c) => q.cells[c])) === q.total;
+    if (q.rule === 'skip') return way.every((c, i) => q.cells[c] === q.cells[q.start] + i * q.by);
+    return (
+      way.length === q.steps + 1 &&
+      q.berries.every((c) => way.includes(c)) &&
+      q.puddles.every((c) => !way.includes(c))
+    );
+  },
+  blocks: (q, [h, t, o]) => h * 100 + t * 10 + o === q.total && (!q.count || h + t + o === q.count),
+  hops: (q, way) => q.start + sum(way) === q.target && way.length <= q.most,
+  clock: (q, now) => {
+    const time = play.ask(q).match(/(\d+):(\d\d)/);
+    const later = play.ask(q).match(/Show (?:(\d+) hours?)?(?: and )?(?:(\d+) minutes)? later/);
+    const from = (time[1] % 12) * 60 + +time[2];
+    return now === (from + (later ? (+later[1] || 0) * 60 + (+later[2] || 0) : 0)) % 720;
+  },
+  ribbon: (q, end) => {
+    const [, n, way] = play.ask(q).match(/(\d+) (long|longer|shorter)\b/);
+    const long = way === 'long' ? +n : q.other.length + (way === 'longer' ? +n : -n);
+    return end - q.from === long;
+  },
+  spot: (q, tick) => {
+    const n = play.ask(q).match(/\d+/g).map(Number);
+    return q.start + tick * q.unit === sum(n) / n.length;
+  },
+};
+/* Reads a clue the way a person would. */
+const saysTrue = (text, n) => {
+  const d = Array.from(String(n), Number);
+  const x = +text.match(/\d+/)?.[0];
+  if (text.startsWith('More')) return n > x;
+  if (text.startsWith('Less')) return n < x;
+  if (text.startsWith('Digits add')) return sum(d) === x;
+  if (text.startsWith('Digits go up')) return d.join() === [...new Set(d)].sort().join();
+  if (text.startsWith('Digits go down')) return d.join() === [...new Set(d)].sort().reverse().join();
+  const place = { hundred: 3, ten: 2, one: 1 }[text.split(' ')[1].replace(/s$/, '')];
+  assert.ok(place, text);
+  return (d.at(-place) || 0) === x;
+};
+
+const shuffled = (list, random) => {
+  const left = [...list];
+  return list.map(() => left.splice(Math.floor(random() * left.length), 1)[0]);
+};
+/* What she might leave on the board: something at random, or the answer with one thing changed. */
+const attempt = (q, random) => {
+  const any = (n) => Math.floor(random() * n);
+  if (usesTiles(q.kind))
+    return shuffled(
+      q.tiles.map((_, i) => i),
+      random,
+    ).slice(0, q.answer.length);
+  switch (q.kind) {
+    case 'basket':
+    case 'mystery':
+      return q.cards.map((_, i) => (any(4) ? q.answer[i] : !q.answer[i]));
+    case 'path': {
+      const way = [q.start];
+      for (let i = 0; i < 40 && way.at(-1) !== q.end; i++) {
+        const c = way.at(-1);
+        const next = [c % q.size && c - 1, (c + 1) % q.size && c + 1, c - q.size, c + q.size].filter(
+          (x) =>
+            Number.isInteger(x) &&
+            x >= 0 &&
+            x < q.size ** 2 &&
+            !way.includes(x) &&
+            Math.abs(x - c) in { 1: 1, [q.size]: 1 },
+        );
+        if (!next.length) break;
+        way.push(next[any(next.length)]);
+      }
+      return way;
+    }
+    case 'blocks':
+      return q.answer.map((n) => Math.max(0, n + any(3) - 1));
+    case 'hops':
+      return Array.from({ length: 1 + any(q.most) }, () => q.sizes[any(q.sizes.length)] * (any(2) ? 1 : -1));
+    case 'clock':
+      return (any(720 / q.snap) * q.snap) % 720;
+    default:
+      return Math.max(q.from ?? 0, q.answer + any(5) - 2);
+  }
+};
+
+test('every kind of puzzle is used, and has a judge', () => {
+  assert.deepEqual(Object.keys(JUDGE).sort(), Object.keys(PUZZLES).sort());
+  assert.deepEqual(new Set(LEVELS.map(([, level]) => level.type)), new Set(Object.keys(PUZZLES)));
+});
+
+for (const [name, level] of LEVELS)
+  test(name, () => {
+    const random = seeded(name.length * 7919);
+    const keys = new Set();
+    for (let i = 0; i < 400; i++) {
+      const q = makePuzzle(level.type, level, random);
+      const what = () => JSON.stringify(q);
+      keys.add(what());
+      assert.ok(play.right(q, q.answer), `the answer is refused: ${what()}`);
+      assert.ok(JUDGE[q.kind](q, q.answer), `the answer is wrong: ${what()}`);
+      assert.ok(!play.right(q, play.start(q)), `solved before she starts: ${what()}`);
+      assert.doesNotMatch(play.ask(q) + play.how(q) + lookOf(q), /undefined|null|NaN/);
+      for (let j = 0; j < 8; j++) {
+        const state = attempt(q, random);
+        assert.equal(play.right(q, state), JUDGE[q.kind](q, state), `${JSON.stringify(state)} in ${what()}`);
+        if (!play.right(q, state)) assert.doesNotMatch(play.tell(q, state), /undefined|null|NaN/, what());
+        // Help must always reach an answer, from wherever she is.
+        let now = state;
+        for (let k = 0; k < 40 && !play.right(q, now); k++) now = play.help(q, now);
+        assert.ok(play.right(q, now), `help never arrives from ${JSON.stringify(state)} in ${what()}`);
+      }
+    }
+    assert.ok(keys.size >= 10, `only ${keys.size} different questions`);
+  });
+
+const questions = (kind, count = 300) => {
+  const random = seeded(42);
+  return LEVELS.filter(([, level]) => level.type === kind).flatMap(([, level]) =>
+    Array.from({ length: count }, () => makePuzzle(kind, level, random)),
+  );
+};
+
+test('friends in a row: the clues leave exactly one way to stand', () => {
+  for (const q of questions('lineup')) {
+    const ways = permutations(q.tiles.map((t) => t.v)).filter((row) =>
+      q.parts.every((c) => isTrueClue(row, c)),
+    );
+    assert.equal(ways.length, 1, JSON.stringify(q));
+  }
+});
+
+test('secret numbers: only one set of numbers works, even beyond the tiles', () => {
+  for (const q of questions('secret', 60)) {
+    const n = q.cells.length;
+    let ways = 0;
+    const tryAll = (vals) => {
+      if (vals.length < n) {
+        for (let v = 0; v <= 24; v++) tryAll([...vals, v]);
+        return;
+      }
+      if (q.parts.every((p) => sum(p.cells.map((c, i) => vals[c] * (p.signs?.[i] ?? 1))) === p.total)) ways++;
+    };
+    tryAll([]);
+    assert.equal(ways, 1, JSON.stringify(q));
+  }
+});
+
+test('mystery number: one number is left, and every clue is needed', () => {
+  for (const q of questions('mystery')) {
+    const left = (clues) => q.cards.filter((n) => clues.every((c) => saysTrue(clueText(c), n))).length;
+    assert.equal(left(q.clues), 1);
+    for (const clue of q.clues) assert.ok(left(q.clues.filter((c) => c !== clue)) > 1, JSON.stringify(q));
+  }
+});
+
+test('patterns: no other tile would do', () => {
+  for (const q of questions('pattern')) {
+    const all = q.tiles.map((_, i) => i);
+    const fill = (at) =>
+      at.length === q.answer.length
+        ? [at]
+        : all.filter((i) => !at.includes(i)).flatMap((i) => fill([...at, i]));
+    const right = new Set(
+      fill([])
+        .filter((at) => JUDGE.pattern(q, at))
+        .map((at) => shown(q, at).join()),
+    );
+    assert.equal(right.size, 1, JSON.stringify(q));
+  }
+});
+
+test('hops: there is no shorter way than the paws she gets', () => {
+  for (const q of questions('hops', 100)) {
+    const all = q.sizes.flatMap((h) => [h, -h]);
+    let places = new Set([q.start]);
+    for (let n = 1; n < q.most; n++) {
+      places = new Set([...places].flatMap((at) => all.map((h) => at + h)));
+      assert.ok(!places.has(q.target), `${n} hops are enough: ${JSON.stringify(q)}`);
+    }
+  }
+});
+
+test('a mix borrows every level of its packs and has no level to choose', () => {
+  const mix = getPack('puzzle-1c-mix');
+  const parts = ['add', 'compare', 'patterns'].flatMap((topic) => getPack(`puzzle-1c-${topic}`).levels);
+  assert.deepEqual(mix.levels, parts);
+  assert.equal(levelName(mix.id, 0), 'All kinds, mixed');
+  assert.equal(checkPack({ format: 1, id: 'x', title: 'X', mix: ['nowhere'] }), null);
+  assert.equal(checkPack({ format: 1, id: 'x', title: 'X', mix: [mix.id] }), null, 'no mix of a mix');
+});
+
+test('packs load whatever order the files arrive in', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (file) => {
+    await new Promise((done) => setTimeout(done, file.includes('mix') ? 0 : 20));
+    return {
+      ok: true,
+      json: async () => JSON.parse(readFileSync(new URL(`../site/${file}`, import.meta.url))),
+    };
+  });
+  // A fresh copy of the module, with no packs in it yet.
+  const fresh = await import('../site/src/exercises.js?empty');
+  assert.equal(fresh.allPacks().length, 0);
+  await fresh.loadPacks();
+  assert.equal(fresh.allPacks().length, allPacks().length);
+});
+
+test('parents find every puzzle by level, then topic', () => {
+  assert.deepEqual(stages(), ['', '1C', '1D', '2A', '2B']);
+  for (const stage of stages().slice(1)) {
+    const packs = allPacks().filter((pack) => pack.stage === stage);
+    assert.equal(packs.length, 4);
+    assert.equal(new Set(packs.map((pack) => pack.title)).size, 4);
+    for (const pack of packs) assert.ok(pack.about && pack.tags.includes(stage.toLowerCase()), pack.id);
+  }
+  assert.equal(getPack(BASIC).stage, '');
+});
+
+test('puzzle levels that make no sense are refused', () => {
+  const refused = (level) =>
+    assert.equal(
+      checkPack({ format: 1, id: 'x', title: 'X', levels: [{ name: 'Bad', ...level }] }),
+      null,
+      JSON.stringify(level),
+    );
+  refused({ type: 'grid', size: 9, numbers: [1, 9] });
+  refused({ type: 'grid', size: 3, numbers: [1, 4] });
+  refused({ type: 'tower', numbers: [1, 9], shown: 6 });
+  refused({ type: 'equation', template: 'alert(1)', numbers: [1, 9] });
+  refused({ type: 'equation', template: '_ + _ = ! + 1', numbers: [1, 9] });
+  refused({ type: 'equation', template: '_ + _', numbers: [1, 9] });
+  // Fine on paper, but no numbers can make it true.
+  refused({ type: 'equation', template: '? + _ = _', numbers: [1, 9], shown: [100, 200] });
+  refused({ type: 'pattern', rule: 'shapes', length: 99 });
+  refused({ type: 'basket', numbers: [1, 9], cards: 4, take: 4 });
+  refused({ type: 'mystery', numbers: [10, 99], clues: ['constructor', 'tens'] });
+  refused({ type: 'path', rule: 'sum', size: 40, steps: [4, 5], numbers: [1, 5] });
+  refused({ type: 'hops', start: [1, 9], hops: [1, 7], moves: [2, 3] });
+  refused({ type: 'clock', step: 7 });
+  refused({ type: 'ribbon', length: [1, 99] });
+  refused({ type: 'spot', start: [-1, 4] });
+  refused({ type: 'blocks', numbers: [0, 5000] });
+  refused({ type: 'lineup', friends: 6 });
+});

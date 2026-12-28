@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "id": "puzzle-2a-places",
+  "title": "Place value",
+  "about": "What each digit is worth, and different ways to build one number.",
+  "language": "en",
+  "stage": "2A",
+  "tags": ["math", "puzzles", "2a", "place value", "digits", "hundreds"],
+  "levels": [
+    {
+      "name": "Cards that build a number",
+      "type": "basket",
+      "places": true,
+      "numbers": [1, 9],
+      "take": 3
+    },
+    {
+      "name": "Swap blocks",
+      "type": "blocks",
+      "numbers": [120, 599],
+      "swaps": [1, 2]
+    },
+    {
+      "name": "Digit detective",
+      "type": "mystery",
+      "numbers": [100, 599],
+      "cards": 8,
+      "clues": ["hundreds", "tens", "ones", "digits"],
+      "count": 2
+    },
+    {
+      "name": "Hundreds, tens and ones hops",
+      "type": "hops",
+      "start": [100, 700],
+      "hops": [1, 10, 100],
+      "moves": [3, 5],
+      "way": "any"
+    },
+    {
+      "name": "Digit cards in order",
+      "type": "equation",
+      "template": "__ < __ < __",
+      "extra": 0
+    },
+    {
+      "name": "Harder digit detective",
+      "type": "mystery",
+      "numbers": [100, 999],
+      "cards": 9,
+      "clues": ["hundreds", "tens", "ones", "digits", "up", "down"],
+      "count": 3
+    },
+    {
+      "name": "Hop past the hundred",
+      "type": "hops",
+      "start": [80, 500],
+      "hops": [1, 10, 100],
+      "moves": [3, 5],
+      "way": "any",
+      "back": true
+    }
+  ]
+}

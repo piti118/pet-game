@@ -1,22 +1,34 @@
 /* Exercises come in packs: data in a fixed format (see exercises/README.md), checked here before use.
    The rest of the game only knows a pack's id and a level number. */
+import { pick, range } from './puzzles/fields.js';
+import { PUZZLES, makePuzzle } from './puzzles/index.js';
+
 export const BASIC = 'basic-math';
-const BUILT_IN = ['basic-math.json'];
+/* A mix comes after the packs it is made of. */
+export const BUILT_IN = [
+  'basic-math',
+  'puzzle-1c-add',
+  'puzzle-1c-compare',
+  'puzzle-1c-patterns',
+  'puzzle-1d-numbers',
+  'puzzle-1d-measure',
+  'puzzle-1d-solve',
+  'puzzle-2a-places',
+  'puzzle-2a-compare',
+  'puzzle-2a-add',
+  'puzzle-2b-take',
+  'puzzle-2b-expressions',
+  'puzzle-2b-solve',
+  'puzzle-1c-mix',
+  'puzzle-1d-mix',
+  'puzzle-2a-mix',
+  'puzzle-2b-mix',
+];
 const TRAYS = [10, 20];
 
 const packs = new Map();
 
 const text = (value, max) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null);
-/* A range must hold at least two numbers, or the same question would come up every time. */
-const range = (value, low, high) =>
-  Array.isArray(value) &&
-  value.length === 2 &&
-  value.every(Number.isInteger) &&
-  value[0] >= low &&
-  value[1] <= high &&
-  value[0] < value[1]
-    ? [value[0], value[1]]
-    : null;
 
 const checkPlates = (list) => {
   if (!Array.isArray(list) || !list.length || list.length > 4) return null;
@@ -48,23 +60,49 @@ const TYPES = {
     return plates && { plates };
   },
 };
+export const isPuzzle = (level) => Object.hasOwn(PUZZLES, level.type);
+const checkPuzzle = (name, level) => {
+  const fields = PUZZLES[level.type].check(level);
+  // Numbers can be fine one by one and still leave no puzzle to make.
+  return fields && makePuzzle(level.type, fields) ? { name, type: level.type, ...fields } : null;
+};
 const checkLevel = (level) => {
   const name = text(level?.name, 30);
+  if (name && isPuzzle(level)) return checkPuzzle(name, level);
   const tray = level?.tray ?? TRAYS[0];
   if (!name || !Object.hasOwn(TYPES, level.type) || !TRAYS.includes(tray)) return null;
   const fields = TYPES[level.type](level, tray);
   return fields && { name, type: level.type, tray, dots: level.dots === true, ...fields };
 };
 
+/* A mix has no levels of its own: it borrows all levels of the packs it names. */
+const mixedLevels = (ids) =>
+  Array.isArray(ids) &&
+  ids.length &&
+  ids.length <= 6 &&
+  ids.every((id) => packs.has(id) && !packs.get(id).mix)
+    ? ids.flatMap((id) => packs.get(id).levels)
+    : [];
+
 /** A clean copy of a pack holding only what the game understands, or null if anything needed is wrong. */
 export const checkPack = (raw) => {
   const title = text(raw?.title, 30);
-  if (raw?.format !== 1 || !title || !/^[a-z0-9-]{1,60}$/.test(raw.id) || !Array.isArray(raw.levels))
+  const mix = raw?.mix !== undefined;
+  if (raw?.format !== 1 || !title || !/^[a-z0-9-]{1,60}$/.test(raw.id) || !(mix || Array.isArray(raw.levels)))
     return null;
-  const levels = raw.levels.map(checkLevel);
-  if (!levels.length || levels.length > 20 || levels.includes(null)) return null;
+  const levels = mix ? mixedLevels(raw.mix) : raw.levels.map(checkLevel);
+  if (!levels.length || (!mix && levels.length > 20) || levels.includes(null)) return null;
   const tags = (Array.isArray(raw.tags) ? raw.tags : []).map((tag) => text(tag, 30)).filter(Boolean);
-  return { id: raw.id, title, language: text(raw.language, 12) || 'en', tags: tags.slice(0, 20), levels };
+  return {
+    id: raw.id,
+    title,
+    language: text(raw.language, 12) || 'en',
+    tags: tags.slice(0, 20),
+    stage: text(raw.stage, 12) || '',
+    about: text(raw.about, 120) || '',
+    mix,
+    levels,
+  };
 };
 
 /** Make a pack available. Returns false if it isn't a proper pack. */
@@ -73,23 +111,32 @@ export const addPack = (raw) => {
   if (pack) packs.set(pack.id, pack);
   return !!pack;
 };
-export const loadPacks = () =>
-  Promise.all(
-    BUILT_IN.map(async (file) => {
-      const answer = await fetch(`exercises/${file}`);
-      if (!answer.ok || !addPack(await answer.json())) throw new Error(`Exercise pack ${file} did not load`);
+export const loadPacks = async () => {
+  const files = await Promise.all(
+    BUILT_IN.map(async (name) => {
+      const answer = await fetch(`exercises/${name}.json`);
+      return answer.ok ? answer.json() : null;
     }),
   );
+  // Files arrive in any order, but a mix needs its packs to be there first.
+  files.forEach((raw, i) => {
+    if (!addPack(raw)) throw new Error(`Exercise pack ${BUILT_IN[i]} did not load`);
+  });
+};
 export const allPacks = () => [...packs.values()];
 export const getPack = (id) => packs.get(id);
+/** The packs without a stage are the first steps. */
+export const stages = () => [...new Set(allPacks().map((pack) => pack.stage))];
 
 /* A lesson is { pack, lv, ... }. Level 0 means the game picks the level that fits her. */
 export const canPlay = (lesson) =>
   !!packs.get(lesson.pack) && lesson.lv <= packs.get(lesson.pack).levels.length;
-export const levelName = (id, lv) => (lv ? packs.get(id)?.levels[lv - 1]?.name : 'Fits her level');
+export const levelName = (id, lv) => {
+  if (!lv) return packs.get(id)?.mix ? 'All kinds, mixed' : 'Fits her level';
+  return packs.get(id)?.levels[lv - 1]?.name;
+};
 
 /* ---------- Questions ---------- */
-const pick = ([low, high], random) => low + Math.floor(random() * (high - low + 1));
 const pickPlates = (plates, random) => {
   let left = random() * plates.reduce((sum, p) => sum + p.weight, 0);
   return plates.find((p) => (left -= p.weight) < 0) || plates[0];
@@ -120,4 +167,19 @@ export const makeQuestion = (level, lastN = null, random = Math.random) => {
   do question = MAKE[level.type](level, random);
   while (question.n === lastN && ++tries < 20);
   return { kind: level.type, cap: level.tray, plates: 0, pile: 0, ...question };
+};
+
+/* Puzzles she just had don't come back soon, not even in the next lesson. */
+const recent = [];
+export const nextPuzzle = (level, random = Math.random) => {
+  let q;
+  let tries = 0;
+  let key;
+  do {
+    q = makePuzzle(level.type, level, random) || q;
+    key = JSON.stringify(q);
+  } while (recent.includes(key) && ++tries < 20);
+  recent.push(key);
+  if (recent.length > 40) recent.shift();
+  return q;
 };

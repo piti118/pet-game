@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": "puzzle-1d-numbers",
+  "title": "Numbers past 100",
+  "about": "Hundreds, tens and ones, and trading a ten for ten ones.",
+  "language": "en",
+  "stage": "1D",
+  "tags": ["math", "puzzles", "1d", "place value", "hundreds"],
+  "levels": [
+    {
+      "name": "Build it with blocks",
+      "type": "blocks",
+      "numbers": [101, 399]
+    },
+    {
+      "name": "Tens past 100",
+      "type": "pattern",
+      "rule": "step",
+      "start": [6, 18],
+      "step": [1, 2],
+      "times": 10,
+      "length": 6,
+      "blanks": 2,
+      "extra": 1
+    },
+    {
+      "name": "Swap a ten",
+      "type": "blocks",
+      "numbers": [21, 99],
+      "swaps": [0, 1]
+    },
+    {
+      "name": "Big hops",
+      "type": "hops",
+      "start": [80, 300],
+      "hops": [1, 10, 100],
+      "moves": [2, 4],
+      "way": "any"
+    },
+    {
+      "name": "Biggest first",
+      "type": "order",
+      "form": "number",
+      "numbers": [100, 999],
+      "cards": 4,
+      "down": true
+    },
+    {
+      "name": "Swap big blocks",
+      "type": "blocks",
+      "numbers": [110, 399],
+      "swaps": [0, 1]
+    },
+    {
+      "name": "Cards that build a number",
+      "type": "basket",
+      "places": true,
+      "numbers": [1, 9],
+      "take": 3
+    }
+  ]
+}
