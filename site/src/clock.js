@@ -1,0 +1,47 @@
+/* What time does to a save: needs fade, and a new day resets lessons and moves the 7-day trail. */
+import { canPlay } from './exercises.js';
+
+const DAY = 864e5;
+const HOUR = 36e5;
+const FADE_PER_HOUR = { eat: 5, wash: 3.5, play: 5, sleep: 4, brush: 3 };
+const LOWEST = 10;
+
+/** Now, plus any days a parent skipped while testing. */
+export const now = (S) => Date.now() + S.shift * DAY;
+/** The local calendar day as a number, so a new day starts at midnight where the phone is. */
+export const dayOf = (t) => Math.floor((t - new Date(t).getTimezoneOffset() * 6e4) / DAY);
+
+const moveTrail = (S, day) => {
+  const missed = S.tasks.some(canPlay) ? day - S.last - 1 : 0;
+  if (missed <= 0) {
+    S.last = Math.max(S.last, day - 1);
+    return '';
+  }
+  if (missed === 1 && S.quilt) {
+    S.quilt = false;
+    S.last = day - 1;
+    return 'One day missed. The trail is safe this time';
+  }
+  S.lost = S.trail;
+  S.trail = 0;
+  S.quilt = true;
+  return 'A new trail starts today';
+};
+
+/** Bring a save up to time t. Returns something to tell her, or ''. */
+export const advance = (S, t) => {
+  const day = dayOf(t);
+  const hours = S.seen ? Math.max(0, (t - S.seen) / HOUR) : 0;
+  S.seen = t;
+  for (const k in FADE_PER_HOUR) S.need[k] = Math.max(LOWEST, S.need[k] - FADE_PER_HOUR[k] * hours);
+  if (!S.day) S.day = S.last = day;
+  if (day <= S.day) return '';
+  S.day = day;
+  S.stock.power = Math.max(0, S.stock.power - 1);
+  const news = S.trail ? moveTrail(S, day) : '';
+  S.tasks = S.tasks
+    .filter((task) => task.rep || !task.done)
+    .map((task) => (task.rep ? { ...task, done: false, i: 0, stars: 0 } : task));
+  for (const habit of S.habits) habit.n = 0;
+  return news || 'A new day';
+};

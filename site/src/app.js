@@ -1,0 +1,1231 @@
+/* The app around the pet: home, desk, shop, market and the parent side. The pet itself lives in world/. */
+import { ICON, OBJ, WALL } from './art.js';
+import {
+  AISLES,
+  BATCH,
+  COOK,
+  FOOD,
+  FRIEND_GIFT,
+  GIFTS,
+  ITEMS,
+  KINDS,
+  PARTS,
+  PETS,
+  UNIT,
+  WANTS,
+  costOf,
+  lower,
+  nameOf,
+  slotOf,
+} from './catalog.js';
+import { advance, dayOf, now } from './clock.js';
+import { $, clamp, esc } from './dom.js';
+import { BASIC, allPacks, canPlay, getPack, levelName } from './exercises.js';
+import { install, isInstalled, isPhone, onInstallable } from './install.js';
+import { Money } from './money.js';
+import { RIGHT_NEEDED, REST_MS, WRONG_ALLOWED, newPuzzle, restLeft } from './puzzle.js';
+import { KEY, createStorage, fromCode, toCode } from './storage.js';
+import { checkForUpdate, offlineReady } from './updates.js';
+import { VERSION } from './version.js';
+import { World } from './world/index.js';
+
+/* ---------- The save ---------- */
+const storage = createStorage(window.localStorage);
+const loaded = storage.load();
+const S = loaded.state;
+// True once another window has saved, or a backup was put back: this window's copy is then out of date.
+let stale = false;
+const save = () => {
+  if (!stale) storage.save(S);
+};
+const today = () => dayOf(now(S));
+let news = loaded.recovered ? 'Her last save was damaged, so an earlier copy is back' : '';
+const clock = () => {
+  news = advance(S, now(S)) || news;
+  save();
+};
+
+/* ---------- Bits every screen uses ---------- */
+const big = (k) => ICON[k].replace('class="p"', 'class="big"'),
+  coins = Money.html;
+let who = 'kid',
+  tab = 'home',
+  aisle = 'food',
+  sheet = false,
+  D = null,
+  B = null,
+  edit = false,
+  pin = '',
+  first = '',
+  tt = 0,
+  line = '',
+  C = null,
+  Q = null,
+  resetting = false;
+const levelIn = (pack) => S.levels[pack] || 1,
+  titleOf = (t) => esc((t.lv ? levelName(t.pack, t.lv) : getPack(t.pack)?.title) || 'Lesson');
+const left = () => S.tasks.filter((t) => !t.done && canPlay(t)).length,
+  has = (k) => S.own.includes(k),
+  pet = () => PETS[S.cur].n,
+  total = () => S.paid.reduce((a, p) => a + p.pts, 0),
+  stamped = () => (S.trail > 0 && S.last === today()) || S.stampedDay === today();
+const toast = (m) => {
+  const t = $('toast');
+  t.textContent = m;
+  t.hidden = false;
+  t.className = sheet ? 'up' : '';
+  clearTimeout(tt);
+  tt = setTimeout(() => {
+    t.hidden = true;
+  }, 2600);
+};
+const open = (h) => {
+    if (!sheet) $('toast').hidden = true;
+    sheet = true;
+    $('sheet').innerHTML = `<div role="dialog" aria-modal="true">${h}</div>`;
+    $('sheet').hidden = false;
+  },
+  close = () => {
+    sheet = false;
+    $('sheet').hidden = true;
+    $('sheet').innerHTML = '';
+  };
+const back = '<button class="go alt" data-a="close">Back</button>',
+  mid = (...h) => `<div class="mid" style="display:grid;gap:8px">${h.join('')}</div>`,
+  p = (t) => `<p style="font-weight:500">${t}</p>`;
+const step = (a, v) =>
+  `<div class="step"><button data-a="${a}:-1" aria-label="Less">−</button><b>${v}</b><button data-a="${a}:1" aria-label="More">+</button></div>`;
+
+/* ---------- Home ---------- */
+const WANT = {
+  eat: "I'm hungry!",
+  wash: 'Bath time?',
+  play: "Let's play!",
+  sleep: "I'm sleepy...",
+  brush: 'I feel itchy!',
+};
+const need = () => {
+    const [k, v] = Object.entries(S.need).sort((a, b) => a[1] - b[1])[0];
+    return v < 55 ? k : null;
+  },
+  talk = () =>
+    line ||
+    (S.stock.power ? WANT[need()] : "It's dark in here!") ||
+    (left() ? 'Shall we do a lesson?' : 'I love today!');
+const meals = () => FOOD.reduce((a, k) => a + S.stock[k], S.stock.treat);
+const obj = (k, css, label, v, n) =>
+  `<button class="obj" data-a="use:${k}" style="${css}" aria-label="${label}, ${Math.round(v)} percent${n === null ? '' : `, ${n} left`}">${k === 'brush' ? ICON.brush : OBJ[k]}<span class="tag ${v < 50 ? 'low' : ''}">${label}<u style="--v:${v}%"></u>${n === null ? '' : `<em class="${n ? '' : 'zero'}">${n}</em>`}</span></button>`;
+const home =
+  () => `<button class="obj" data-a="use:lamp" style="left:50%;top:-6px;width:84px;margin-left:-42px" aria-label="Electricity, ${S.stock.power} days left"><svg viewBox="0 0 92 84" aria-hidden="true"><path d="M46 0v28" stroke="#4a2030" stroke-width="4"/>${S.stock.power ? '<circle cx="46" cy="66" r="18" fill="#fff3b0"/>' : ''}<path d="M18 66c0-24 12-40 28-40s28 16 28 40z" fill="#f2a900"/><path d="M56 28c12 6 18 20 18 38H60c2-14 0-28-4-38z" fill="#d98a00"/></svg><span class="tag">Light<em class="${S.stock.power ? '' : 'zero'}">${S.stock.power}</em></span></button>
+${obj('brush', 'left:5%;top:7%;width:18%;max-width:74px', 'Scratch', S.need.brush, null)}${obj('fridge', 'left:4%;top:31%;width:21%;max-width:96px', 'Food', S.need.eat, meals())}${obj('tub', 'right:3%;top:39%;width:28%;max-width:126px', 'Bath', S.need.wash, S.stock.soap + S.stock.rain)}
+<div id="say2">${talk()}</div>${obj('chest', 'left:3%;bottom:2.500%;width:25%;max-width:110px', 'Toys', S.need.play, null)}${obj('bed', 'right:3%;bottom:2.500%;width:26%;max-width:116px', 'Sleep', S.need.sleep, null)}`;
+const empty = (what, word, place, free) => {
+  const can = S.pts >= S.price[what];
+  return (
+    mid(
+      big(what),
+      `<h1>No ${word} left</h1>`,
+      p(
+        can
+          ? `You have enough ${Money.set.sign ? 'money' : 'coins'} to get some.`
+          : 'Do a lesson to earn some.',
+      ),
+    ) +
+    `<button class="go" data-a="${can ? 'shop:' + place : 'tab:desk'}">${can ? ICON.shop + 'Go to the Shop' : ICON.desk + 'Go to the Desk'}</button>${free || ''}${back}`
+  );
+};
+const wardrobe = () => {
+  const mine = S.own.filter((k) => slotOf(k) !== 'room');
+  return mine.length
+    ? `<h2>Dress up</h2><div class="pick">${mine.map((k) => `<button data-a="wear:${k}" class="${S.wear[slotOf(k)] === k ? 'on' : ''}">${ICON[k]}${nameOf(k)}</button>`).join('')}</div>`
+    : '';
+};
+const use = (k) => {
+  World.tap();
+  if (k === 'fridge')
+    return meals() || S.basics
+      ? play('feed', { food: { ...S.stock }, basics: S.basics })
+      : open(empty('berry', 'food', 'food'));
+  if (k === 'tub') {
+    const soap = S.stock.rain ? 'rain' : S.stock.soap ? 'soap' : '';
+    if (soap) return play('bath', { soap });
+    return open(
+      empty(
+        'soap',
+        'soap',
+        'home',
+        S.basics ? `<button class="go alt" data-a="rinse">${ICON.water}Just water, free</button>` : '',
+      ),
+    );
+  }
+  if (k === 'brush') return play('pet');
+  if (k === 'bed') return play('sleep');
+  if (k === 'chest')
+    return open(
+      `<h1>What shall we play?</h1><div class="pick"><button data-a="stars">${ICON.star}Star jump<small>Free</small></button><button data-a="${S.stock.bubbles ? 'bubbles' : 'item:bubbles'}">${ICON.bubbles}Bubbles<small>${S.stock.bubbles ? S.stock.bubbles + ' left' : 'At the Shop'}</small></button></div>${wardrobe()}${back}`,
+    );
+  open(
+    S.stock.power
+      ? mid(
+          big('power'),
+          `<h1>Light for ${S.stock.power} more ${S.stock.power === 1 ? 'day' : 'days'}</h1>`,
+          p('Each day uses one.'),
+        ) + `<button class="go" data-a="shop:home">${ICON.shop}Get more</button>${back}`
+      : empty('power', 'electricity', 'home'),
+  );
+};
+/* Hand the screen to a care game. World calls back when something is used or finished. */
+const play = (k, o) => {
+  close();
+  $('ui').className = 'off';
+  World.pause(false);
+  World.play(k, o);
+};
+const GAIN = { bath: 'wash', play: 'play', sleep: 'sleep', pet: 'brush' };
+World.on({
+  bite(f) {
+    if (f !== 'plain' && S.stock[f] > 0) S.stock[f]--;
+    S.need.eat = Math.min(100, S.need.eat + (f === 'plain' ? 12 : 28));
+    save();
+  },
+  soap() {
+    const k = S.stock.rain ? 'rain' : 'soap';
+    if (S.stock[k] > 0) S.stock[k]--;
+    C = 'soap';
+    save();
+  },
+  done(k) {
+    const n = GAIN[k];
+    if (k === 'cook' && S.batch) {
+      S.batch.cooked = true;
+      S.batch.n = BATCH;
+    }
+    if (n) S.need[n] = k === 'bath' && C !== 'soap' ? Math.min(100, S.need[n] + 35) : 100;
+    if (World.mode() === 'wand' && S.stock.bubbles > 0) S.stock.bubbles--;
+    C = null;
+    save();
+  },
+  order(x) {
+    const t = S.tasks.find((t) => t.id === C);
+    if (t) {
+      t.i = x.i;
+      t.stars = x.stars;
+    }
+    if (t && !t.lv && x.lv) S.levels[t.pack] = x.lv;
+    save();
+  },
+  lesson(x) {
+    const t = S.tasks.find((t) => t.id === C);
+    C = null;
+    tab = 'desk';
+    render();
+    if (!t || t.done) return;
+    const extra = x.stars >= t.n ? 2 : 0;
+    t.done = true;
+    S.pts += t.pts + extra;
+    save();
+    render();
+    bump();
+    open(
+      mid(
+        ICON.star.replace('class="p"', 'class="big"'),
+        `<h1>You earned ${coins(t.pts)}</h1>`,
+        p(extra ? `And ${coins(2)} extra: every one right the first time.` : 'You kept going to the end.'),
+      ) + '<button class="go" data-a="earned">Great!</button>',
+    );
+  },
+  sold(x) {
+    const z = S.stall,
+      b = S.batch;
+    S.pts += x.got;
+    z.got += x.got;
+    z.sold += x.n;
+    z.served++;
+    b.n = Math.max(0, b.n - x.n);
+    if (x.right && ++S.good >= 4) {
+      S.good = 0;
+      S.sell = Math.min(3, S.sell + 1);
+    }
+    if (x.helped) S.good = 0;
+    save();
+  },
+  served(x) {
+    S.stall.served = x.served;
+    save();
+  },
+  closed() {
+    closing();
+  },
+  home() {
+    C = null;
+    render();
+  },
+});
+
+/* ---------- Desk ---------- */
+const guest = () => (S.pets.includes(S.friend) ? KINDS.find((k) => !S.pets.includes(k)) : S.friend);
+/* Each friend sends its own present. Moko has none, so it brings the one from a pet a parent moved in. */
+const presentFor = (g) =>
+  [FRIEND_GIFT[g], ...S.pets.map((k) => FRIEND_GIFT[k])]
+    .slice(0, g === 'moko' ? undefined : 1)
+    .find((k) => k && !has(k));
+const trail = () => {
+  const g = guest();
+  return `<div class="trail" role="img" aria-label="${S.trail} of 7 days">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<i class="${n <= S.trail ? 'ok' : n === S.trail + 1 && !stamped() ? 'now' : ''}">${n === 7 ? (g ? `<img src="${World.FACE[g + 0]}" alt="">` : ICON.gift) : n <= S.trail ? ICON.paw : n === 3 && g ? ICON.gift : n}</i>`).join('')}</div>`;
+};
+const desk = () => {
+  const l = left();
+  return `<div class="page"><h1>${S.tasks.length ? (l ? `${l} ${l === 1 ? 'lesson' : 'lessons'} today` : 'Lessons all done!') : 'No lessons today'}</h1>${trail()}${S.tasks.map((t) => `<button class="job ${t.done ? 'done' : ''}" data-a="lesson:${t.id}" ${t.done || !canPlay(t) ? 'disabled' : ''}>${ICON.math}<span><b>${titleOf(t)}</b>${!canPlay(t) ? 'Not on this phone' : t.done ? 'Done!' : t.i ? `${t.n - t.i} more to make` : `${t.n} treats to make`}</span>${t.done ? '<span class="pts">✓</span>' : coins(t.pts)}</button>`).join('') || p('A rest day. The trail waits for you.')}<h2>Did one of these? Tell a grown-up</h2><div class="habits kid">${S.habits.map((h) => `<button data-a="tell:${h.id}">${ICON[h.ic]}${esc(h.name)}${coins(h.pts)}${h.n ? '<i>✓</i>' : ''}</button>`).join('')}</div></div>`;
+};
+const lesson = (id) => {
+  const t = S.tasks.find((t) => t.id === id);
+  if (!t || t.done || !canPlay(t)) return;
+  C = id;
+  play('math', {
+    n: t.n,
+    i: t.i,
+    stars: t.stars,
+    lv: t.lv,
+    auto: levelIn(t.pack),
+    levels: getPack(t.pack).levels,
+    friend: guest(),
+    fill: S.trail / 7,
+  });
+};
+/* All of today's lessons done: one more day on the trail. */
+const stamp = () => {
+  if (stamped() || !S.tasks.some(canPlay) || left()) return false;
+  S.trail++;
+  S.last = S.stampedDay = today();
+  S.lost = 0;
+  return true;
+};
+const cheer = () => {
+  if (!stamp()) {
+    render();
+    return;
+  }
+  const g = guest();
+  if (S.trail >= 7) {
+    S.trail = 0;
+    S.quilt = true;
+    if (g) {
+      S.pets.push(g);
+      S.cur = g;
+      S.friend = KINDS.find((k) => !S.pets.includes(k)) || g;
+      save();
+      tab = 'home';
+      render();
+      play('meet', { kind: g });
+      return;
+    }
+    S.pts += 30;
+    render();
+    open(
+      mid(big('gift'), '<h1>7 days in a row!</h1>', `<h2>${coins(30)} extra</h2>`) +
+        '<button class="go" data-a="close">Yay!</button>',
+    );
+    return;
+  }
+  const k = S.trail === 3 && g ? presentFor(g) : null;
+  if (k) {
+    S.own.push(k);
+    S.wear[slotOf(k)] = k;
+    render();
+    open(
+      mid(big(k), '<h1>Day 3 present!</h1>', `<h2>${nameOf(k)}</h2>`) +
+        '<button class="go" data-a="show">Put it on</button>',
+    );
+    return;
+  }
+  if (S.trail === 5) {
+    S.pts += 10;
+    render();
+    open(
+      mid(big('gift'), '<h1>Day 5 present!</h1>', `<h2>${coins(10)}</h2>`) +
+        '<button class="go" data-a="close">Yay!</button>',
+    );
+    return;
+  }
+  render();
+  toast(`All lessons done. Day ${S.trail}!`);
+};
+const friends = () => {
+  const g = guest();
+  open(
+    `<h1>Friends</h1><div class="pick">${KINDS.map((k) => {
+      const own = S.pets.includes(k);
+      return `<button data-a="${own ? 'pet' : 'invite'}:${k}" class="${S.cur === k ? 'on' : ''}"><img class="face" src="${World.FACE[k + (own ? 1 : 0)]}" alt="">${own ? PETS[k].n : 'Who is it?'}<small>${own ? (S.cur === k ? 'Here now' : 'Come here') : k === g ? 'Coming on day 7' : 'Invite'}</small></button>`;
+    }).join('')}</div>${back}`,
+  );
+};
+
+/* ---------- Shop ---------- */
+const state = (k) => {
+  const s = slotOf(k);
+  return s === 'room' ? S.room === k : S.wear[s] === k;
+};
+const shop = () => {
+  const g = S.goal && !has(S.goal) ? S.goal : null,
+    more = g ? S.price[g] - S.pts : 0,
+    row = Object.entries(ITEMS)
+      .filter(([, v]) => v[2] === aisle)
+      .map((x) => x[0])
+      .concat(aisle === 'wear' ? Object.keys(GIFTS).filter(has) : []);
+  return `<div class="page">${g ? `<button class="save" data-a="item:${g}" style="text-align:left">${ICON[g]}<b>${more <= 0 ? `You can get the ${lower(g)}!` : `${Money.text(more)} more for the ${lower(g)}`}</b><u style="--v:${Math.min(100, (S.pts / S.price[g]) * 100)}%"></u></button>` : ''}<div class="aisle">${Object.entries(
+    AISLES,
+  )
+    .map(
+      ([k, n]) =>
+        `<button class="${k === 'magic' ? 'magic' : ''}" data-a="aisle:${k}" aria-pressed="${aisle === k}">${n}</button>`,
+    )
+    .join('')}</div><div class="shelf">${row
+    .map((k) => {
+      const own = has(k),
+        q = ITEMS[k]?.[3];
+      return `<button data-a="${own ? 'wear' : 'item'}:${k}" class="${own ? (state(k) ? 'on' : '') : S.pts < S.price[k] ? 'short' : ''} ${aisle === 'magic' ? 'magic' : ''}">${ICON[k]}<b>${nameOf(k)}</b>${own ? `<small>${state(k) ? (slotOf(k) === 'room' ? 'Here now' : 'Wearing') : slotOf(k) === 'room' ? 'Use it' : 'Put on'}</small>` : coins(S.price[k])}${q ? `<small>${q}${UNIT[k] ? ' ' + UNIT[k] : ''}, ${S.stock[k]} at home</small>` : ''}</button>`;
+    })
+    .join('')}</div></div>`;
+};
+const item = (k) => {
+  const q = ITEMS[k][3],
+    c = S.price[k];
+  open(
+    mid(
+      big(k),
+      `<h1>${nameOf(k)}</h1>`,
+      coins(c),
+      q ? p(UNIT[k] ? `Enough for ${q} ${UNIT[k]}` : `${q} in a bag`) : '',
+    ) +
+      (S.pts >= c
+        ? `<button class="go" data-a="buy:${k}">Buy</button><p class="note" style="text-align:center">You will have ${Money.text(S.pts - c)} left</p>`
+        : `<h2 style="text-align:center">${Money.text(c - S.pts)} more to go</h2><button class="go" data-a="tab:desk">${ICON.desk}Go to the Desk</button>`) +
+      (!q && S.goal !== k ? `<button class="go alt" data-a="goal:${k}">Save up for this</button>` : '') +
+      back,
+  );
+};
+const buy = (k) => {
+  const c = S.price[k];
+  if (S.pts < c || has(k)) return;
+  S.pts -= c;
+  const q = ITEMS[k][3];
+  World.coin();
+  if (q) S.stock[k] += q;
+  else {
+    S.own.push(k);
+    if (S.goal === k) S.goal = ['horn', 'dress', 'unicorn'].find((x) => !has(x)) || null;
+    wear(k, true);
+    return;
+  }
+  render();
+  bump();
+  open(
+    mid(big(k), '<h1>In the bag!</h1>') +
+      `<div class="row"><button class="go alt" data-a="close">Shop more</button><button class="go" data-a="tab:home">Go home</button></div>`,
+  );
+};
+/* Putting something on takes her home to see it. */
+const wear = (k, isNew) => {
+  const s = slotOf(k);
+  if (!s || !has(k)) return;
+  close();
+  if (s === 'room') S.room = S.room === k && !isNew ? 'plain' : k;
+  else if (S.wear[s] === k && !isNew) delete S.wear[s];
+  else S.wear[s] = k;
+  tab = 'home';
+  line = isNew ? (s === 'room' ? 'Wow, my new room!' : 'So pretty!') : 'How do I look?';
+  render();
+  World.wear({ ...S.wear }, true);
+  setTimeout(() => {
+    line = '';
+    if (tab === 'home' && who === 'kid') render();
+  }, 2600);
+};
+
+/* ---------- Market: buy ingredients, cook, then sell once a day ---------- */
+const soldOut = () => S.stall && S.stall.day === today() && S.stall.done,
+  midway = () => S.stall && S.stall.day === today() && !S.stall.done && S.batch,
+  waits = () => S.mkt === 'after' && left() > 0,
+  pricing = () => S.ask === 'on' || (S.ask === 'auto' && S.sells >= 3);
+const market = () => {
+  const b = S.batch;
+  let h;
+  if (b && !b.cooked)
+    h = `<h1>Time to cook!</h1><div class="basket">${Object.entries(COOK[b.r].need)
+      .flatMap(([k, n]) => Array(n).fill(ICON[k]))
+      .join('')}</div><button class="go" data-a="cook">Start cooking</button>`;
+  else if (b) {
+    const name = COOK[b.r].n.toLowerCase();
+    h =
+      `<h1>${b.n} ${name} to sell</h1><div class="basket">${ICON[b.r].repeat(b.n)}</div>` +
+      (soldOut()
+        ? p('The market opens again tomorrow.')
+        : waits()
+          ? `${p("The market opens when today's lessons are done.")}<button class="go" data-a="tab:desk">${ICON.desk}Go to the Desk</button>`
+          : `<button class="go" data-a="${midway() ? 'sell' : 'stand'}">${ICON.market}${midway() ? 'Keep selling' : 'Open my stall'}</button>`);
+  } else
+    h = `<h1>${soldOut() ? 'Cook for tomorrow?' : 'What shall we cook?'}</h1>${p(soldOut() ? 'The market opens again tomorrow.' : 'Buy ingredients, cook, then sell at the market.')}${Object.entries(
+      COOK,
+    )
+      .map(([k, c]) => {
+        const more = c.after - S.sells;
+        return `<button class="job recipe" data-a="recipe:${k}" ${more > 0 ? 'disabled' : ''}>${ICON[k]}<span><b>${c.n}</b>${more > 0 ? `After ${more} more market ${more === 1 ? 'day' : 'days'}` : `Sells for about ${Money.text(c.fair)} each`}</span>${more > 0 ? '' : coins(costOf(k))}</button>`;
+      })
+      .join('')}`;
+  return `<div class="page">${h}</div>`;
+};
+const recipe = (k) => {
+  const c = costOf(k);
+  open(
+    `<h1 style="text-align:center">${COOK[k].n}</h1><div class="buy">${Object.entries(COOK[k].need)
+      .map(([i, n]) => `<div>${ICON[i]}<span>${PARTS[i]} × ${n}</span>${coins(n)}</div>`)
+      .join('')}<div class="sum">${ICON[k]}<span>Makes ${BATCH}</span>${coins(c)}</div></div>` +
+      (S.pts >= c
+        ? `<button class="go" data-a="ingredients:${k}">Buy the ingredients</button>`
+        : `<h2 style="text-align:center">${Money.text(c - S.pts)} more to go</h2><button class="go" data-a="tab:desk">${ICON.desk}Go to the Desk</button>`) +
+      back,
+  );
+};
+let ask = 0;
+const priceTag = () => {
+  const r = S.batch.r,
+    c = COOK[r];
+  open(
+    mid(big(r), '<h1>What price for one?</h1>') +
+      `<div style="display:grid;justify-content:center">${step('tag', Money.face(ask))}</div><div class="buy"><div>${ICON.market}<span>If all ${S.batch.n} sell</span>${coins(ask * S.batch.n)}</div><div>${ICON.flour}<span>Ingredients cost</span>${coins(costOf(r))}</div></div><p class="note" style="text-align:center">${ask > c.fair ? 'Some neighbours may say it is too much.' : ask < c.fair ? 'Everyone will like that price.' : 'This is the usual price.'}</p><button class="go" data-a="stall">Open my stall</button>${back}`,
+  );
+};
+const sell = () => {
+  const z = S.stall,
+    b = S.batch;
+  if (!z || !b || z.done) return;
+  play('market', {
+    r: b.r,
+    left: b.n,
+    price: z.price,
+    fair: COOK[b.r].fair,
+    lv: S.sell,
+    day: z.day,
+    line: [...World.CUST.slice(z.day % 5), ...World.CUST.slice(0, z.day % 5)],
+    wants: WANTS[z.day % 3],
+    served: z.served,
+  });
+};
+const closing = () => {
+  const z = S.stall,
+    b = S.batch,
+    cost = costOf(z.r),
+    up = z.got - cost,
+    rest = b ? b.n : 0;
+  z.done = true;
+  S.sells++;
+  S.batch = null;
+  S.stock.treat += rest;
+  tab = 'market';
+  render();
+  bump();
+  const fresh = Object.values(COOK).find((c) => c.after === S.sells);
+  open(
+    mid(big(z.r), `<h1>${z.sold} sold!</h1>`) +
+      `<div class="buy"><div>${ICON.market}<span>You got</span>${coins(z.got)}</div><div>${ICON.flour}<span>Ingredients cost</span>${coins(cost)}</div><div class="sum">${ICON.star}<span>${up >= 0 ? 'You made' : 'Short by'}</span>${coins(Math.abs(up))}</div></div>${up < 0 ? p('Try a lower price tomorrow.') : ''}${rest ? p(`${rest} left over. ${pet()} can eat ${rest === 1 ? 'it' : 'them'}!`) : ''}${fresh ? `<h2 style="text-align:center">New recipe: ${fresh.n}</h2>` : ''}${!pricing() ? '' : S.sells === 3 && S.ask === 'auto' ? p('Next time you choose the price!') : ''}<button class="go" data-a="close">Great!</button>`,
+  );
+};
+
+/* ---------- Parent side ---------- */
+const asking = () => S.pin && !resetting;
+const keys = (press, rub) =>
+  `<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-a="${press}:${n}">${n}</button>`).join('')}<span></span><button data-a="${press}:0">0</button><button data-a="${rub}" aria-label="Delete">←</button></div>`;
+const pad = () =>
+  open(
+    `<div class="mid"><h1>${asking() ? 'For grown-ups' : first ? 'Same numbers again' : resetting ? 'Choose 4 new numbers' : 'Choose 4 numbers'}</h1></div>${asking() ? '' : p('Only grown-ups should know them.')}<div class="pin" aria-label="${pin.length} of 4">${[0, 1, 2, 3].map((i) => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>${keys('key', 'rub')}${asking() ? '<button class="go alt" data-a="forgot">Forgot the PIN?</button>' : ''}${back}`,
+  );
+const key = (n) => {
+  if (pin.length > 3) return;
+  pin += n;
+  if (pin.length < 4) return pad();
+  const got = pin;
+  pin = '';
+  if (asking()) {
+    if (got === S.pin) return enter();
+    pad();
+    toast('Not that one. Try again');
+  } else if (!first) {
+    first = got;
+    pad();
+  } else if (first === got) {
+    S.pin = got;
+    resetting = false;
+    enter();
+  } else {
+    first = '';
+    pad();
+    toast("Those didn't match. Start again");
+  }
+};
+/* Forgot PIN: two right answers in a row, then choose a new one. Nothing else changes. */
+const resting = () => {
+  const ms = restLeft(S.rest);
+  if (ms) open(`${mid('<h1>Too many tries</h1>', p(`Come back in ${Math.ceil(ms / 6e4)} min.`))}${back}`);
+  return ms > 0;
+};
+const puzzle = () =>
+  open(
+    `<div class="mid"><h1>For grown-ups</h1></div>${p(Q.q)}<div class="answer" id="answer" role="status" aria-label="Your answer">${Q.typed || '&nbsp;'}</div>${keys('digit', 'undigit')}<button class="go" data-a="answer" ${Q.typed ? '' : 'disabled'}>Check</button><p class="note" style="text-align:center">Question ${Q.right + 1} of ${RIGHT_NEEDED}. Her progress stays as it is.</p>${back}`,
+  );
+const nextPuzzle = (right, wrong) => {
+  Q = { ...newPuzzle(Q?.kind), typed: '', right, wrong };
+  puzzle();
+};
+const answer = () => {
+  if (!Q?.typed) return;
+  if (+Q.typed !== Q.a) {
+    const wrong = Q.wrong + 1;
+    if (wrong >= WRONG_ALLOWED) {
+      S.rest = Date.now() + REST_MS;
+      Q = null;
+      save();
+      resting();
+      return;
+    }
+    nextPuzzle(0, wrong);
+    toast('Not quite. Here is a new one');
+    return;
+  }
+  if (Q.right + 1 < RIGHT_NEEDED) return nextPuzzle(Q.right + 1, Q.wrong);
+  Q = null;
+  resetting = true;
+  pin = first = '';
+  pad();
+};
+const enter = () => {
+  close();
+  first = '';
+  edit = false;
+  D = null;
+  who = 'grown';
+  tab = 'give';
+  render();
+};
+const give = () =>
+  `<div class="page"><h1>${edit ? 'Change habits' : `Give ${Money.set.sign ? 'money' : 'coins'}`}</h1>${edit ? '' : S.paid.length ? `<div class="wait"><span>${coins(total())} waiting in ${pet()}'s room</span><button data-a="undo">Undo last</button></div>` : p('One tap when she does something good.')}<div class="habits">${S.habits.map((h) => `<button data-a="${edit ? 'habit' : 'give'}:${h.id}" class="${h.n && !edit ? 'got' : ''}">${ICON[h.ic]}${esc(h.name)}${coins(h.pts)}${h.n && !edit ? `<i aria-label="Given ${h.n} today">${h.n > 1 ? h.n : '✓'}</i>` : ''}</button>`).join('')}${edit ? `<button data-a="habit:0">${ICON.plus}Add your own</button>` : ''}</div><button class="go alt" data-a="edit">${edit ? 'Finished' : 'Change habits'}</button></div>`;
+const PICS = ['star', 'shirt', 'bath', 'teeth', 'help', 'tidy', 'write', 'read'];
+const habit = () =>
+  open(
+    `<h1>${B.id ? 'Edit habit' : 'New habit'}</h1><div class="f"><label for="hname">What did she do?</label><input id="hname" maxlength="30" value="${esc(B.name)}" placeholder="Fed the cat" autocomplete="off"></div><div class="chips ic">${PICS.map((k) => `<button data-a="hic:${k}" aria-label="${k} picture" aria-pressed="${B.ic === k}">${ICON[k]}</button>`).join('')}</div><div style="display:grid;justify-content:center">${step('hp', Money.face(B.pts))}</div><button class="go" data-a="hsave">Save</button><div class="row">${B.id ? '<button class="go alt" data-a="hdel">Remove</button>' : ''}${back}</div>`,
+  );
+const lessons = () =>
+  D
+    ? draft()
+    : `<div class="page"><h1>${left() ? `${left()} to do today` : S.tasks.length ? 'All done today' : 'No lessons set'}</h1>${S.tasks.map((t) => `<div class="job ${t.done ? 'done' : ''}">${ICON.math}<span><b>${esc(levelName(t.pack, t.lv) || 'Not on this phone')}</b>${t.n} questions, ${t.rep ? 'every day' : 'today only'}${t.done ? '. Done' : ''}</span>${coins(t.pts)}<div class="row"><button class="go alt" data-a="draft:${t.id}" ${canPlay(t) ? '' : 'disabled'}>Edit</button><button class="go alt" data-a="del:${t.id}">Remove</button></div></div>`).join('')}<button class="go" data-a="draft:0">Add a lesson</button><h2>7-day trail: day ${S.trail}</h2><p class="note">Finishing the day's lessons adds a day. Did she do them on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}</div>`;
+const draft = () => {
+  const d = D;
+  return `<div class="page"><h1>${d.id ? 'Edit lesson' : 'Add a lesson'}</h1><div class="f"><h2>Which lesson?</h2><div class="chips">${allPacks()
+    .flatMap((pack) =>
+      [0, ...pack.levels.map((_, i) => i + 1)].map(
+        (i) =>
+          `<button data-a="lv:${pack.id}:${i}" aria-pressed="${d.pack === pack.id && d.lv === i}">${esc(levelName(pack.id, i))}</button>`,
+      ),
+    )
+    .join(
+      '',
+    )}</div><p class="note">${d.lv ? 'The game makes new questions each time and checks the answers.' : `Gets harder or easier by itself. She is at: ${esc(levelName(d.pack, levelIn(d.pack)).toLowerCase())}.`}</p></div><div class="f"><h2>How many questions?</h2><div class="chips">${[3, 5, 10].map((n) => `<button data-a="num:${n}" aria-pressed="${d.n === n}">${n}</button>`).join('')}</div></div><div class="f"><h2>She earns</h2>${step('pts', Money.face(d.pts))}<p class="note">A normal day of food, soap and light costs about ${Money.text(dayCost())}.</p></div><div class="f"><h2>When?</h2><div class="chips"><button data-a="rep:0" aria-pressed="${!d.rep}">Today only</button><button data-a="rep:1" aria-pressed="${d.rep}">Every day</button></div></div><button class="go" data-a="save">${d.id ? 'Save' : 'Put it on her desk'}</button><button class="go alt" data-a="drop">Back</button></div>`;
+};
+const dayCost = () => Math.round(S.price.berry * 2 + S.price.soap / 5 + S.price.power / 5);
+const prices = () =>
+  `<div class="page"><h1>Money and prices</h1><button class="job" data-a="money" style="border-radius:18px">${ICON.money}<span><b>${esc(Money.set.name)}</b>Change the currency</span><span class="pts">›</span></button>${p(`Today's lessons pay ${Money.text(S.tasks.reduce((a, t) => a + t.pts, 0))}. A normal day costs about ${Money.text(dayCost())}.`)}<table class="prices">${Object.entries(
+    ITEMS,
+  )
+    .map(
+      ([k, [n, , , q]]) =>
+        `<tr><td style="width:44px">${ICON[k]}</td><td>${n}${q ? `<br><span class="note">${q} ${UNIT[k] || 'in a bag'}</span>` : ''}</td><td>${step('cost:' + k, Money.face(S.price[k]))}</td></tr>`,
+    )
+    .join(
+      '',
+    )}</table><div class="f"><h2>When supplies run out</h2><div class="chips"><button data-a="basics:1" aria-pressed="${S.basics}">Plain ones are free</button><button data-a="basics:0" aria-pressed="${!S.basics}">She must earn more</button></div><p class="note">${S.basics ? 'Plain rice and water always work, but do less than the good ones.' : `With no food at home, ${pet()} stays hungry until she earns more.`}</p></div><div class="f"><h2>Market</h2><div class="chips"><button data-a="mkt:day" aria-pressed="${S.mkt === 'day'}">Open every day</button><button data-a="mkt:after" aria-pressed="${S.mkt === 'after'}">After lessons</button><button data-a="mkt:off" aria-pressed="${S.mkt === 'off'}">Closed</button></div><p class="note">It opens once a day, for 4 customers. She practises giving change.</p></div><div class="f"><h2>Who sets the market price?</h2><div class="chips"><button data-a="ask:auto" aria-pressed="${S.ask === 'auto'}">She does, after 3 days</button><button data-a="ask:on" aria-pressed="${S.ask === 'on'}">She does now</button><button data-a="ask:off" aria-pressed="${S.ask === 'off'}">The game</button></div></div></div>`;
+/* ---------- This phone: which pet, backups and the app itself ---------- */
+const faces = (press, on) =>
+  `<div class="pick">${KINDS.map((k) => `<button data-a="${press}:${k}" class="${on === k ? 'on' : ''}" aria-pressed="${on === k}"><img class="face" src="${World.FACE[k + 1]}" alt="">${PETS[k].n}<small>${PETS[k].t}</small></button>`).join('')}</div>`;
+const phone = () =>
+  `<div class="page"><h1>This phone</h1><div class="f"><h2>Pet on this phone</h2>${faces('adopt', S.cur)}<p class="note">Each phone can have a different pet. She keeps everything she has, and new friends still come after 7 days.</p></div><div class="f"><h2>Keep her progress safe</h2><p class="note">Everything is saved on this phone only, and app updates don't touch it. A backup code holds all of it, in case you change phones.</p>${storage.working() ? '' : `<p class="warn">This phone isn't saving right now. Private browsing or a full phone can cause that.</p>`}<button class="go alt" data-a="backup">Copy a backup code</button><button class="go alt" data-a="restore">Use a backup code</button>${storage.copies().length ? '<button class="go alt" data-a="copies">Go back to an earlier day</button>' : ''}</div><div class="f"><h2>The app</h2><p class="note">${isInstalled() ? 'On the Home Screen.' : "In the browser. The Home Screen app keeps its own progress, so what she earns here won't show there."} ${offlineReady() ? 'Works without internet.' : 'Not ready for offline yet. Keep it open for a moment with internet on.'} Version ${VERSION}.</p><button class="go alt" data-a="update">Check for updates</button></div><div class="f"><h2>For testing</h2><button class="go alt" data-a="nextday">Next day</button></div></div>`;
+const summary = (s) =>
+  [
+    Money.text(s.pts),
+    `${s.pets.length} ${s.pets.length === 1 ? 'pet' : 'pets'}`,
+    `${s.own.length} ${s.own.length === 1 ? 'thing' : 'things'} to wear or decorate`,
+    `trail day ${s.trail}`,
+  ].join(', ');
+let R = null; // The save waiting for a parent's yes, and where Back leads
+const backup = () =>
+  open(
+    `<h1>Backup code</h1>${p('Keep it somewhere safe, such as a note to yourself. It includes your PIN, so keep it private.')}<textarea id="code" rows="4" readonly aria-label="Backup code">${esc(toCode(S))}</textarea><button class="go" data-a="copycode">Copy</button>${back}`,
+  );
+const restore = () =>
+  open(
+    `<h1>Use a backup code</h1><div class="f"><label for="code">Paste the code here</label><textarea id="code" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="MOKO..."></textarea></div><button class="go" data-a="readcode">Next</button>${S.picked ? back : '<button class="go alt" data-a="welcome">Back</button>'}`,
+  );
+const confirmRestore = () =>
+  open(
+    `${mid('<h1>Put this back?</h1>', p(`${summary(R)}.`), S.picked ? p('It replaces what is on this phone now. A copy of that is kept.') : '')}<button class="go" data-a="putback">Yes, use it</button>${S.picked ? back : '<button class="go alt" data-a="welcome">Back</button>'}`,
+  );
+const earlier = () =>
+  open(
+    `<h1>Go back to an earlier day</h1>${storage
+      .copies()
+      .map(
+        (c, i) =>
+          `<button class="job" data-a="copy:${i}"><span><b>${new Date(c.at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</b>${summary(c.state)}</span></button>`,
+      )
+      .join('')}${back}`,
+  );
+const moveIn = (k) => {
+  if (!S.picked) S.pets = [k];
+  else if (!S.pets.includes(k)) S.pets.push(k);
+  S.cur = k;
+  S.picked = true;
+  if (S.pets.includes(S.friend)) S.friend = guest() || k;
+  navigator.storage?.persist?.().catch(() => {});
+  close();
+  render();
+  toast(`${pet()} lives here now`);
+};
+/* ---------- First time on a phone ---------- */
+let warned = false;
+const welcome = () => {
+  if (!isInstalled() && isPhone() && !warned) {
+    open(
+      `${mid(big('home'), '<h1>Grown-ups: put this on the Home Screen first</h1>')}${install.available() ? p('Then open it from there. It works without internet.') + '<button class="go" data-a="install">Add to Home Screen</button>' : p('Tap Share, then Add to Home Screen, and open it from there. It then fills the screen and works without internet.') + p('What she earns in the browser stays in the browser, so start in the Home Screen app.')}<button class="go alt" data-a="here">Play here instead</button>`,
+    );
+    return;
+  }
+  open(
+    `<h1>Grown-ups: who lives on this phone?</h1>${faces('adopt', '')}<p class="note">The others can come as friends later. You can change this in Grown-ups.</p><button class="go alt" data-a="restore">I have a backup code</button>`,
+  );
+};
+let N = null;
+const money = () =>
+  open(
+    `<h1>Which money?</h1><div class="chips">${Object.entries(Money.SETS)
+      .map(
+        ([k, v]) =>
+          `<button data-a="cash:${k}" aria-pressed="${S.money === k}">${v.sign ? v.sign + ' ' : ''}${v.name}</button>`,
+      )
+      .join(
+        '',
+      )}${S.ownMoney ? `<button data-a="cash:own" aria-pressed="${S.money === 'own'}">${esc(S.ownMoney.sign)} ${esc(S.ownMoney.name)}</button>` : ''}</div><p class="note">She keeps everything she has. ${Money.set.worth > 1 ? `One gold coin shows as ${Money.face(1)}.` : 'Only the way it is shown changes.'}</p><button class="go alt" data-a="mint">${S.ownMoney ? 'Change your own currency' : 'Make your own currency'}</button><button class="go" data-a="close">Done</button>`,
+  );
+const mintForm = () =>
+  open(
+    `<h1>Your own currency</h1><div class="f"><label for="mname">Name</label><input id="mname" maxlength="20" placeholder="Korean won" value="${esc(N.name)}" autocomplete="off"></div><div class="f"><label for="msign">Sign</label><input id="msign" maxlength="4" placeholder="₩" value="${esc(N.sign)}" autocomplete="off"></div><div class="f"><label for="mworth">One gold coin is worth</label><input id="mworth" inputmode="numeric" placeholder="1000" value="${esc(N.worth)}" autocomplete="off"><p class="note">A bag of strawberries costs ${S.price.berry} gold coins, so choose what makes that price look normal.</p></div><div class="f"><label for="mcoins">Coins and notes she counts with</label><input id="mcoins" inputmode="text" placeholder="1000, 5000, 10000" value="${esc(N.coins)}" autocomplete="off"></div><button class="go" data-a="minted">Use it</button><button class="go alt" data-a="money">Back</button>`,
+  );
+/* Presents from a parent wait in the room until she comes back to it. */
+const present = () => {
+  if (!S.paid.length) return cheer();
+  open(
+    mid(
+      big('gift'),
+      `<h1>${coins(total())} for you!</h1>`,
+      ...S.paid.map(
+        (x) =>
+          `<p style="display:flex;align-items:center;gap:8px;font-size:17px"><span style="width:32px">${ICON[x.ic]}</span>${esc(x.why)}</p>`,
+      ),
+    ) + '<button class="go" data-a="collect">Take it</button>',
+  );
+};
+
+/* ---------- Drawing and taps ---------- */
+const bump = () => {
+  const e = $('purse');
+  if (e) {
+    e.classList.remove('bump');
+    void e.offsetWidth;
+    e.classList.add('bump');
+  }
+};
+const VIEW = { home, desk, shop, market, give, lessons, prices, phone };
+let shown = '',
+  wall = '';
+const render = () => {
+  const kid = who === 'kid',
+    see = kid && tab === 'home',
+    v = $('view'),
+    keep = v.scrollTop,
+    id = who + tab + aisle + !!D;
+  document.body.className = [
+    kid ? '' : 'grown',
+    S.room === 'unicorn' ? 'unicorn' : '',
+    see && !S.stock.power ? 'dim' : '',
+  ]
+    .join(' ')
+    .trim();
+  $('ui').className = see ? 'see' : '';
+  World.home();
+  World.pause(!see);
+  World.dim(!S.stock.power);
+  World.pet(S.cur, S.pets);
+  if (see && JSON.stringify(S.wear) !== worn) {
+    worn = JSON.stringify(S.wear);
+    World.wear({ ...S.wear });
+  }
+  if (wall !== S.room) {
+    wall = S.room;
+    $('room').innerHTML = WALL(S.room);
+    $('phone').dataset.room = S.room;
+  }
+  $('head').innerHTML = kid
+    ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div><div style="display:flex;gap:8px"><button class="pill round" data-a="friends" aria-label="Friends">${ICON.paw.replace('fill="#fff"', 'fill="#d9263f"')}</button><button class="pill" data-a="pin" style="padding-left:14px">Grown-ups</button></div></div>`
+    : `<div class="bar"><b>Parent side</b><button class="pill" data-a="kid">Back to ${pet()}</button></div>`;
+  v.innerHTML = VIEW[tab]();
+  v.scrollTop = shown === id ? keep : 0;
+  shown = id;
+  const n = left();
+  $('tabs').style.gridTemplateColumns = `repeat(${kid && S.mkt === 'off' ? 3 : 4},1fr)`;
+  $('tabs').innerHTML = (
+    kid
+      ? [
+          ['desk', 'Desk', n],
+          ['home', 'Home', 0],
+          ['shop', 'Shop', 0],
+          ...(S.mkt === 'off' ? [] : [['market', 'Market', 0]]),
+        ]
+      : [
+          ['give', 'Give', 0],
+          ['lessons', 'Lessons', 0],
+          ['prices', 'Money', 0],
+          ['phone', 'Phone', 0],
+        ]
+  )
+    .map(
+      ([k, l, b]) =>
+        `<button data-a="tab:${k}" ${tab === k ? 'aria-current="page"' : ''}>${ICON[{ give: 'star', lessons: 'math', prices: 'price', phone: 'home' }[k] || k]}${l}${b ? `<i>${b}</i>` : ''}</button>`,
+    )
+    .join('');
+  save();
+};
+let worn = '';
+const task = (i) => S.tasks.find((t) => t.id === +i),
+  hab = (i) => S.habits.find((h) => h.id === +i);
+const A = {
+  close,
+  use,
+  friends,
+  item,
+  buy,
+  wear(k) {
+    wear(k);
+  },
+  tab(k) {
+    close();
+    D = null;
+    edit = false;
+    tab = k;
+    render();
+  },
+  shop(k) {
+    aisle = k;
+    A.tab('shop');
+  },
+  aisle(k) {
+    aisle = k;
+    render();
+  },
+  goal(k) {
+    S.goal = k;
+    close();
+    render();
+    toast('Saving up!');
+  },
+  rinse() {
+    play('bath', { soap: '' });
+  },
+  stars() {
+    play('play');
+  },
+  bubbles() {
+    play('wand');
+  },
+  show() {
+    close();
+    tab = 'home';
+    render();
+    World.wear({ ...S.wear }, true);
+  },
+  pet(k) {
+    if (!S.pets.includes(k)) return;
+    S.cur = k;
+    close();
+    tab = 'home';
+    render();
+  },
+  invite(k) {
+    if (S.pets.includes(k)) return;
+    S.friend = k;
+    save();
+    friends();
+    render();
+  },
+  lesson(i) {
+    lesson(+i);
+  },
+  earned() {
+    close();
+    cheer();
+  },
+  tell(i) {
+    const h = hab(i);
+    if (h)
+      open(
+        mid(
+          big(h.ic),
+          `<h1>${esc(h.name)}</h1>`,
+          coins(h.pts),
+          p('Show a grown-up. They can give it to you.'),
+        ) + `<button class="go" data-a="pin">I'm a grown-up</button>${back}`,
+      );
+  },
+  pin() {
+    pin = first = '';
+    resetting = false;
+    pad();
+  },
+  forgot() {
+    if (!resting()) nextPuzzle(0, 0);
+  },
+  digit(n) {
+    if (Q && Q.typed.length < 4) Q.typed += n;
+    puzzle();
+  },
+  undigit() {
+    Q.typed = Q.typed.slice(0, -1);
+    puzzle();
+  },
+  answer,
+  key,
+  rub() {
+    pin = pin.slice(0, -1);
+    pad();
+  },
+  kid() {
+    who = 'kid';
+    tab = 'home';
+    D = null;
+    edit = false;
+    render();
+    present();
+  },
+  collect() {
+    S.pts += total();
+    S.paid = [];
+    close();
+    World.coin();
+    World.cheer();
+    render();
+    bump();
+    cheer();
+  },
+  give(i) {
+    const h = hab(i);
+    if (!h) return;
+    h.n++;
+    S.paid.push({ why: h.name, pts: h.pts, ic: h.ic, id: h.id });
+    World.coin();
+    render();
+    toast(`${Money.text(h.pts)} for ${h.name.toLowerCase()}`);
+  },
+  undo() {
+    const x = S.paid.pop(),
+      h = x && hab(x.id);
+    if (h && h.n) h.n--;
+    $('toast').hidden = true;
+    render();
+  },
+  edit() {
+    edit = !edit;
+    render();
+  },
+  habit(i) {
+    B = { ...(hab(i) || { id: 0, name: '', ic: 'star', pts: 3 }) };
+    habit();
+  },
+  hic(k) {
+    B.ic = k;
+    habit();
+  },
+  hp(d) {
+    B.pts = clamp(B.pts + +d, 1, 30);
+    habit();
+  },
+  hsave() {
+    B.name = B.name.trim().slice(0, 30);
+    if (!B.name) {
+      toast('Type what she did');
+      $('hname').focus();
+      return;
+    }
+    const h = hab(B.id);
+    if (h) Object.assign(h, B);
+    else S.habits.push({ ...B, id: S.nid++, n: 0 });
+    close();
+    render();
+  },
+  hdel() {
+    S.habits = S.habits.filter((h) => h.id !== B.id);
+    close();
+    render();
+  },
+  del(i) {
+    S.tasks = S.tasks.filter((t) => t.id !== +i);
+    render();
+  },
+  draft(i) {
+    D = {
+      ...(task(i) || { id: 0, pack: BASIC, lv: 0, n: 5, pts: 10, rep: true, done: false, i: 0, stars: 0 }),
+    };
+    render();
+  },
+  drop() {
+    D = null;
+    render();
+  },
+  lv(pack, i) {
+    D.pack = pack;
+    D.lv = +i;
+    D.i = D.stars = 0;
+    render();
+  },
+  num(n) {
+    D.n = +n;
+    D.i = D.stars = 0;
+    render();
+  },
+  pts(d) {
+    D.pts = clamp(D.pts + +d, 1, 50);
+    render();
+  },
+  rep(b) {
+    D.rep = b === '1';
+    render();
+  },
+  save() {
+    const i = S.tasks.findIndex((t) => t.id === D.id);
+    if (i >= 0) S.tasks[i] = D;
+    else S.tasks.push({ ...D, id: S.nid++ });
+    D = null;
+    render();
+    toast('It is on her desk');
+  },
+  addday() {
+    if (stamped() || S.trail >= 6) return;
+    S.trail++;
+    S.last = S.stampedDay = today();
+    render();
+  },
+  regain() {
+    S.trail = Math.min(6, S.lost + S.trail);
+    S.lost = 0;
+    if (!stamped()) S.last = today() - 1;
+    render();
+  },
+  cost(k, d) {
+    S.price[k] = clamp(S.price[k] + +d, 1, 99);
+    render();
+  },
+  basics(b) {
+    S.basics = b === '1';
+    render();
+  },
+  money() {
+    N = null;
+    money();
+  },
+  cash(k) {
+    S.money = k;
+    Money.use(k, S.ownMoney);
+    render();
+    money();
+  },
+  mint() {
+    const o = S.ownMoney;
+    N = o ? { ...o, coins: o.coins.join(', ') } : { name: '', sign: '', worth: '', coins: '' };
+    mintForm();
+  },
+  minted() {
+    const r = Money.check({
+      ...N,
+      worth: String(N.worth).replace(/[\s,]/g, ''),
+      coins: String(N.coins)
+        .split(/[,;\s]+/)
+        .filter(Boolean),
+    });
+    if (typeof r === 'string') {
+      toast(r);
+      return;
+    }
+    S.ownMoney = r;
+    S.money = 'own';
+    Money.use('own', r);
+    N = null;
+    render();
+    money();
+  },
+  mkt(k) {
+    S.mkt = k;
+    render();
+  },
+  ask(k) {
+    S.ask = k;
+    render();
+  },
+  recipe,
+  ingredients(k) {
+    const c = costOf(k);
+    if (S.pts < c || S.batch || COOK[k].after > S.sells) return;
+    S.pts -= c;
+    S.batch = { r: k, n: 0, cooked: false };
+    World.coin();
+    close();
+    render();
+    bump();
+  },
+  cook() {
+    if (S.batch && !S.batch.cooked) play('cook', { r: S.batch.r, need: COOK[S.batch.r].need, n: BATCH });
+  },
+  stand() {
+    if (soldOut() || waits() || !S.batch) return;
+    ask = COOK[S.batch.r].fair;
+    pricing() ? priceTag() : A.stall();
+  },
+  tag(d) {
+    ask = clamp(ask + +d, 1, COOK[S.batch.r].fair + 4);
+    priceTag();
+  },
+  stall() {
+    S.stall = { r: S.batch.r, day: today(), served: 0, got: 0, sold: 0, price: ask, done: false };
+    save();
+    sell();
+  },
+  sell,
+  welcome,
+  here() {
+    warned = true;
+    welcome();
+  },
+  async install() {
+    await install.ask();
+  },
+  adopt(k) {
+    if (!Object.hasOwn(PETS, k)) return;
+    if (!S.picked || S.pets.includes(k)) return moveIn(k);
+    open(
+      `<div class="mid"><img class="face" src="${World.FACE[k + 1]}" alt=""><h1>${PETS[k].n} moves in?</h1></div>${p(`${pet()} stays too. She can switch between them with the paw button.`)}<button class="go" data-a="movein:${k}">Yes</button>${back}`,
+    );
+  },
+  movein(k) {
+    moveIn(k);
+  },
+  backup,
+  async copycode() {
+    $('code').select();
+    try {
+      await navigator.clipboard.writeText($('code').value);
+      toast('Copied');
+    } catch {
+      toast('Press and hold the code to copy it');
+    }
+  },
+  restore,
+  readcode() {
+    const got = fromCode($('code').value);
+    if (got.error) return toast(got.error);
+    R = got.state;
+    confirmRestore();
+  },
+  copies: earlier,
+  copy(i) {
+    R = storage.copies()[+i]?.state;
+    if (R) confirmRestore();
+  },
+  putback() {
+    if (!R) return;
+    // A code from before pets could be chosen, or one without a PIN, still leaves this phone's PIN in place.
+    if (!storage.replace({ ...R, picked: true, pin: R.pin || S.pin }))
+      return toast("This phone couldn't save it");
+    stale = true;
+    location.reload();
+  },
+  async update() {
+    toast('Looking for a new version');
+    const found = await checkForUpdate();
+    if (found !== 'updating')
+      toast(found === 'latest' ? 'This is the newest version' : 'No internet. Try again later');
+    else toast('Getting the new version');
+  },
+  nextday() {
+    S.shift++;
+    clock();
+    render();
+    toast('It is tomorrow now');
+  },
+};
+document.body.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-a]');
+  if (!b) {
+    if (e.target.id === 'sheet' && $('sheet').querySelector('[data-a=close]') && !N && S.picked) close();
+    return;
+  }
+  if (b.disabled) return;
+  const [k, ...a] = b.dataset.a.split(':');
+  if (Object.hasOwn(A, k)) A[k](...a);
+});
+document.body.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.id === 'hname' && B) B.name = t.value;
+  if (N) for (const k of ['name', 'sign', 'worth', 'coins']) if (t.id === 'm' + k) N[k] = t.value;
+});
+const wake = () => {
+  clock();
+  if (!$('ui').classList.contains('off')) {
+    render();
+    if (news) {
+      toast(news);
+      news = '';
+    }
+  }
+};
+document.addEventListener('visibilitychange', () => {
+  document.hidden ? save() : wake();
+});
+setInterval(() => {
+  if (
+    !document.hidden &&
+    !sheet &&
+    !N &&
+    who === 'kid' &&
+    tab === 'home' &&
+    !$('ui').classList.contains('off')
+  )
+    wake();
+}, 6e4);
+/* Another window of the app saved something newer: take it over instead of writing old numbers on top. */
+addEventListener('storage', (e) => {
+  if (e.key === KEY) stale = true;
+});
+const catchUp = () => {
+  if (stale && !document.hidden) location.reload();
+};
+addEventListener('focus', catchUp);
+document.addEventListener('visibilitychange', catchUp);
+onInstallable(() => {
+  if (!S.picked && !warned && sheet) welcome();
+});
+
+/** True when restarting for a new version wouldn't interrupt anything. */
+export const isIdle = () => !sheet && !D && !N && !edit && !$('ui').classList.contains('off');
+
+Money.use(S.money, S.ownMoney);
+clock();
+render();
+if (!S.picked) welcome();
+if (news) {
+  toast(news);
+  news = '';
+}

@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { advance, dayOf } from '../site/src/clock.js';
+import { BASIC, addPack, canPlay, checkPack, getPack, makeQuestion } from '../site/src/exercises.js';
+import { REST_MS, newPuzzle, restLeft } from '../site/src/puzzle.js';
+import { fresh } from '../site/src/state.js';
+import { loadBuiltInPacks } from './packs.mjs';
+
+loadBuiltInPacks();
+
+const noon = (day) => new Date(2027, 0, day, 12).getTime();
+const start = (extra) => {
+  const S = { ...fresh(), ...extra };
+  advance(S, noon(1));
+  return S;
+};
+
+test('needs fade with time but never to nothing', () => {
+  const S = start();
+  const eat = S.need.eat;
+  advance(S, noon(1) + 2 * 36e5);
+  assert.equal(S.need.eat, eat - 10);
+  advance(S, noon(9));
+  assert.equal(Math.min(...Object.values(S.need)), 10);
+});
+
+test('a new day resets daily lessons and habits, and leaves coins and belongings alone', () => {
+  const S = start({ pts: 44, own: ['bow'] });
+  S.tasks[0].done = true;
+  S.habits[0].n = 2;
+  assert.equal(advance(S, noon(2)), 'A new day');
+  assert.deepEqual([S.tasks[0].done, S.habits[0].n, S.pts, S.own], [false, 0, 44, ['bow']]);
+});
+
+test('the trail forgives one missed day, then starts again but can be brought back', () => {
+  const S = start();
+  Object.assign(S, { trail: 3, last: dayOf(noon(1)) });
+  advance(S, noon(3));
+  assert.deepEqual([S.trail, S.quilt], [3, false]);
+  advance(S, noon(6));
+  assert.deepEqual([S.trail, S.lost, S.quilt], [0, 3, true]);
+});
+
+test('a phone clock set back does not take anything away', () => {
+  const S = start();
+  const before = structuredClone(S.need);
+  assert.equal(advance(S, noon(1) - 5 * 864e5), '');
+  assert.deepEqual(S.need, before);
+});
+
+test('PIN puzzles have whole answers of two or three digits and change kind each time', () => {
+  let last = -1;
+  for (let i = 0; i < 5000; i++) {
+    const { kind, q, a } = newPuzzle(last);
+    assert.ok(Number.isInteger(a) && a >= 12 && a <= 999, `${q} = ${a}`);
+    assert.notEqual(kind, last);
+    last = kind;
+  }
+});
+
+test('the wait after wrong answers ends, whatever the phone clock does', () => {
+  const t = noon(1);
+  assert.equal(restLeft(t + REST_MS, t), REST_MS);
+  assert.equal(restLeft(t + REST_MS, t + REST_MS), 0);
+  assert.equal(restLeft(t + 1e12, t), 0);
+  assert.equal(restLeft(0, t), 0);
+});
+
+test('a lesson this phone cannot show does not break the trail', () => {
+  const S = start();
+  Object.assign(S, { trail: 3, last: dayOf(noon(1)) });
+  S.tasks = [{ ...S.tasks[0], pack: 'not-here' }];
+  advance(S, noon(6));
+  assert.deepEqual([S.trail, S.quilt], [3, true]);
+});
+
+test('every built-in level makes questions she can answer, never the same twice in a row', () => {
+  for (const level of getPack(BASIC).levels) {
+    let last = null;
+    for (let i = 0; i < 2000; i++) {
+      const q = makeQuestion(level, last);
+      assert.notEqual(q.n, last);
+      last = q.n;
+      if (q.kind === 'share') assert.equal(q.pile, q.n * q.plates);
+      else
+        assert.ok(
+          q.n >= 1 && q.n <= q.cap && q.given >= 0 && q.given <= q.cap && q.given !== q.n,
+          level.name,
+        );
+    }
+  }
+});
+
+test('a pack is checked before use: only known fields get through, and bad ones are refused', () => {
+  const good = {
+    format: 1,
+    id: 'dino-subtraction',
+    title: 'Dinosaurs',
+    levels: [{ name: 'Easy', type: 'less', answer: [1, 4], extra: [1, 3], script: 'alert(1)' }],
+    owner: 'someone',
+  };
+  const pack = checkPack(good);
+  assert.deepEqual(Object.keys(pack), ['id', 'title', 'language', 'tags', 'levels']);
+  assert.equal(pack.levels[0].script, undefined);
+  const level = (change) => ({ ...good, levels: [{ ...good.levels[0], ...change }] });
+  const bad = [
+    null,
+    { ...good, format: 2 },
+    { ...good, id: '../save' },
+    { ...good, levels: [] },
+    level({ type: 'constructor' }),
+    level({ answer: [3, 3] }),
+    level({ answer: [1, 9999] }),
+    level({ extra: undefined }),
+    level({ tray: 1e9 }),
+    level({ name: 7 }),
+  ];
+  for (const raw of bad) assert.equal(checkPack(raw), null, JSON.stringify(raw));
+  assert.equal(addPack(good), true);
+  assert.equal(canPlay({ pack: good.id, lv: 1 }), true);
+  assert.equal(canPlay({ pack: good.id, lv: 2 }), false);
+});

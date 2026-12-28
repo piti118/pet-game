@@ -1,0 +1,14 @@
+{
+  "name": "pet-game",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs site 8000",
+    "test": "node --test 'tests/*.test.mjs'",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/build.mjs && node scripts/serve.mjs dist 8000"
+  }
+}

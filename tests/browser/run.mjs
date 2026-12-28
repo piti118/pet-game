@@ -1,0 +1,293 @@
+/* Plays the built game in a phone-sized browser. Needs Playwright with Chromium on the machine; it is not a
+   dependency of the game: `node tests/browser/run.mjs [folder for screenshots] [part of a scenario's name]`. */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { serve } from '../../scripts/serve.mjs';
+import { toCode } from '../../site/src/storage.js';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = join(import.meta.dirname, '../..');
+const [shots, only = ''] = process.argv.slice(2);
+const work = await mkdtemp(join(tmpdir(), 'pet-game-'));
+const build = (version, folder) => {
+  execFileSync('node', [join(root, 'scripts/build.mjs'), version, folder]);
+};
+const site = join(work, 'site');
+build('test-1', site);
+const next = join(work, 'next');
+build('test-2', next);
+const oldSave = JSON.parse(readFileSync(join(root, 'tests/saves/v1-prototype.json'), 'utf8'));
+
+const browser = await chromium.launch();
+const open = async (folder, save) => {
+  const server = await serve(folder);
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  if (save)
+    await page.addInitScript((raw) => {
+      if (!localStorage.moko2) localStorage.moko2 = raw;
+    }, JSON.stringify(save));
+  const ready = () => page.waitForSelector('body[data-ready]', { state: 'attached', timeout: 45000 });
+  await page.goto(url);
+  await ready();
+  const act = (name) => page.locator(`[data-a="${name}"]`).first().click();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.moko2));
+  const pin = async (digits) => {
+    for (const digit of digits) await act(`key:${digit}`);
+  };
+  /* Swap the save under a running game, without it writing its own over the top on the way out. */
+  const reopenWith = async (change) => {
+    await page.evaluate(
+      (raw) => {
+        localStorage.moko2 = raw;
+        Storage.prototype.setItem = () => {};
+      },
+      JSON.stringify({ ...(await saved()), ...change }),
+    );
+    await page.reload();
+    await ready();
+  };
+  const shot = (name) => shots && page.screenshot({ path: join(shots, `${name}.png`) });
+  return { server, url, context, page, errors, ready, act, saved, pin, shot, reopenWith };
+};
+const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+const played = (extra) => ({ ...oldSave, seen: Date.now(), day: today, last: today - 1, ...extra });
+
+const scenarios = {
+  async 'first start: a parent picks the pet, and friends still come'() {
+    const g = await open(site);
+    await g.shot('first-start');
+    await g.act('here');
+    await g.shot('pick-pet');
+    await g.act('adopt:kumo');
+    let S = await g.saved();
+    assert.deepEqual([S.pets, S.cur, S.picked], [['kumo'], 'kumo', true]);
+    assert.notEqual(S.friend, 'kumo');
+    await g.shot('home');
+    await g.act('pin');
+    await g.pin('12341234');
+    await g.act('tab:phone');
+    await g.shot('phone-page');
+    await g.act('adopt:mint');
+    await g.act('movein:mint');
+    S = await g.saved();
+    assert.deepEqual([[...S.pets].sort(), S.cur, S.pts], [['kumo', 'mint'], 'mint', 10]);
+    await g.page.reload();
+    await g.ready();
+    S = await g.saved();
+    assert.deepEqual([[...S.pets].sort(), S.cur], [['kumo', 'mint'], 'mint']);
+    return g;
+  },
+
+  async 'the day 3 present and day 7 friend work without Moko'() {
+    const lesson = { id: 1, pack: 'basic-math', lv: 1, n: 1, pts: 10, rep: true, done: true, i: 1, stars: 1 };
+    const save = (trail) =>
+      played({
+        pets: ['kumo'],
+        cur: 'kumo',
+        friend: 'moko',
+        own: [],
+        wear: {},
+        room: 'plain',
+        trail,
+        tasks: [lesson],
+      });
+    const g = await open(site, save(2));
+    const collect = async () => {
+      await g.act('pin');
+      await g.pin('4821');
+      await g.act('kid');
+      await g.act('collect');
+    };
+    await collect();
+    let S = await g.saved();
+    assert.deepEqual([S.trail, S.own], [3, ['star1']]);
+    await g.reopenWith(save(6));
+    await collect();
+    S = await g.saved();
+    assert.deepEqual([S.trail, S.pets, S.cur], [0, ['kumo', 'moko'], 'moko']);
+    return g;
+  },
+
+  async 'a backup code brings everything to a new phone'() {
+    const g = await open(site);
+    await g.act('here');
+    await g.act('restore');
+    await g.page.fill('#code', toCode(oldSave).slice(0, -20));
+    await g.act('readcode');
+    await g.page.fill('#code', toCode(oldSave));
+    await g.act('readcode');
+    await g.shot('restore');
+    await Promise.all([g.page.waitForEvent('load'), g.act('putback')]);
+    await g.ready();
+    const S = await g.saved();
+    for (const key of [
+      'pts',
+      'pets',
+      'cur',
+      'own',
+      'wear',
+      'room',
+      'pin',
+      'ownMoney',
+      'habits',
+      'batch',
+      'sells',
+    ])
+      assert.deepEqual(S[key], oldSave[key], key);
+    await g.page.waitForTimeout(500);
+    await g.shot('restored-home');
+    return g;
+  },
+
+  async 'forgot PIN: guessing gets a wait, two right answers set a new PIN, nothing else changes'() {
+    const g = await open(site, played());
+    const type = async (number) => {
+      for (const digit of String(number)) await g.act(`digit:${digit}`);
+      await g.act('answer');
+    };
+    const question = () => g.page.locator('#sheet p').first().textContent();
+    const solve = (q) => {
+      const n = q.match(/\d+/g).map(Number);
+      if (q.includes('coat')) return (n[0] * (100 - n[1])) / 100;
+      if (q.includes('flight')) return n[0] * 60 + n[1];
+      if (q.includes('Dinner')) return n[0] / n[1];
+      return n[0] * n[1] + n[2];
+    };
+    const before = await g.saved();
+    await g.act('pin');
+    await g.act('forgot');
+    await g.shot('forgot-pin');
+    for (let i = 0; i < 3; i++) await type(1);
+    assert.match(await g.page.textContent('#sheet'), /Too many tries/);
+    await g.page.reload();
+    await g.ready();
+    await g.act('pin');
+    await g.act('forgot');
+    assert.match(await g.page.textContent('#sheet'), /Too many tries/, 'reopening does not skip the wait');
+    await g.reopenWith({ rest: 0 });
+    await g.act('pin');
+    await g.act('forgot');
+    await type(solve(await question()));
+    await type(solve(await question()));
+    assert.equal((await g.saved()).pin, '4821', 'the old PIN stays until a new one is chosen');
+    await g.pin('90909090');
+    assert.equal(await g.page.locator('body.grown').count(), 1);
+    const after = await g.saved();
+    assert.equal(after.pin, '9090');
+    for (const key of ['pts', 'own', 'pets', 'trail', 'price', 'habits', 'tasks', 'ownMoney', 'sells'])
+      assert.deepEqual(after[key], before[key], key);
+    return g;
+  },
+
+  async 'offline, then an update that keeps her progress, then a broken update that is ignored'() {
+    const folder = join(work, 'live');
+    cpSync(site, folder, { recursive: true });
+    const g = await open(folder, played());
+    const version = () => g.page.evaluate(async () => (await import('/src/version.js')).VERSION);
+    const keys = () => g.page.evaluate(() => caches.keys());
+    await g.page.evaluate(() => navigator.serviceWorker.ready);
+    await g.context.setOffline(true);
+    await g.page.reload();
+    await g.ready();
+    assert.equal((await g.saved()).pts, 137);
+    await g.context.setOffline(false);
+
+    cpSync(next, folder, { recursive: true });
+    await g.page.reload();
+    for (let i = 0; i < 60 && (await version().catch(() => '')) !== 'test-2'; i++)
+      await g.page.waitForTimeout(250);
+    assert.equal(await version(), 'test-2');
+    await g.ready();
+    const S = await g.saved();
+    for (const key of ['pts', 'own', 'pets', 'pin', 'ownMoney']) assert.deepEqual(S[key], oldSave[key], key);
+
+    const worker = readFileSync(join(folder, 'sw.js'), 'utf8');
+    writeFileSync(join(folder, 'sw.js'), worker.replace('"version":"test-2"', '"version":"test-3"'));
+    writeFileSync(join(folder, 'src/money.js'), 'half a file');
+    await g.page.reload();
+    await g.ready();
+    await g.page.waitForTimeout(1500);
+    assert.equal(await version(), 'test-2');
+    assert.equal((await g.saved()).pts, 137);
+    assert.ok((await keys()).includes('moko-test-2'));
+    g.errors.length = 0; // The refused download is reported in the console, as it should be.
+    return g;
+  },
+
+  'care games run without errors: scratch, food, bath, sleep': () => playThrough(0, 4),
+  'care games run without errors: stars, bubbles': () => playThrough(4, 6),
+  'lesson, kitchen and market run without errors': () => playThrough(6, 9),
+};
+
+async function playThrough(from, to) {
+  const g = await open(site, played({ pin: '4821' }));
+  const mode = () => g.page.evaluate(() => document.body.dataset.s.split(' ')[0]);
+  const wiggle = async () => {
+    for (let i = 0; i < 4; i++) {
+      await g.page.mouse.move(195, 420);
+      await g.page.mouse.down();
+      for (let j = 0; j < 8; j++) await g.page.mouse.move(120 + j * 20, 420 + (j % 3) * 60);
+      await g.page.mouse.up();
+      await g.page.waitForTimeout(150);
+    }
+  };
+  const games = [
+    ['pet', ['use:brush']],
+    ['feed', ['use:fridge']],
+    ['bath', ['use:tub']],
+    ['sleep', ['use:bed']],
+    ['play', ['use:chest', 'stars']],
+    ['wand', ['use:chest', 'bubbles']],
+    ['math', ['tab:desk', 'lesson:1']],
+    ['cook', ['tab:market', 'cook'], { batch: { r: 'pancakes', n: 0, cooked: false }, stall: null }],
+    ['market', ['tab:market', 'stand', 'stall'], { mkt: 'day', stall: null }],
+  ];
+  for (const [name, taps, extra] of games.slice(from, to)) {
+    if (extra) await g.reopenWith(played(extra));
+    else await g.act('tab:home');
+    for (const tap of taps) await g.act(tap);
+    await g.page.waitForFunction((n) => document.body.dataset.s.startsWith(n), name, { timeout: 5000 });
+    await wiggle();
+    await g.shot(`game-${name}`);
+    assert.equal(await mode(), name);
+    await g.page.locator('#back').click({ timeout: 3000 });
+    await g.page.waitForSelector('#ui:not(.off)');
+    assert.deepEqual(g.errors, [], name);
+  }
+  return g;
+}
+
+let failed = 0;
+await Promise.all(
+  Object.entries(scenarios)
+    .filter(([name]) => name.includes(only))
+    .map(async ([name, run]) => {
+      try {
+        const g = await run();
+        assert.deepEqual(g.errors, []);
+        await g.context.close();
+        g.server.close();
+        console.log(`ok   ${name}`);
+      } catch (error) {
+        failed++;
+        console.log(`FAIL ${name}\n${error.stack}`);
+      }
+    }),
+);
+await browser.close();
+await rm(work, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);

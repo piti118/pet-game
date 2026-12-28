@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Moko</title>
+    <meta name="description" content="A small virtual pet game that works offline." />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <!-- Only this site's own files may load, so nothing can slip in that would break offline play. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="theme-color" content="#ffc9d2" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Moko" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="wrap">
+      <main id="phone">
+        <div id="room" aria-hidden="true"></div>
+        <div id="game">
+          <canvas id="line"></canvas>
+          <div id="top">
+            <h1 id="say">Waking up</h1>
+            <div id="dots"></div>
+          </div>
+          <div id="bar"><button id="back" hidden></button></div>
+          <div id="fade"></div>
+          <div id="hand"></div>
+          <div id="chips"></div>
+          <div id="math" hidden>
+            <div id="order"></div>
+            <div id="work"></div>
+            <div id="acts"></div>
+          </div>
+        </div>
+        <div id="ui">
+          <div id="head"></div>
+          <div id="view"></div>
+          <nav id="tabs" aria-label="Places"></nav>
+        </div>
+        <div id="toast" role="status" hidden></div>
+        <div id="sheet" hidden></div>
+      </main>
+    </div>
+    <script src="vendor/three-r128.min.js"></script>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

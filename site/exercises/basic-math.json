@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "basic-math",
+  "title": "Math treats",
+  "language": "en",
+  "tags": ["math", "counting", "adding", "taking away", "sharing", "age 5-7"],
+  "levels": [
+    { "name": "Count to 5", "type": "count", "answer": [3, 5], "dots": true },
+    { "name": "Count to 10", "type": "count", "answer": [6, 10], "dots": true },
+    { "name": "Add to 10", "type": "more", "answer": [5, 10], "start": [2, 9] },
+    { "name": "Take away", "type": "less", "answer": [3, 7], "extra": [1, 4] },
+    {
+      "name": "Share fairly",
+      "type": "share",
+      "plates": [
+        { "count": 2, "each": [2, 5], "weight": 65 },
+        { "count": 3, "each": [2, 3], "weight": 35 }
+      ]
+    },
+    { "name": "11 to 16", "type": "count", "answer": [11, 16], "start": [7, 9], "tray": 20 }
+  ]
+}
