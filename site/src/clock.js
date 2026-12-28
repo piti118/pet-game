@@ -1,5 +1,5 @@
-/* What time does to a save: needs fade, and a new day resets lessons and moves the 7-day trail. */
-import { canPlay } from './exercises.js';
+/* What time does to a save: needs fade, and a new day resets extra lessons and moves the 7-day trail. */
+import { freshPath } from './journey.js';
 
 const DAY = 864e5;
 const HOUR = 36e5;
@@ -12,7 +12,7 @@ export const now = (S) => Date.now() + S.shift * DAY;
 export const dayOf = (t) => Math.floor((t - new Date(t).getTimezoneOffset() * 6e4) / DAY);
 
 const moveTrail = (S, day) => {
-  const missed = S.tasks.some(canPlay) ? day - S.last - 1 : 0;
+  const missed = day - S.last - 1;
   if (missed <= 0) {
     S.last = Math.max(S.last, day - 1);
     return '';
@@ -42,6 +42,7 @@ export const advance = (S, t) => {
   S.tasks = S.tasks
     .filter((task) => task.rep || !task.done)
     .map((task) => (task.rep ? { ...task, done: false, i: 0, stars: 0 } : task));
+  S.path.today = freshPath().today;
   for (const habit of S.habits) habit.n = 0;
   return news || 'A new day';
 };

@@ -10,6 +10,7 @@ import { ICON } from './art.js';
 import { BATCH, COOK, ITEMS, KINDS, slotOf } from './catalog.js';
 import { clamp } from './dom.js';
 import { BASIC, canPlay, getPack } from './exercises.js';
+import { freshPath, mendPath } from './journey.js';
 import { Money } from './money.js';
 
 export const SAVE_VERSION = 2;
@@ -54,7 +55,8 @@ export const fresh = () => ({
   need: { eat: 30, wash: 50, play: 45, sleep: 80, brush: 60 },
   seen: 0,
   price: Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v[1]])),
-  tasks: [{ id: 1, pack: BASIC, lv: 0, n: 3, pts: 10, rep: true, done: false, i: 0, stars: 0 }],
+  path: freshPath(), // her way through the math map
+  tasks: [], // extra lessons from a parent
   habits: HABITS.map(([name, ic, pts], i) => ({ id: i + 2, name, ic, pts, n: 0 })),
   paid: [],
   nid: 20,
@@ -158,6 +160,7 @@ export const mend = (o) => {
   for (const [id, lv] of Object.entries(o.levels || {}))
     if (isId(id) && Number.isInteger(lv)) b.levels[id] = clamp(lv, 1, getPack(id)?.levels.length ?? 20);
   if (Array.isArray(o.met)) b.met = [...new Set(o.met.filter(isId))].slice(0, 200);
+  b.path = mendPath(o.path);
   b.sell = clamp(b.sell, 1, 3);
   if (['auto', 'on', 'off'].includes(o.ask)) b.ask = o.ask;
   if (['day', 'after', 'off'].includes(o.mkt)) b.mkt = o.mkt;

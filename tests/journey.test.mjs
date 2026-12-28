@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { getPack } from '../site/src/exercises.js';
+import {
+  LANDS,
+  PUZZLES_IN_ROOM,
+  SKILLS,
+  STOPS,
+  canPlayRoom,
+  doneIn,
+  finishRoom,
+  freshPath,
+  isFinished,
+  isGate,
+  isOpen,
+  mendPath,
+  move,
+  nextRoom,
+  roomsOf,
+  startAt,
+  suggest,
+} from '../site/src/journey.js';
+import { loadBuiltInPacks } from './packs.mjs';
+
+loadBuiltInPacks();
+const [ADD, COMPARE, PATTERNS, GATE] = STOPS;
+const checked = (extra) => ({ ...freshPath(), check: null, ...extra });
+const play = (path, stop, right = 4) => finishRoom(path, stop, nextRoom(path, stop), right);
+
+test('every stop is a pack of its land, and only gates are mixes', () => {
+  for (const land of LANDS)
+    for (const stop of land.stops) {
+      assert.equal(getPack(stop)?.stage, land.stage, stop);
+      assert.equal(getPack(stop).mix, isGate(stop), stop);
+    }
+  for (const [, caves] of Object.values(SKILLS)) for (const stop of caves) assert.ok(STOPS.includes(stop));
+});
+
+test('one path from the first cave to the last gate, one door at a time', () => {
+  const path = checked();
+  let rooms = 0;
+  while (!isFinished(path)) {
+    const stop = path.at;
+    const after = STOPS[STOPS.indexOf(stop) + 1];
+    if (after) assert.equal(isOpen(path, after), false, `${after} waits for ${stop}`);
+    const room = nextRoom(path, stop);
+    assert.ok(canPlayRoom(path, stop, room));
+    if (room) assert.equal(canPlayRoom(path, stop, room + 1), false);
+    finishRoom(path, stop, room, 3);
+    assert.ok(++rooms < 200);
+  }
+  assert.equal(
+    rooms,
+    STOPS.reduce((sum, stop) => sum + (isGate(stop) ? 1 : getPack(stop).levels.length), 0),
+  );
+  assert.equal(path.at, STOPS.at(-1));
+});
+
+test('a new room pays 6 to 10, a replay 2, and stars never go down', () => {
+  const path = checked();
+  assert.deepEqual(finishRoom(path, ADD, 1, PUZZLES_IN_ROOM), { stars: 3, pay: 10, moved: '' });
+  assert.deepEqual(finishRoom(path, ADD, 1, 0), { stars: 1, pay: 2, moved: '' });
+  assert.equal(path.rooms[ADD][1], 3);
+  assert.equal(finishRoom(path, ADD, 2, 3).pay, 8);
+  assert.equal(finishRoom(path, ADD, 3, 0).pay, 6);
+  assert.equal(path.today.rooms, 4);
+});
+
+test('the first three rooms move her ahead or back, once', () => {
+  const start = (at) => startAt(freshPath(), { at, easy: [] });
+  const ahead = start(ADD);
+  play(ahead, ADD, 5);
+  play(ahead, ADD, 5);
+  assert.equal(play(ahead, ADD, 5).moved, 'ahead');
+  assert.deepEqual([ahead.at, ahead.check], [COMPARE, null]);
+  assert.ok(canPlayRoom(ahead, ADD, 4), 'the rooms she skipped stay open');
+  for (let i = 0; i < 3; i++) play(ahead, COMPARE, 5);
+  assert.equal(ahead.at, COMPARE);
+
+  const back = start(COMPARE);
+  for (let i = 0; i < 3; i++) play(back, COMPARE, 0);
+  assert.equal(back.at, ADD);
+  assert.ok(isOpen(back, COMPARE), 'a cave she has been in never closes');
+  while (back.at === ADD) play(back, ADD);
+  assert.equal(back.at, COMPARE, 'and she goes on where she was');
+
+  const first = start(ADD);
+  for (let i = 0; i < 3; i++) play(first, ADD, 0);
+  assert.equal(first.at, ADD);
+  const fine = start(COMPARE);
+  for (let i = 0; i < 3; i++) play(fine, COMPARE, 4);
+  assert.deepEqual([fine.at, fine.check], [COMPARE, null]);
+});
+
+test('an easy cave has one quick room, unless she has begun its rooms', () => {
+  const path = checked({ easy: [ADD, COMPARE], rooms: { [COMPARE]: [0, 2] } });
+  assert.deepEqual(roomsOf(path, ADD), [0]);
+  assert.equal(roomsOf(path, COMPARE).length, getPack(COMPARE).levels.length);
+  assert.equal(finishRoom(path, ADD, 0, 5).moved, 'passed');
+  assert.equal(path.at, COMPARE);
+});
+
+test('answers turn into a start that makes sense', () => {
+  const from = (stage, easy = [], hard = []) => suggest({ stage, easy, hard });
+  assert.equal(from('1C').at, ADD);
+  assert.equal(from('2B').at, 'puzzle-2b-take');
+  assert.equal(from('').at, PATTERNS);
+  assert.equal(from('', ['add'], ['take']).at, ADD, 'tricky wins over easy');
+  assert.equal(from('', ['add'], ['numbers']).at, 'puzzle-1d-numbers');
+  assert.equal(from('1C', ['add', 'compare', 'patterns']).at, 'puzzle-1d-measure', 'gates are no start');
+  const all = Object.keys(SKILLS);
+  for (const stage of ['', '1C', '1D', '2A', '2B']) assert.ok(STOPS.includes(from(stage, all).at));
+});
+
+test('a parent can move her, and choosing a new start keeps her stars', () => {
+  const path = freshPath();
+  finishRoom(path, ADD, 1, 5);
+  move(path, -1);
+  assert.equal(path.at, ADD);
+  move(path, 3);
+  assert.deepEqual([path.at, path.check], [GATE, null]);
+  startAt(path, { at: PATTERNS, easy: [] });
+  assert.deepEqual([path.at, path.asked, doneIn(path, ADD)], [PATTERNS, true, 1]);
+});
+
+test('a path from a save keeps what is right and drops what is not', () => {
+  const path = checked({
+    at: PATTERNS,
+    asked: true,
+    easy: [ADD],
+    rooms: { [ADD]: [3], 'later-cave': [0, 2] },
+    now: { stop: PATTERNS, room: 1, i: 2, stars: 1 },
+    today: { rooms: 1, puzzles: 7, first: 6 },
+  });
+  assert.deepEqual(mendPath(structuredClone(path)), path);
+  for (const bad of [undefined, null, 7, 'x', []]) assert.deepEqual(mendPath(bad), freshPath());
+  const odd = {
+    at: 'nowhere',
+    easy: 'all',
+    rooms: { [ADD]: [9, -1, 'x', 2], '../x': [1], y: 3 },
+    check: [0, 4, 2, 3, 3],
+    now: { stop: ADD, room: 1, i: 5, stars: 9 },
+    today: { rooms: -1, puzzles: 1.5 },
+  };
+  assert.deepEqual(mendPath(odd), { ...freshPath(), rooms: { [ADD]: [3, 0, 0, 2] }, check: [2, 3] });
+});

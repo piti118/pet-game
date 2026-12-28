@@ -25,11 +25,15 @@ test('needs fade with time but never to nothing', () => {
 });
 
 test('a new day resets daily lessons and habits, and leaves coins and belongings alone', () => {
-  const S = start({ pts: 44, own: ['bow'] });
+  const lesson = { id: 1, pack: BASIC, lv: 0, n: 3, pts: 10, rep: true, done: false, i: 0, stars: 0 };
+  const S = start({ pts: 44, own: ['bow'], tasks: [lesson] });
+  S.path.rooms['puzzle-1c-add'] = [0, 3];
+  S.path.today.rooms = 1;
   S.tasks[0].done = true;
   S.habits[0].n = 2;
   assert.equal(advance(S, noon(2)), 'A new day');
   assert.deepEqual([S.tasks[0].done, S.habits[0].n, S.pts, S.own], [false, 0, 44, ['bow']]);
+  assert.deepEqual([S.path.today.rooms, S.path.rooms['puzzle-1c-add']], [0, [0, 3]]);
 });
 
 test('the trail forgives one missed day, then starts again but can be brought back', () => {
@@ -64,14 +68,6 @@ test('the wait after wrong answers ends, whatever the phone clock does', () => {
   assert.equal(restLeft(t + REST_MS, t + REST_MS), 0);
   assert.equal(restLeft(t + 1e12, t), 0);
   assert.equal(restLeft(0, t), 0);
-});
-
-test('a lesson this phone cannot show does not break the trail', () => {
-  const S = start();
-  Object.assign(S, { trail: 3, last: dayOf(noon(1)) });
-  S.tasks = [{ ...S.tasks[0], pack: 'not-here' }];
-  advance(S, noon(6));
-  assert.deepEqual([S.trail, S.quilt], [3, true]);
 });
 
 test('every built-in level makes questions she can answer, never the same twice in a row', () => {

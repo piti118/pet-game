@@ -234,7 +234,7 @@ const scenarios = {
   'puzzles of 2B can be played to the end': () => solveAll('2b', ['take', 'expressions', 'solve']),
 
   async 'a parent finds a puzzle by level and topic, tries it, and she earns for it'() {
-    const g = await open(site, played());
+    const g = await open(site, played({ stampedDay: today }));
     const before = await g.saved();
     await g.act('pin');
     await g.pin('4821');
@@ -266,12 +266,128 @@ const scenarios = {
     await g.page.evaluate(() => document.querySelector('[data-a="collect"]')?.click());
     const start = (await g.saved()).pts;
     await g.act('tab:desk');
+    await g.act('extras');
+    await g.shot('extra-lessons');
     await g.act(`lesson:${id}`);
     for (let i = 0; i < 3; i++) await finishPuzzle(g);
     await g.page.waitForSelector('[data-a="earned"]');
     S = await g.saved();
     assert.equal(S.pts, start + pts + 2, 'coins, and 2 for every one right the first time');
     assert.deepEqual(S.met, ['spot-half']);
+    return g;
+  },
+
+  async 'the math map: a parent sets her start, she plays rooms without a limit, and caves open'() {
+    const tasks = oldSave.tasks.map((t) => ({ ...t, done: false }));
+    const g = await open(site, played({ tasks, trail: 1 }));
+    const before = await g.saved();
+    const visible = (selector) => g.page.locator(selector).first().waitFor();
+    await g.act('tab:desk');
+    await g.shot('map-first');
+    await g.act('pin');
+    await g.pin('4821');
+    await g.shot('journey-parent');
+    await g.act('questions');
+    await g.shot('question-1');
+    await g.act('level:1C');
+    await g.act('answered');
+    await g.act('skill:compare');
+    await g.shot('question-2');
+    await g.act('answered');
+    await g.act('skill:take');
+    await g.act('answered');
+    await g.shot('plan');
+    await g.act('begin');
+    let S = await g.saved();
+    assert.deepEqual([S.path.at, S.path.easy[0], S.pts], ['puzzle-1c-add', 'puzzle-1c-compare', before.pts]);
+    await g.act('kid');
+    await g.page.evaluate(() => document.querySelector('[data-a="collect"]')?.click());
+    const coins = (await g.saved()).pts;
+    await g.act('tab:desk');
+    await g.shot('map');
+    await g.act('cave:puzzle-1c-patterns');
+    assert.match(await g.page.textContent('#toast'), /First, finish/);
+    await g.act('cave:puzzle-1c-add');
+    await g.shot('cave');
+    assert.equal(await g.page.locator('[data-a="room:puzzle-1c-add:2"]:disabled').count(), 1);
+    await g.act('room:puzzle-1c-add:1');
+    await finishPuzzle(g);
+    await g.page.waitForFunction(() => document.body.dataset.s.endsWith('order1'));
+    await g.shot('room');
+    // Leaving halfway, even closing the app, keeps the torches that are lit.
+    await g.page.reload();
+    await g.ready();
+    await g.act('tab:desk');
+    await g.act('cave:puzzle-1c-add');
+    await g.act('room:puzzle-1c-add:1');
+    for (let i = 1; i < 5; i++) await finishPuzzle(g);
+    await visible('[data-a="chest"]');
+    await g.shot('chest');
+    S = await g.saved();
+    assert.equal(S.pts, coins + 10, 'the coins are hers before she opens the chest');
+    assert.deepEqual([S.path.rooms['puzzle-1c-add'], S.path.now], [[0, 3], null]);
+    await g.act('chest');
+    await g.page.waitForTimeout(400);
+    await g.shot('treasure');
+    await g.act('onward:puzzle-1c-add:1');
+    // The first room of the day moved the trail; a present may be in the way of playing again.
+    if (await g.page.locator('#sheet [data-a="close"], #sheet [data-a="show"]').count()) {
+      await g.page.locator('#sheet .go').first().click();
+      await g.act('tab:desk');
+      await g.act('cave:puzzle-1c-add');
+      await g.act('room:puzzle-1c-add:1');
+    }
+    assert.notEqual((await g.saved()).trail, before.trail);
+    return g;
+  },
+
+  async 'rooms pay a little the second time, and finished caves and gates move her along'() {
+    const [ADD, COMPARE, PATTERNS, GATE] = ['add', 'compare', 'patterns', 'mix'].map((x) => `puzzle-1c-${x}`);
+    // Each room is one puzzle from its end.
+    const almost = (at, stop, room, extra) => ({
+      path: { at, asked: true, easy: [COMPARE], check: null, now: { stop, room, i: 4, stars: 4 }, ...extra },
+    });
+    const g = await open(site, played({ stampedDay: today, last: today, ...almost(ADD, ADD, 1) }));
+    const finish = async (stop, room, name) => {
+      await g.act('tab:desk');
+      if (name) await g.shot(`map-${name}`);
+      await g.act(`cave:${stop}`);
+      if (name) await g.shot(`cave-${name}`);
+      await g.act(`room:${stop}:${room}`);
+      if (name) await g.page.waitForTimeout(700);
+      if (name) await g.shot(`room-${name}`);
+      const { pts } = await g.saved();
+      await finishPuzzle(g);
+      await g.act('chest');
+      const S = await g.saved();
+      return [S.path.at, S.pts - pts, S];
+    };
+    let [at, pay, S] = await finish(ADD, 1);
+    assert.deepEqual([at, pay], [ADD, 10]);
+    await g.reopenWith(almost(ADD, ADD, 1, { rooms: S.path.rooms }));
+    [at, pay] = await finish(ADD, 1);
+    assert.deepEqual([at, pay], [ADD, 2]);
+    await g.reopenWith(almost(ADD, ADD, 3, { rooms: { [ADD]: [0, 3, 3] }, check: [3, 3] }));
+    [at, pay, S] = await finish(ADD, 3);
+    assert.deepEqual([at, pay], [COMPARE, 10], 'three perfect rooms take her ahead');
+    await g.shot('treasure-ahead');
+    await g.reopenWith(almost(COMPARE, COMPARE, 0));
+    [at] = await finish(COMPARE, 0, 'quick');
+    assert.equal(at, PATTERNS, 'an easy cave takes one room');
+    await g.reopenWith(almost(GATE, GATE, 0));
+    [at] = await finish(GATE, 0, 'gate');
+    assert.equal(at, 'puzzle-1d-measure');
+    await g.act('onward');
+    await g.reopenWith(almost('puzzle-2b-take', 'puzzle-2b-take', 1));
+    [, , S] = await finish('puzzle-2b-take', 1, 'castle');
+    for (const key of ['own', 'pets', 'pin']) assert.deepEqual(S[key], oldSave[key], key);
+    await g.act('onward:home');
+    await g.act('pin');
+    await g.pin('4821');
+    await g.act('tab:lessons');
+    await g.shot('journey-later');
+    await g.act('move:-1');
+    assert.equal((await g.saved()).path.at, 'puzzle-2a-mix');
     return g;
   },
 
@@ -333,7 +449,7 @@ async function playThrough(from, to) {
     ['sleep', ['use:bed']],
     ['play', ['use:chest', 'stars']],
     ['wand', ['use:chest', 'bubbles']],
-    ['math', ['tab:desk', 'lesson:1']],
+    ['math', ['tab:desk', 'extras', 'lesson:1']],
     ['cook', ['tab:market', 'cook'], { batch: { r: 'pancakes', n: 0, cooked: false }, stall: null }],
     ['market', ['tab:market', 'stand', 'stall'], { mkt: 'day', stall: null }],
   ];

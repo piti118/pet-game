@@ -1,0 +1,164 @@
+/* Her way through the math map: which cave is next, which doors are open, and what a room pays.
+   No screens here (see map.js), and no lessons either: a cave is an exercise pack, a room is one of its levels.
+   Room 0 is a mix of the whole pack. It is the only room of a gate, and of a cave a parent marked as easy. */
+import { getPack } from './exercises.js';
+
+/* From easy to hard. A land's last stop is its gate, a mix of its caves. */
+export const LANDS = [
+  {
+    id: 'woods',
+    name: 'Berry Woods',
+    stage: '1C',
+    stops: ['puzzle-1c-add', 'puzzle-1c-compare', 'puzzle-1c-patterns', 'puzzle-1c-mix'],
+  },
+  {
+    id: 'canyon',
+    name: 'Clock Canyon',
+    stage: '1D',
+    stops: ['puzzle-1d-measure', 'puzzle-1d-numbers', 'puzzle-1d-solve', 'puzzle-1d-mix'],
+  },
+  {
+    id: 'mines',
+    name: 'Crystal Mines',
+    stage: '2A',
+    stops: ['puzzle-2a-add', 'puzzle-2a-compare', 'puzzle-2a-places', 'puzzle-2a-mix'],
+  },
+  {
+    id: 'castle',
+    name: 'Star Castle',
+    stage: '2B',
+    stops: ['puzzle-2b-take', 'puzzle-2b-expressions', 'puzzle-2b-solve', 'puzzle-2b-mix'],
+  },
+];
+export const STOPS = LANDS.flatMap((land) => land.stops);
+export const landOf = (stop) => LANDS.find((land) => land.stops.includes(stop));
+export const isGate = (stop) => landOf(stop).stops.at(-1) === stop;
+
+/* What a parent can call easy or tricky, and the caves that practise it. */
+export const SKILLS = {
+  add: ['Adding', ['puzzle-1c-add', 'puzzle-2a-add']],
+  take: ['Taking away', ['puzzle-1c-add', 'puzzle-2b-take']],
+  compare: ['Comparing', ['puzzle-1c-compare', 'puzzle-2a-compare']],
+  patterns: ['Patterns', ['puzzle-1c-patterns']],
+  measure: ['Clocks and rulers', ['puzzle-1d-measure']],
+  numbers: ['Big numbers', ['puzzle-1d-numbers', 'puzzle-2a-places']],
+  logic: ['Puzzles', ['puzzle-1d-solve', 'puzzle-2b-expressions', 'puzzle-2b-solve']],
+};
+
+export const PUZZLES_IN_ROOM = 5;
+export const REPLAY_PAY = 2;
+const CHECK_ROOMS = 3;
+
+export const freshPath = () => ({
+  at: STOPS[0], // the cave she is at
+  asked: false, // has a parent answered the questions?
+  easy: [], // caves with only one quick room
+  rooms: {}, // best stars for each cave: [mix, room 1, room 2, ...]
+  check: [], // stars of her first new rooms, or null once the check is over
+  now: null, // a room she left halfway
+  today: { rooms: 0, puzzles: 0, first: 0 },
+});
+
+const isCount = (n) => Number.isInteger(n) && n >= 0;
+/** Take only what looks right from a save. Stars of a cave this version doesn't know are kept. */
+export const mendPath = (saved) => {
+  const path = freshPath();
+  if (!saved || typeof saved !== 'object') return path;
+  if (STOPS.includes(saved.at)) path.at = saved.at;
+  path.asked = saved.asked === true;
+  if (Array.isArray(saved.easy)) path.easy = STOPS.filter((stop) => saved.easy.includes(stop));
+  for (const [id, stars] of Object.entries(saved.rooms || {}).slice(0, 200))
+    if (/^[a-z0-9-]{1,60}$/.test(id) && Array.isArray(stars))
+      path.rooms[id] = stars.slice(0, 21).map((n) => (isCount(n) ? Math.min(3, n) : 0));
+  if (saved.check === null) path.check = null;
+  else if (Array.isArray(saved.check))
+    path.check = saved.check.filter((n) => isCount(n) && n >= 1 && n <= 3).slice(0, CHECK_ROOMS - 1);
+  const { now, today } = saved;
+  if (now && STOPS.includes(now.stop) && [now.room, now.i, now.stars].every(isCount))
+    if (now.i < PUZZLES_IN_ROOM && now.stars <= now.i)
+      path.now = { stop: now.stop, room: now.room, i: now.i, stars: now.stars };
+  for (const key in path.today) if (isCount(today?.[key])) path.today[key] = today[key];
+  return path;
+};
+
+const starsIn = (path, stop) => path.rooms[stop] || [];
+export const starsOf = (path, stop, room) => starsIn(path, stop)[room] || 0;
+const allRooms = (stop) => getPack(stop).levels.map((_, i) => i + 1);
+/** The rooms of a cave. An easy cave she has already started on keeps all of them. */
+export const roomsOf = (path, stop) => {
+  const quick = path.easy.includes(stop) && !starsIn(path, stop).slice(1).some(Boolean);
+  return isGate(stop) || quick ? [0] : allRooms(stop);
+};
+const isDone = (path, stop) => roomsOf(path, stop).every((room) => starsOf(path, stop, room));
+export const doneIn = (path, stop) => roomsOf(path, stop).filter((room) => starsOf(path, stop, room)).length;
+/** The door that is next for her, or undefined when every room of the cave is done. */
+export const nextRoom = (path, stop) => roomsOf(path, stop).find((room) => !starsOf(path, stop, room));
+/** One path: everything up to where she is, and any cave she has been in before. */
+export const isOpen = (path, stop) =>
+  STOPS.indexOf(stop) <= STOPS.indexOf(path.at) || starsIn(path, stop).some(Boolean);
+export const canPlayRoom = (path, stop, room) =>
+  isOpen(path, stop) &&
+  roomsOf(path, stop).includes(room) &&
+  (starsOf(path, stop, room) > 0 || room === nextRoom(path, stop));
+
+const nextStop = (path) =>
+  STOPS.slice(STOPS.indexOf(path.at) + 1).find((stop) => !isDone(path, stop)) || path.at;
+/** All caves and gates done, right to the end of the map. */
+export const isFinished = (path) => isDone(path, path.at) && nextStop(path) === path.at;
+
+/* Her first new rooms show if she started in the right place: all perfect skips the rest of this cave,
+   all hard goes one cave back. */
+const checkStart = (path, stop, stars) => {
+  if (!path.check) return '';
+  path.check.push(stars);
+  if (path.check.length < CHECK_ROOMS) return '';
+  const total = path.check.reduce((sum, n) => sum + n, 0);
+  path.check = null;
+  if (isDone(path, stop) || path.at !== stop) return '';
+  if (total === CHECK_ROOMS * 3) {
+    path.at = nextStop(path);
+    return 'ahead';
+  }
+  const before = STOPS[STOPS.indexOf(stop) - 1];
+  if (total > CHECK_ROOMS || !before) return '';
+  path.at = before;
+  return 'back';
+};
+
+export const starsFor = (right, asked) => (right >= asked ? 3 : right * 2 > asked ? 2 : 1);
+/** Write down a finished room. Returns her stars, what it pays, and where that takes her. */
+export const finishRoom = (path, stop, room, right) => {
+  const before = starsOf(path, stop, room);
+  const stars = starsFor(right, PUZZLES_IN_ROOM);
+  const row = Array.from(starsIn(path, stop), (n) => n || 0);
+  while (row.length < room) row.push(0);
+  row[room] = Math.max(before, stars);
+  path.rooms[stop] = row;
+  path.now = null;
+  path.today.rooms++;
+  if (before) return { stars, pay: REPLAY_PAY, moved: '' };
+  const moved = checkStart(path, stop, stars);
+  const passed = isDone(path, stop);
+  if (passed && path.at === stop) path.at = nextStop(path);
+  return { stars, pay: 4 + stars * 2, moved: moved || (passed ? 'passed' : '') };
+};
+
+/** Which cave to start in, from a parent's answers. A stage of '' means she is mixed. */
+export const suggest = ({ stage, easy, hard }) => {
+  const caves = (keys) => keys.flatMap((key) => SKILLS[key][1]);
+  const tricky = STOPS.filter((stop) => caves(hard).includes(stop));
+  const simple = STOPS.filter((stop) => caves(easy).includes(stop) && !tricky.includes(stop));
+  if (!stage && tricky.length) return { at: tricky[0], easy: simple, tricky };
+  const from = STOPS.indexOf(
+    stage ? LANDS.find((land) => land.stage === stage).stops[0] : 'puzzle-1c-patterns',
+  );
+  const at = STOPS.slice(from).find((stop) => !isGate(stop) && !simple.includes(stop));
+  return { at: at || STOPS[from], easy: simple, tricky };
+};
+/** Start her in a cave. Stars she already has stay. */
+export const startAt = (path, { at, easy }) => Object.assign(path, { at, easy, asked: true, check: [] });
+/** A parent moves her along the path. */
+export const move = (path, by) => {
+  const i = STOPS.indexOf(path.at) + by;
+  if (STOPS[i]) Object.assign(path, { at: STOPS[i], check: null });
+};
