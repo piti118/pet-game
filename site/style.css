@@ -2145,3 +2145,324 @@ textarea {
     min-height: 50px;
   }
 }
+
+/* ---------- The math map ---------- */
+.woods {
+  --land: #dff2d0;
+  --deep: #35583f;
+  --cave: #4b8a4f;
+}
+.canyon {
+  --land: #f7dfae;
+  --deep: #6e4320;
+  --cave: #a8652f;
+}
+.mines {
+  --land: #bfe0ea;
+  --deep: #245066;
+  --cave: #2f7391;
+}
+.castle {
+  --land: #6a4a94;
+  --deep: #3d2a58;
+  --cave: #9a5bb8;
+}
+.camp {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 10px;
+  background: var(--pink);
+}
+.camp .trail {
+  padding: 6px 10px;
+}
+.camp .row {
+  min-height: 0;
+  flex-wrap: nowrap;
+}
+.camp .pill {
+  justify-content: center;
+}
+.camp .link {
+  min-height: 44px;
+  text-decoration: underline;
+}
+.land {
+  position: relative;
+  height: 700px;
+  overflow: hidden;
+  background: var(--land);
+}
+.land > svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.land .road {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 16;
+  stroke-linecap: round;
+  stroke-dasharray: 2 26;
+}
+.castle .road {
+  stroke: #b79ad6;
+}
+.land h2 {
+  position: absolute;
+  top: 34px;
+  right: 16px;
+  font-size: 21px;
+  text-align: right;
+}
+.land h2 small {
+  display: block;
+  font-size: 14px;
+}
+.castle h2 {
+  color: #fff;
+}
+.stop {
+  position: absolute;
+  left: 25%;
+  top: 112px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 150px;
+  transform: translateX(-50%);
+}
+.stop:nth-of-type(2) {
+  left: 74%;
+  top: 252px;
+}
+.stop:nth-of-type(3) {
+  left: 28%;
+  top: 392px;
+}
+.stop:nth-of-type(4) {
+  left: 50%;
+  top: 530px;
+}
+.stop button,
+.door button {
+  display: grid;
+  place-items: center;
+  width: 98px;
+  height: 86px;
+  border-radius: 49px 49px 14px 14px;
+  background: var(--cave);
+  color: #fff;
+  font-size: 26px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.stop.here button {
+  box-shadow: 0 0 0 5px #ffcf4d;
+}
+.stop .shut {
+  background: #857981;
+}
+.stop button svg,
+.door button svg {
+  width: 30px;
+  height: 34px;
+}
+.stop.gate button:not(.shut) svg {
+  width: 98px;
+  height: 86px;
+}
+.stop p {
+  max-width: 140px;
+  padding: 3px 12px;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: center;
+}
+.stop b {
+  display: block;
+  color: var(--ink);
+}
+.stop .face,
+.door .face {
+  position: absolute;
+  z-index: 1;
+  top: -4px;
+  left: 114px;
+  width: 78px;
+  height: auto;
+  pointer-events: none;
+  animation: peek 1.6s ease-in-out infinite;
+}
+.stop:nth-of-type(2) .face {
+  left: -42px;
+}
+@keyframes peek {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.mapend {
+  padding: 24px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+/* Inside a cave: one door for each room. */
+.cave {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 18px;
+  min-height: 100%;
+  padding: 10px 16px 18px;
+  background: var(--deep);
+  color: #fff;
+}
+.cave > p {
+  text-align: center;
+  font-size: 17px;
+}
+.caveTop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.caveTop .pill {
+  padding: 4px 18px;
+  color: var(--ink);
+}
+.caveTop h1 {
+  flex: 1;
+  text-align: right;
+  font-size: 21px;
+}
+.doors {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-content: start;
+  gap: 12px 20px;
+  padding-bottom: 34px;
+}
+.doors.one {
+  grid-template-columns: 1fr;
+  align-content: center;
+}
+.door {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.doors:not(.one) .door:nth-child(even) {
+  transform: translateY(34px);
+}
+.door button {
+  height: 96px;
+  background: #fff0d2;
+  color: var(--ink);
+  font-size: 32px;
+}
+.door button:disabled {
+  background: #ffffff2e;
+  opacity: 1;
+}
+.door.next button {
+  background: #ffcf4d;
+  box-shadow: 0 0 0 5px #fff;
+}
+.door .face {
+  top: 48px;
+  left: calc(50% + 26px);
+  width: 70px;
+}
+.one .door button {
+  width: 170px;
+  height: 180px;
+  border-radius: 85px 85px 18px 18px;
+  font-size: 56px;
+}
+.one .door .face {
+  top: 90px;
+  left: calc(50% + 40px);
+  width: 110px;
+}
+.stars {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.stars svg {
+  width: 22px;
+  height: 22px;
+  fill: #0004;
+}
+.stars .on {
+  fill: #ffcf4d;
+}
+.treasure {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.treasure .stars svg {
+  width: 52px;
+  height: 52px;
+  fill: #e6d8dd;
+}
+.treasure .stars .on {
+  fill: #f2a900;
+}
+.treasure > svg,
+.treasure button svg {
+  width: min(230px, 60vw);
+  height: auto;
+}
+#dots.torches i:not(.ok) svg {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+#dots.torches i.ok {
+  background: #fff3b0;
+}
+
+/* A parent's questions about her level. */
+.answers {
+  display: grid;
+  gap: 10px;
+}
+.answers.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+.answers button {
+  min-height: 62px;
+  padding: 10px 16px;
+  border-radius: 18px;
+  border: 2px solid #ece3e8;
+  background: #fff;
+  color: var(--soft);
+  font-size: 14px;
+  text-align: left;
+}
+.answers b {
+  display: block;
+  color: var(--ink);
+  font-size: 17px;
+}
+.answers [aria-pressed='true'] {
+  border-color: var(--red);
+  background: var(--pale);
+}
+.plan i {
+  width: 48px;
+  height: 44px;
+  border-radius: 24px 24px 8px 8px;
+  background: var(--cave);
+}

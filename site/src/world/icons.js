@@ -5,6 +5,10 @@ const IC = {
   feed: svg(
     '<path d="M16 29C7 24 4 15 8 11c3-3 13-3 16 0 4 4 1 13-8 18z"/><path d="M16 11 8 6l6 0 2-4 2 4 6 0z" fill="#6fae58"/>',
   ),
+  torch: svg(
+    '<path d="M16 2c6 6 8 9 8 13a8 8 0 0 1-16 0c0-4 2-7 8-13z"/><path d="M16 10c3 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1-4 4-7z" fill="#ffe27a"/><path d="M11 24h10l-2 7h-6z" fill="#b9793f"/>',
+    '#ff8a1f',
+  ),
   bath: svg('<path d="M16 3c6 8 9 12 9 17a9 9 0 0 1-18 0c0-5 3-9 9-17z"/>', '#3f9be0'),
   play: svg('<path d="m16 2 4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z"/>', '#f2a900'),
   sleep: svg('<path d="M20 3a13 13 0 1 0 9 19A12 12 0 0 1 20 3z"/>', '#6a4fb0'),

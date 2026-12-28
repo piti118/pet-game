@@ -1,7 +1,8 @@
 # Moko
 
-A small virtual pet game for a child of about 6. Feed, bathe, play with and sing to a 3D pet, earn coins from short
-lessons and good habits, and run a little market stall. A parent side behind a PIN sets the lessons and prices.
+A small virtual pet game for a child of about 6. Feed, bathe, play with and sing to a 3D pet, earn coins on a math
+adventure and for good habits, and run a little market stall. A parent side behind a PIN sets where she starts and
+what things cost.
 
 It is a web app that works without internet once opened: <https://piti118.github.io/pet-game/>. Everything is saved on
 the phone it is played on. Nothing is sent anywhere.
@@ -23,16 +24,17 @@ npm run preview  # the built game, with the offline copy
 
 `tests/browser/run.mjs` plays the built game in a phone-sized Chromium. It needs Playwright on your machine.
 
-| Where                 | What                                                                                                |
-| --------------------- | --------------------------------------------------------------------------------------------------- |
-| `site/src/app.js`     | Every screen, and what each tap does                                                                |
-| `site/src/world/`     | The 3D pets, their clothes and the care games                                                       |
-| `site/src/puzzles/`   | The rules of every puzzle: making one, checking it, giving help. The boards are in `world/board.js` |
-| `site/src/state.js`   | What a save looks like, and how old ones are upgraded                                               |
-| `site/src/storage.js` | Keeping the save on the phone, spare copies and backup codes                                        |
-| `site/src/catalog.js` | Pets, items, prices and recipes                                                                     |
-| `site/exercises/`     | Lessons, as [exercise packs](site/exercises/README.md): data, separate from the game                |
-| `site/sw.js`          | The offline copy. `scripts/build.mjs` gives it the list of files                                    |
+| Where                 | What                                                                                                            |
+| --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `site/src/app.js`     | Every screen, and what each tap does                                                                            |
+| `site/src/world/`     | The 3D pets, their clothes and the care games                                                                   |
+| `site/src/puzzles/`   | The rules of every puzzle: making one, checking it, giving help. The boards are in `world/board.js`             |
+| `site/src/journey.js` | The math map: which cave comes next, what opens, stars and coins. Drawn by `adventure.js`, set up in `setup.js` |
+| `site/src/state.js`   | What a save looks like, and how old ones are upgraded                                                           |
+| `site/src/storage.js` | Keeping the save on the phone, spare copies and backup codes                                                    |
+| `site/src/catalog.js` | Pets, items, prices and recipes                                                                                 |
+| `site/exercises/`     | Lessons, as [exercise packs](site/exercises/README.md): data, separate from the game                            |
+| `site/sw.js`          | The offline copy. `scripts/build.mjs` gives it the list of files                                                |
 
 ## Release
 

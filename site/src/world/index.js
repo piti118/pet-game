@@ -1162,7 +1162,7 @@ const go = (k) => {
   F.classList.remove('go');
   void F.offsetWidth;
   F.classList.add('go');
-  $('top').className = k === 'sleep' ? 'night' : '';
+  $('top').className = k === 'sleep' || (k === 'math' && opt.cave) ? 'night' : '';
   M[k].go();
   chips();
 };
@@ -1326,6 +1326,8 @@ let ses = null,
   slips = 0,
   lastN = null;
 const Q = { kind: '', n: 0, c: 0, lock: false, helped: false, given: 0, cap: 10, share: [], pile: 0 };
+/* A treat for each question, or in a cave a torch she lights. */
+const progress = () => dots(Array(ses.n).fill(opt.cave ? IC.torch : IC.feed), ses.i);
 const level = () => opt.levels[ses.at - 1];
 /* In a mix any kind may come next. When the game picks her level, older puzzles come back now and then. */
 const nextLevel = () => {
@@ -1354,7 +1356,7 @@ const askPuzzle = () => {
   Q.kind = q.kind;
   Q.lock = false;
   $('math').classList.add('puzzle');
-  dots(Array(ses.n).fill(IC.feed), ses.i);
+  progress();
   Board.ask(q, isNew ? nextPuzzle(level()) : null);
 };
 const ask = () => {
@@ -1377,7 +1379,7 @@ const ask = () => {
   );
 };
 const draw = (o = {}) => {
-  dots(Array(ses.n).fill(IC.feed), ses.i);
+  progress();
   const berry = IC.feed;
   if (Q.kind === 'share') {
     $('order').innerHTML = `<span class="pile">${IC.cookie.repeat(Q.pile)}</span>`;
@@ -1445,10 +1447,11 @@ const treat = (helped) => {
     }
   }
   ses.i++;
-  cb.order?.({ i: ses.i, stars: ses.stars, lv: opt.mix ? 0 : SAVE.lv });
-  if (isPuzzle(level())) dots(Array(ses.n).fill(IC.feed), ses.i);
+  cb.order?.({ right: !helped, i: ses.i, stars: ses.stars, lv: opt.mix ? 0 : SAVE.lv });
+  if (isPuzzle(level())) progress();
   else draw();
-  say(helped ? 'Yum! You fixed it' : 'Yum! Just right');
+  const word = opt.cave ? 'A torch is lit!' : 'Yum!';
+  say(`${word} ${helped ? 'You fixed it' : 'Just right'}`);
   if (ses.i < ses.n) {
     after(1.8, ask);
   } else {
@@ -1501,7 +1504,7 @@ const ring = () => {
 const finish = () => {
   burst('heart', 14);
   tada();
-  say('All yummy!');
+  say(opt.cave ? 'All lit! Look, treasure' : 'All yummy!');
   act = { k: 'spin', t: 0 };
   after(1.4, () => {
     const x = ses;
@@ -1569,6 +1572,7 @@ M.math = {
     streak = slips = 0;
     lastN = null;
     $('math').hidden = false;
+    $('dots').classList.toggle('torches', !!opt.cave);
     ask();
   },
   end() {
@@ -2397,7 +2401,7 @@ function frame(now) {
   sky.visible = mode === 'sleep';
   tmp.lerp(nite, min(1, dark * 1.3));
   bgCol.lerp(tmp, k);
-  const inRoom = mode === 'home';
+  const inRoom = mode === 'home' || (mode === 'math' && !!opt.cave); // the wall behind is a picture
   S.background = inRoom ? null : bgCol;
   floor.material = inRoom ? shadeM : floorM;
   moon.visible = !inRoom;

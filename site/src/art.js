@@ -126,8 +126,8 @@ const ICON = {
   teeth: pic(
     '<path d="M8 4c4-1 5 1 8 1s4-2 8-1c5 2 4 9 2 13-1 4-1 11-4 11s-2-8-6-8-3 8-6 8-3-7-4-11C4 13 3 6 8 4z" fill="#fff" stroke="#3f9be0" stroke-width="2"/>',
   ),
-  desk: pic(
-    '<path d="M2 17h28v4H2zM5 21h3v9H5zM24 21h3v9h-3z" fill="#b9793f"/><path d="M9 6c3-1 5 0 7 1 2-1 4-2 7-1v10c-3-1-5 0-7 1-2-1-4-2-7-1z" fill="#6a5bc0"/><path d="M16 7v10" stroke="#fff" stroke-width="1.500"/>',
+  map: pic(
+    '<path d="m3 7 8-3 10 3 8-3v21l-8 3-10-3-8 3z" fill="#fff0d2"/><path d="m11 4 10 3v21l-10-3z" fill="#bfe3a8"/><path d="M6 22c4-1 3-8 8-7s4-7 9-7" fill="none" stroke="#d9263f" stroke-width="2.500" stroke-dasharray="3 3" stroke-linecap="round"/><circle cx="24" cy="9" r="3"/>',
   ),
   home: pic('<path d="M16 3 2 15h4v14h20V15h4z"/><path d="M13 19h6v10h-6z" fill="#fff"/>'),
   shop: pic(

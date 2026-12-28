@@ -1,0 +1,111 @@
+/* The parent's side of the math map: three questions, a suggested start, and moving her along. */
+import { esc } from './dom.js';
+import { getPack } from './exercises.js';
+import {
+  LANDS,
+  PUZZLES_IN_ROOM,
+  REPLAY_PAY,
+  SKILLS,
+  STOPS,
+  doneIn,
+  isGate,
+  landOf,
+  roomsOf,
+  suggest,
+} from './journey.js';
+
+const STAGES = {
+  '1C': 'Adds and takes away small numbers',
+  '1D': 'Numbers past 100, clocks and rulers',
+  '2A': 'Adds two-digit numbers',
+  '2B': 'Takes away two-digit numbers',
+  '': 'Some of each, or not sure',
+};
+export const newAnswers = () => ({ step: 0, stage: '', easy: [], hard: [], at: null });
+/** Mark a skill as easy or hard, or take the mark off. It can't be both. */
+export const mark = (answers, skill) => {
+  const [here, other] = answers.step === 1 ? ['easy', 'hard'] : ['hard', 'easy'];
+  answers[other] = answers[other].filter((key) => key !== skill);
+  answers[here] = answers[here].includes(skill)
+    ? answers[here].filter((key) => key !== skill)
+    : [...answers[here], skill];
+};
+/** The suggested start, or the one a parent changed it to. */
+export const planFor = (answers) => {
+  const plan = suggest(answers);
+  return { ...plan, at: answers.at || plan.at };
+};
+
+export const stopName = (stop) => (isGate(stop) ? `${landOf(stop).stage} gate` : getPack(stop).title);
+const choice = (action, on, title, note = '') =>
+  `<button data-a="${action}" aria-pressed="${on}"><b>${esc(title)}</b>${note}</button>`;
+const page = (step, title, note, body, next) =>
+  `<div class="page"><p class="note">Question ${step + 1} of 3</p><h1>${title}</h1><p class="note">${note}</p>${body}<button class="go" data-a="answered">${next}</button><button class="go alt" data-a="unanswer">Back</button></div>`;
+const skills = (chosen) =>
+  `<div class="answers two">${Object.entries(SKILLS)
+    .map(([key, [name]]) => choice(`skill:${key}`, chosen.includes(key), name))
+    .join('')}</div>`;
+
+const planView = (answers) => {
+  const { at, easy, tricky } = planFor(answers);
+  const from = STOPS.indexOf(at);
+  const coming = STOPS.slice(from).filter((stop) => !isGate(stop));
+  const note = (stop) => {
+    if (easy.includes(stop)) return 'Easy for her: one quick room';
+    return `${getPack(stop).levels.length} rooms${tricky.includes(stop) ? ', a tricky one' : ''}`;
+  };
+  return `<div class="page"><p class="note">Our suggestion</p><h1>Start at ${esc(getPack(at).title)}</h1><p class="note">${landOf(at).name}, level ${landOf(at).stage}. After that the game picks what comes next.</p>${coming
+    .slice(0, 4)
+    .map(
+      (stop) =>
+        `<div class="job plan ${landOf(stop).id}"><i></i><span><b>${esc(getPack(stop).title)}</b>${note(stop)}</span></div>`,
+    )
+    .join(
+      '',
+    )}<p class="note">Her first three rooms are a quiet check. If all are perfect she skips the rest of that cave. If all are hard she goes one cave back.</p><button class="go" data-a="begin">Start here</button><div class="row"><button class="go alt" data-a="shift:-1" ${from ? '' : 'disabled'}>A bit easier</button><button class="go alt" data-a="shift:1" ${coming.length > 1 ? '' : 'disabled'}>A bit harder</button></div><button class="go alt" data-a="unanswer">Back</button></div>`;
+};
+export const questions = (answers) => {
+  if (answers.step === 0)
+    return page(
+      0,
+      'Where is she now?',
+      'Pick the closest. You can change it at any time.',
+      `<div class="answers">${Object.entries(STAGES)
+        .map(([stage, note]) =>
+          choice(`level:${stage}`, answers.stage === stage, stage ? `Around ${stage}` : 'She is mixed', note),
+        )
+        .join('')}</div>`,
+      'Next',
+    );
+  if (answers.step === 1)
+    return page(
+      1,
+      'What is easy for her?',
+      'She gets one quick room for these.',
+      skills(answers.easy),
+      'Next',
+    );
+  if (answers.step === 2)
+    return page(
+      2,
+      'What is tricky for her?',
+      'She gets every room for these.',
+      skills(answers.hard),
+      'See the suggestion',
+    );
+  return planView(answers);
+};
+/** The cave before or after, without the gates. */
+export const caveBeside = (stop, by) => {
+  const caves = LANDS.flatMap((land) => land.stops.filter((s) => !isGate(s)));
+  return caves[caves.indexOf(stop) + by] || stop;
+};
+
+const slips = ({ puzzles, first }) =>
+  puzzles === first ? 'All right the first time' : `${puzzles - first} needed another try`;
+export const journeyView = (path, pay) => {
+  const { at, today } = path;
+  const i = STOPS.indexOf(at);
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  return `<h1>Her math map</h1><div class="job plan ${landOf(at).id}"><i></i><span>She is at<b>${esc(stopName(at))}</b>${doneIn(path, at)} of ${count(roomsOf(path, at).length, 'room')}, level ${landOf(at).stage}</span></div><p class="note">Today: ${today.puzzles ? `${count(today.puzzles, 'puzzle')} in ${count(today.rooms, 'finished room')}. ${slips(today)}.` : 'no puzzles yet.'}</p><div class="row"><button class="go alt" data-a="move:-1" ${i ? '' : 'disabled'}>Back a cave</button><button class="go alt" data-a="move:1" ${STOPS[i + 1] ? '' : 'disabled'}>Ahead a cave</button></div><p class="note">She finishes a cave to open the next one, and can play as much as she likes. A room has ${PUZZLES_IN_ROOM} puzzles. A new room pays ${pay(6)} to ${pay(10)}, one she has done before pays ${pay(REPLAY_PAY)}.</p><button class="go alt" data-a="questions">${path.asked ? 'Answer the questions again' : 'Answer 3 questions to set her start'}</button>`;
+};
