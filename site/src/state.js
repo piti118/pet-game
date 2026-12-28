@@ -59,6 +59,7 @@ export const fresh = () => ({
   paid: [],
   nid: 20,
   levels: { [BASIC]: 1 },
+  met: [], // puzzles she has seen the worked example of
   pets: ['moko'],
   cur: 'moko',
   friend: 'kumo',
@@ -156,6 +157,7 @@ export const mend = (o) => {
   // Levels and lessons of a pack that isn't on this phone are kept, ready for when it is.
   for (const [id, lv] of Object.entries(o.levels || {}))
     if (isId(id) && Number.isInteger(lv)) b.levels[id] = clamp(lv, 1, getPack(id)?.levels.length ?? 20);
+  if (Array.isArray(o.met)) b.met = [...new Set(o.met.filter(isId))].slice(0, 200);
   b.sell = clamp(b.sell, 1, 3);
   if (['auto', 'on', 'off'].includes(o.ask)) b.ask = o.ask;
   if (['day', 'after', 'off'].includes(o.mkt)) b.mkt = o.mkt;

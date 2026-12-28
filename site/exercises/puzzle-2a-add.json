@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": "puzzle-2a-add",
+  "title": "Bigger adding",
+  "about": "Sums to 100 and beyond, looking for the easy way to add.",
+  "language": "en",
+  "stage": "2A",
+  "tags": ["math", "puzzles", "2a", "adding", "two-digit"],
+  "levels": [
+    {
+      "name": "Friendly tens",
+      "type": "basket",
+      "numbers": [2, 16],
+      "step": 5,
+      "cards": 6,
+      "take": 3
+    },
+    {
+      "name": "Big corner sums",
+      "type": "corners",
+      "corners": 4,
+      "numbers": [5, 30],
+      "shown": 0,
+      "extra": 1
+    },
+    {
+      "name": "Digit cards that add up",
+      "type": "equation",
+      "template": "__ + __ = !",
+      "extra": 0
+    },
+    {
+      "name": "Three by three grid",
+      "type": "grid",
+      "size": 3,
+      "numbers": [1, 15],
+      "shown": 4
+    },
+    {
+      "name": "Sum walk",
+      "type": "path",
+      "rule": "sum",
+      "size": 4,
+      "steps": [6, 8],
+      "numbers": [1, 9]
+    },
+    {
+      "name": "Tall tower",
+      "type": "tower",
+      "rows": 4,
+      "numbers": [1, 9],
+      "shown": 5
+    },
+    {
+      "name": "Two-digit baskets",
+      "type": "basket",
+      "numbers": [11, 49],
+      "cards": 5,
+      "take": 3
+    }
+  ]
+}

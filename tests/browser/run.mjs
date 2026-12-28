@@ -228,6 +228,87 @@ const scenarios = {
     return g;
   },
 
+  'puzzles of 1C can be played to the end': () => solveAll('1c', ['add', 'compare', 'patterns']),
+  'puzzles of 1D can be played to the end': () => solveAll('1d', ['numbers', 'measure', 'solve']),
+  'puzzles of 2A can be played to the end': () => solveAll('2a', ['places', 'compare', 'add']),
+  'puzzles of 2B can be played to the end': () => solveAll('2b', ['take', 'expressions', 'solve']),
+
+  async 'a parent finds a puzzle by level and topic, tries it, and she earns for it'() {
+    const g = await open(site, played());
+    const before = await g.saved();
+    await g.act('pin');
+    await g.pin('4821');
+    await g.act('tab:lessons');
+    await g.act('draft:0');
+    await g.shot('lesson-first-steps');
+    await g.act('stage:2A');
+    await g.act('lv:puzzle-2a-compare:0');
+    await g.shot('lesson-2a');
+    await g.act('lv:puzzle-2a-compare:3');
+    await g.act('try');
+    await finishPuzzle(g);
+    await g.page.waitForSelector('#ui:not(.off)');
+    let S = await g.saved();
+    for (const key of ['pts', 'tasks', 'levels', 'trail', 'met'])
+      assert.deepEqual(S[key], before[key] ?? [], key);
+    assert.equal(await g.page.locator('[data-a="lv:puzzle-2a-compare:3"][aria-pressed="true"]').count(), 1);
+    await g.act('num:3');
+    await g.act('save');
+    await g.shot('lessons-list');
+    S = await g.saved();
+    assert.deepEqual(
+      S.tasks.slice(0, -1),
+      before.tasks.map((t) => ({ ...t, pack: 'basic-math' })),
+      'her lessons stay',
+    );
+    const { id, pts } = S.tasks.at(-1);
+    await g.act('kid');
+    await g.page.evaluate(() => document.querySelector('[data-a="collect"]')?.click());
+    const start = (await g.saved()).pts;
+    await g.act('tab:desk');
+    await g.act(`lesson:${id}`);
+    for (let i = 0; i < 3; i++) await finishPuzzle(g);
+    await g.page.waitForSelector('[data-a="earned"]');
+    S = await g.saved();
+    assert.equal(S.pts, start + pts + 2, 'coins, and 2 for every one right the first time');
+    assert.deepEqual(S.met, ['spot-half']);
+    return g;
+  },
+
+  async 'a puzzle: tiles can be dragged, and wrong answers bring help until it is right'() {
+    const g = await open(site, played());
+    await startPuzzle(g, 'puzzle-1c-add', 3);
+    const q = await puzzleOnScreen(g);
+    const middle = async (selector) => {
+      const box = await g.page.locator(selector).first().boundingBox();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    const drag = async (from, to) => {
+      await g.page.mouse.move(...(await middle(from)));
+      await g.page.mouse.down();
+      await g.page.mouse.move(...(await middle(to)), { steps: 6 });
+      await g.shot('puzzle-drag');
+      await g.page.mouse.up();
+    };
+    const board = () => g.page.evaluate(async () => (await import('/src/world/board.js')).Board.peek().state);
+    // One tile too far along, so it is wrong.
+    for (const [slot, tile] of q.answer.entries())
+      await drag(`.tray2 [data-tile="${tile}"]`, `[data-slot="${(slot + 1) % q.answer.length}"]`);
+    assert.deepEqual(await board(), [q.answer.at(-1), ...q.answer.slice(0, -1)]);
+    await g.page.click('#serve');
+    assert.match(await g.page.textContent('#say'), /is \d+, not \d+/);
+    await g.shot('puzzle-wrong');
+    for (let i = 0; i < 6 && (await board()).join() !== q.answer.join(); i++) {
+      if (await g.page.locator('#serve:enabled').count()) await g.page.click('#serve');
+      await g.page.waitForFunction(() => !document.querySelector('#hint').disabled);
+      await g.page.click('#hint');
+    }
+    await g.page.click('#serve');
+    await g.page.waitForFunction(() => document.body.dataset.s.endsWith('order1'));
+    assert.match(await g.page.textContent('#say'), /You fixed it/);
+    return g;
+  },
+
   'care games run without errors: scratch, food, bath, sleep': () => playThrough(0, 4),
   'care games run without errors: stars, bubbles': () => playThrough(4, 6),
   'lesson, kitchen and market run without errors': () => playThrough(6, 9),
@@ -267,6 +348,108 @@ async function playThrough(from, to) {
     await g.page.locator('#back').click({ timeout: 3000 });
     await g.page.waitForSelector('#ui:not(.off)');
     assert.deepEqual(g.errors, [], name);
+  }
+  return g;
+}
+
+/* ---------- Puzzles ---------- */
+const startPuzzle = async (g, pack, lv) => {
+  await g.page.evaluate(
+    async ([id, level]) => {
+      const { World } = await import('/src/world/index.js');
+      const { getPack } = await import('/src/exercises.js');
+      document.getElementById('ui').className = 'off';
+      World.play('math', { n: 2, lv: level, levels: getPack(id).levels, met: [], friend: 'mint', fill: 1 });
+    },
+    [pack, lv],
+  );
+  await g.page.click('#serve');
+};
+const puzzleOnScreen = async (g) => {
+  await g.page.waitForFunction(async () => {
+    const { Board } = await import('/src/world/board.js');
+    return Board.peek() && !Board.peek().lock;
+  });
+  return g.page.evaluate(async () => (await import('/src/world/board.js')).Board.peek().q);
+};
+/* Puts the answer on the board with the same taps she would use. */
+const enter = async (g, q) => {
+  const { page } = g;
+  const tap = async (selector, times = 1) => {
+    for (let i = 0; i < times; i++) await page.locator(selector).first().click();
+  };
+  const touch = async (selector, x, y) => {
+    const box = await page.locator(selector).boundingBox();
+    const view = selector.includes('clock') ? [200, 200] : [340, 118];
+    await page.mouse.move(box.x + (x / view[0]) * box.width, box.y + (y / view[1]) * box.height);
+  };
+  if (q.tiles) for (const tile of q.answer) await tap(`.tray2 [data-tile="${tile}"]`);
+  else if (q.cards) for (const [i, yes] of q.answer.entries()) yes && (await tap(`[data-card="${i}"]`));
+  else if (q.kind === 'path') {
+    for (const [i, cell] of q.answer.entries()) {
+      const box = await page.locator(`[data-cell="${cell}"]`).boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      if (!i) await page.mouse.down();
+    }
+    await page.mouse.up();
+  } else if (q.kind === 'blocks')
+    for (const [i, n] of q.answer.entries()) n && (await tap(`[data-block="${i}:1"]`, n));
+  else if (q.kind === 'hops') for (const hop of q.answer) await tap(`[data-hop="${hop}"]`);
+  else if (q.kind === 'clock') {
+    const now = q.from ?? 0;
+    const at = (part, far) => [
+      100 + Math.sin(part * 2 * Math.PI) * far,
+      100 - Math.cos(part * 2 * Math.PI) * far,
+    ];
+    // The long hand by dragging, the hour with its button.
+    await touch('[data-clock]', ...at((now % 60) / 60, 70));
+    await page.mouse.down();
+    await touch('[data-clock]', ...at((q.answer % 60) / 60, 70));
+    await page.mouse.up();
+    await tap('[data-turn="60"]', (Math.floor(q.answer / 60) - Math.floor(now / 60) + 12) % 12);
+  } else {
+    const x = q.kind === 'ribbon' ? 16 + q.answer * 20.5 : 20 + q.answer * 15;
+    await touch('[data-slide]', x - 40, 50);
+    await page.mouse.down();
+    await touch('[data-slide]', x, 50);
+    await page.mouse.up();
+  }
+};
+const finishPuzzle = async (g) => {
+  // A question she has just solved stays up for a moment.
+  await g.page.waitForFunction(
+    () => document.querySelector('#serve') && !document.querySelector('#hint')?.disabled,
+  );
+  if (await g.page.locator('#math.demo').count()) await g.page.click('#serve');
+  await enter(g, await puzzleOnScreen(g));
+  await g.page.click('#serve');
+  assert.match(await g.page.textContent('#say'), /^(?!.*(not|That|Look|Yours|Your|You)\b)/);
+};
+async function solveAll(stage, topics) {
+  const g = await open(site, played());
+  for (const topic of topics) {
+    const pack = `puzzle-${stage}-${topic}`;
+    const { levels } = JSON.parse(readFileSync(join(root, `site/exercises/${pack}.json`), 'utf8'));
+    for (const [i, level] of levels.entries()) {
+      const name = `${pack}-${i + 1}`;
+      await startPuzzle(g, pack, i + 1);
+      const q = await puzzleOnScreen(g);
+      const wide = await g.page.evaluate(
+        () =>
+          [...document.querySelectorAll('#math *')].filter((el) => {
+            const box = el.getBoundingClientRect();
+            return box.width && (box.left < -1 || box.right > innerWidth + 1);
+          }).length,
+      );
+      assert.equal(wide, 0, `${name} is wider than the phone`);
+      await enter(g, q);
+      await g.shot(name);
+      await g.page.click('#serve');
+      await g.page
+        .waitForFunction(() => document.body.dataset.s.endsWith('order1'), null, { timeout: 4000 })
+        .catch(() => assert.fail(`${name}, ${level.name}: ${JSON.stringify(q)}`));
+      assert.match(await g.page.textContent('#say'), /Just right/, name);
+    }
   }
   return g;
 }

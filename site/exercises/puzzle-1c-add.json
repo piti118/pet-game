@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "id": "puzzle-1c-add",
+  "title": "Add and take away",
+  "about": "Adding and taking away to 100, with hops, tens and missing parts.",
+  "language": "en",
+  "stage": "1C",
+  "tags": ["math", "puzzles", "1c", "adding", "taking away", "number line"],
+  "levels": [
+    {
+      "name": "Corner sums",
+      "type": "corners",
+      "corners": 3,
+      "numbers": [1, 9],
+      "shown": 1,
+      "extra": 1
+    },
+    {
+      "name": "Pick to make the total",
+      "type": "basket",
+      "numbers": [2, 12],
+      "cards": 5,
+      "take": 2
+    },
+    {
+      "name": "Sum grid",
+      "type": "grid",
+      "size": 2,
+      "numbers": [1, 9],
+      "shown": 1
+    },
+    {
+      "name": "Hop by tens and ones",
+      "type": "hops",
+      "start": [8, 60],
+      "hops": [1, 10],
+      "moves": [2, 4],
+      "way": "up"
+    },
+    {
+      "name": "Number tower",
+      "type": "tower",
+      "rows": 3,
+      "numbers": [1, 7],
+      "shown": 3
+    },
+    {
+      "name": "Hop too far, come back",
+      "type": "hops",
+      "start": [8, 60],
+      "hops": [1, 10],
+      "moves": [2, 4],
+      "way": "up",
+      "back": true
+    },
+    {
+      "name": "Three that make the total",
+      "type": "basket",
+      "numbers": [3, 20],
+      "cards": 6,
+      "take": 3
+    }
+  ]
+}

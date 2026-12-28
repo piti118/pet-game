@@ -1443,3 +1443,705 @@ textarea {
   -webkit-user-select: text;
   user-select: text;
 }
+
+/* ---------- Puzzles (world/board.js) ---------- */
+#math.puzzle {
+  max-height: calc(100% - 150px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+#math.demo {
+  background: #fff8e6;
+}
+#math.demo #work {
+  pointer-events: none;
+}
+.puzzle #order {
+  min-height: 0;
+}
+.puzzle #work {
+  max-width: 440px;
+  margin: 0 auto;
+}
+.puzzle #order .how {
+  padding: 2px 8px 8px;
+  text-align: center;
+  font-size: 17px;
+}
+#tell,
+#read {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--pale);
+  font-size: 22px;
+  font-weight: 900;
+}
+#tell {
+  right: 12px;
+}
+#read {
+  left: 12px;
+  display: grid;
+  place-items: center;
+}
+#order #read svg {
+  width: 26px;
+  height: 26px;
+}
+.puzzle .bad {
+  outline: 3px solid var(--red);
+  outline-offset: 1px;
+}
+.tile,
+.slot,
+.cell {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 54px;
+  border-radius: 16px;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+}
+.cell {
+  background: var(--cream);
+}
+.slot {
+  border: 3px dashed #d9a7b2;
+  background: #fff;
+}
+.slot.over {
+  border-color: var(--blue);
+  background: #e4effc;
+}
+.tile {
+  touch-action: none;
+  background: #ffd36b;
+  box-shadow: 0 3px 0 #d99b1f;
+}
+.slot .tile {
+  width: 100%;
+  height: 100%;
+}
+.tile.kept {
+  opacity: 1;
+  background: #bfe6b0;
+  box-shadow: none;
+}
+.tile.new {
+  animation: drop 0.25s ease-out;
+}
+.tile.lifted {
+  opacity: 0.25;
+}
+.tile.ghost {
+  position: fixed;
+  z-index: 9;
+  transform: translate(-50%, -70%) scale(1.12);
+  pointer-events: none;
+}
+.puzzle :is(.tile, .cell, .named) svg {
+  width: 36px;
+  height: 36px;
+}
+.puzzle :is(.tile, .cell) img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.tray2 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px;
+  border-radius: 20px;
+  background: var(--pale);
+}
+.tray2 .gone {
+  width: 58px;
+  height: 54px;
+}
+.words :is(.tile, .slot, .cell, .gone) {
+  width: 82px;
+  font-size: 19px;
+}
+.total {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: #dcebfb;
+  color: #1d4680;
+  font-style: normal;
+  font-size: 21px;
+  font-weight: 900;
+}
+.sumgrid {
+  display: grid;
+  grid-template-columns: repeat(var(--n), auto);
+  justify-content: center;
+  place-items: center;
+  gap: 8px;
+}
+.tower {
+  display: grid;
+  gap: 6px;
+}
+.tower div {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.corners {
+  position: relative;
+  width: 270px;
+  height: 210px;
+  margin: 0 auto;
+}
+.corners svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.corners path {
+  fill: none;
+  stroke: #dcebfb;
+  stroke-width: 3;
+}
+.corners > div {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.corners :is(.slot, .cell, .slot .tile) {
+  border-radius: 50%;
+}
+.corners :is(.slot, .cell) {
+  width: 60px;
+  height: 60px;
+}
+.sentence,
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 62px;
+}
+#work .row > * {
+  flex: none;
+}
+/* These are as wide as the panel, so they start under the two round buttons. */
+.sentence,
+.is-order .row,
+.tower {
+  margin-top: 42px;
+}
+.sentence .slot {
+  width: 50px;
+}
+.sentence > i,
+.row > i,
+.lines i,
+.named i {
+  font-style: normal;
+  font-size: 26px;
+  font-weight: 900;
+}
+.row .then {
+  font-size: 18px;
+  opacity: 0.6;
+}
+.sentence .cell {
+  width: auto;
+  min-width: 44px;
+  padding: 0 8px;
+}
+.digits {
+  display: flex;
+  gap: 2px;
+}
+.digits:has(.slot + .slot) .slot {
+  width: 38px;
+}
+.train .cell {
+  width: 58px;
+}
+.train.long :is(.cell, .slot) {
+  width: 48px;
+  min-width: 0;
+  padding: 0;
+}
+.puzzle .is-order .row {
+  gap: 3px;
+}
+.is-order .flag {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 34px;
+  font-weight: 900;
+}
+.lines {
+  display: grid;
+  gap: 6px;
+  justify-content: center;
+}
+.lines div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px;
+  border-radius: 14px;
+  background: var(--cream);
+}
+.lines svg {
+  width: 34px;
+  height: 34px;
+}
+.lines b {
+  font-size: 26px;
+  font-weight: 900;
+}
+.is-secret .row {
+  gap: 14px;
+}
+.named {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.clues {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 42px 8px;
+}
+.clues p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 14px;
+  background: var(--cream);
+  font-size: 17px;
+}
+.clues img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.queue {
+  min-height: 70px;
+}
+.is-lineup :is(.slot, .tile, .cell, .gone) {
+  width: 56px;
+}
+.sumline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 46px;
+  font-size: 20px;
+}
+.sumline b {
+  font-size: 32px;
+  font-weight: 900;
+}
+.sumline em {
+  font-style: normal;
+}
+.sumline small {
+  color: var(--red);
+  font-size: 17px;
+}
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px auto;
+  max-width: 340px;
+}
+.cards button {
+  position: relative;
+  width: 74px;
+  height: 58px;
+  border-radius: 16px;
+  background: #ffd36b;
+  font-size: 24px;
+  font-weight: 900;
+}
+.cards .pick1[aria-pressed='true'] {
+  background: #bfe6b0;
+  transform: translateY(-5px);
+}
+.cards .cross[aria-pressed='true'] {
+  background: #f1e6e8;
+  color: #a98f96;
+}
+.cards .cross[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 27px;
+  height: 5px;
+  border-radius: 9px;
+  background: var(--red);
+  transform: rotate(-24deg);
+}
+.walk {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  width: min(100%, calc(var(--n) * 62px));
+  margin: 4px auto;
+  border-radius: 18px;
+  overflow: hidden;
+  touch-action: none;
+}
+.walk button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  touch-action: none;
+  border: 2px solid #fff;
+  border-radius: 14px;
+  background: #e3f3d8;
+  font-size: 21px;
+}
+.walk button:active {
+  transform: none;
+}
+.walk .on {
+  background: #ffe39b;
+}
+.walk .head {
+  box-shadow: inset 0 0 0 3px #f2a900;
+}
+.walk .wet {
+  background: #cfe6ff;
+}
+.walk button svg {
+  width: 32px;
+  height: 32px;
+}
+.walk button:has(b) svg {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 18px;
+  height: 18px;
+}
+.walk b {
+  z-index: 1;
+  font-weight: 900;
+}
+.walk > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.walk polyline {
+  fill: none;
+  stroke: #f2a900;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.45;
+}
+.blocks {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.blocks > div {
+  flex: 1;
+  max-width: 150px;
+}
+.heap {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: 150px;
+  padding: 6px 4px;
+  border-radius: 16px;
+  background: var(--cream);
+}
+.heap i {
+  border-radius: 3px;
+}
+
+.hundred i {
+  width: 32px;
+  height: 32px;
+  background:
+    linear-gradient(#fff6 1px, transparent 1px) 0 0 / 100% 4px,
+    linear-gradient(90deg, #fff6 1px, transparent 1px) 0 0 / 4px 100%,
+    #f58aa6;
+}
+.ten i {
+  width: 7px;
+  height: 64px;
+  background: linear-gradient(#fff9 1px, transparent 1px) 0 0 / 100% 10% #5b9bdc;
+}
+.one i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f2a900;
+}
+.nudge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.nudge button {
+  min-width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #ffd9df;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+}
+.nudge em {
+  min-width: 34px;
+  text-align: center;
+  font-style: normal;
+  font-size: 19px;
+}
+.blocks .nudge {
+  gap: 2px;
+}
+.blocks .nudge button {
+  min-width: 42px;
+  height: 42px;
+}
+#work .line {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin: 34px auto 0;
+}
+.line.drag {
+  touch-action: none;
+  cursor: pointer;
+}
+.line text,
+.clock text {
+  font-size: 15px;
+  font-weight: 900;
+  text-anchor: middle;
+  fill: var(--ink);
+}
+.line path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.line path.base {
+  stroke-width: 4;
+}
+.line path.back {
+  stroke: var(--blue);
+}
+.line g.goal path {
+  stroke: var(--red);
+  stroke-width: 5;
+}
+.line g.goal text {
+  fill: var(--red);
+  font-size: 18px;
+}
+.line circle {
+  fill: #f2a900;
+}
+.line .grip {
+  fill: #fff;
+  stroke: #2b5fa8;
+  stroke-width: 5;
+}
+.line .ruler {
+  fill: #ffe39b;
+}
+.line .pointer {
+  fill: var(--red);
+  stroke: none;
+}
+.line .end {
+  fill: #2b5fa8;
+}
+.left {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.left svg {
+  width: 28px;
+  height: 28px;
+}
+.left .used {
+  opacity: 0.2;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.keys > div {
+  display: flex;
+  gap: 8px;
+}
+.keys button {
+  min-width: 74px;
+  height: 50px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: #ffd36b;
+  font-size: 21px;
+  font-weight: 900;
+}
+.keys > div + div button {
+  background: #cfe6ff;
+}
+.keys > button {
+  background: #f1e6e8;
+  font-size: 16px;
+}
+.clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 4px;
+}
+.clock > svg {
+  width: 62%;
+  max-width: 250px;
+  touch-action: none;
+  cursor: pointer;
+}
+.clock svg circle {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+.clock svg .pin {
+  fill: var(--ink);
+}
+.clock svg path {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.clock text {
+  font-size: 20px;
+}
+.nudge.tall {
+  flex-direction: column;
+  margin: 34px 0 0;
+}
+.nudge.tall button {
+  width: 100%;
+  height: 50px;
+  padding: 0 12px;
+  border-radius: 16px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+.nudge .hour {
+  color: var(--red);
+}
+.nudge .minute {
+  background: #dcebfb;
+  color: #1d4680;
+}
+@media (max-width: 350px) {
+  .tile,
+  .slot,
+  .cell,
+  .tray2 .gone {
+    width: 50px;
+    height: 48px;
+    font-size: 21px;
+  }
+  .words :is(.tile, .slot, .cell, .gone) {
+    width: 70px;
+    font-size: 16px;
+  }
+}
+@media (max-height: 700px) {
+  .tray2 {
+    margin-top: 8px;
+    padding: 7px;
+    gap: 7px;
+  }
+  .puzzle #order .how {
+    font-size: 15px;
+  }
+  .clues {
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+  .clues p {
+    padding: 1px 10px;
+    font-size: 15px;
+  }
+  .clues img {
+    width: 30px;
+    height: 30px;
+  }
+  .queue {
+    min-height: 58px;
+  }
+  .cards {
+    gap: 7px;
+    margin: 4px auto;
+  }
+  .cards button {
+    height: 48px;
+  }
+  .cards .cross[aria-pressed='true']::after {
+    top: 22px;
+  }
+  .heap {
+    height: 130px;
+  }
+  .walk {
+    width: min(100%, calc(var(--n) * 52px));
+  }
+  .lines div {
+    padding: 0 10px;
+  }
+  #work .line {
+    margin-top: 20px;
+  }
+  .puzzle #acts button {
+    min-height: 50px;
+  }
+}

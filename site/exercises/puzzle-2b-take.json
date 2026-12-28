@@ -1,0 +1,68 @@
+{
+  "format": 1,
+  "id": "puzzle-2b-take",
+  "title": "Smart taking away",
+  "about": "Count up, count back and find how far apart two numbers are.",
+  "language": "en",
+  "stage": "2B",
+  "tags": ["math", "puzzles", "2b", "taking away", "difference"],
+  "levels": [
+    {
+      "name": "Hop back",
+      "type": "hops",
+      "start": [40, 99],
+      "hops": [1, 10],
+      "moves": [2, 5],
+      "way": "down"
+    },
+    {
+      "name": "How far apart?",
+      "type": "corners",
+      "corners": 3,
+      "op": "take",
+      "numbers": [1, 20],
+      "shown": 1,
+      "extra": 1
+    },
+    {
+      "name": "Hop back too far",
+      "type": "hops",
+      "start": [40, 99],
+      "hops": [1, 10],
+      "moves": [2, 4],
+      "way": "down",
+      "back": true
+    },
+    {
+      "name": "Take away tower",
+      "type": "tower",
+      "rows": 3,
+      "op": "take",
+      "numbers": [1, 20],
+      "shown": 3,
+      "extra": 1
+    },
+    {
+      "name": "Same take away",
+      "type": "equation",
+      "template": "? - _ = ? - _",
+      "numbers": [2, 40],
+      "shown": [30, 90],
+      "extra": 2
+    },
+    {
+      "name": "Digit cards, take away",
+      "type": "equation",
+      "template": "__ - __ = !",
+      "extra": 0
+    },
+    {
+      "name": "Big hops back",
+      "type": "hops",
+      "start": [200, 900],
+      "hops": [1, 10, 100],
+      "moves": [3, 5],
+      "way": "down"
+    }
+  ]
+}

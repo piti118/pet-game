@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": "puzzle-2a-compare",
+  "title": "Compare and the number line",
+  "about": "Where numbers live, what is halfway, and which is closest.",
+  "language": "en",
+  "stage": "2A",
+  "tags": ["math", "puzzles", "2a", "comparing", "number line", "halfway"],
+  "levels": [
+    {
+      "name": "Find it on the line",
+      "type": "spot",
+      "start": [0, 18],
+      "unit": 1
+    },
+    {
+      "name": "Closest to",
+      "type": "order",
+      "form": "near",
+      "numbers": [10, 90],
+      "to": [30, 70],
+      "cards": 4
+    },
+    {
+      "name": "Halfway",
+      "type": "spot",
+      "start": [0, 9],
+      "unit": 1,
+      "half": true
+    },
+    {
+      "name": "Bigger sums in order",
+      "type": "order",
+      "form": "mixed",
+      "numbers": [30, 90],
+      "by": [5, 30],
+      "cards": 4
+    },
+    {
+      "name": "Find it past 100",
+      "type": "spot",
+      "start": [0, 7],
+      "unit": 10
+    },
+    {
+      "name": "Move some across",
+      "type": "equation",
+      "template": "? + _ = ? + _",
+      "numbers": [2, 40],
+      "shown": [20, 60],
+      "extra": 2
+    },
+    {
+      "name": "Closest to, past 100",
+      "type": "order",
+      "form": "near",
+      "numbers": [100, 900],
+      "to": [300, 700],
+      "cards": 4
+    }
+  ]
+}

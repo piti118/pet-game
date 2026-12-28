@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "id": "puzzle-1d-measure",
+  "title": "Length and time",
+  "about": "Measuring that does not start at zero, longer and shorter, and clocks.",
+  "language": "en",
+  "stage": "1D",
+  "tags": ["math", "puzzles", "1d", "measuring", "time", "clock"],
+  "levels": [
+    {
+      "name": "Measure from the middle",
+      "type": "ribbon",
+      "length": [3, 10],
+      "from": [1, 5]
+    },
+    {
+      "name": "Hours and half hours",
+      "type": "clock",
+      "step": 30
+    },
+    {
+      "name": "Longer and shorter",
+      "type": "ribbon",
+      "length": [3, 10],
+      "than": [1, 4],
+      "from": [1, 4]
+    },
+    {
+      "name": "Quarter hours",
+      "type": "clock",
+      "step": 15
+    },
+    {
+      "name": "Some time later",
+      "type": "clock",
+      "step": 30,
+      "later": [1, 5]
+    },
+    {
+      "name": "Five minutes",
+      "type": "clock",
+      "step": 5
+    }
+  ]
+}

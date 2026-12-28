@@ -51,7 +51,9 @@ import {
   bits,
 } from './props.js';
 import { PETS, KINDS } from '../catalog.js';
-import { makeQuestion } from '../exercises.js';
+import { isPuzzle, makeQuestion, nextPuzzle } from '../exercises.js';
+import { lookOf } from '../puzzles/index.js';
+import { Board } from './board.js';
 import { setVoice, tone, tada, squeak, wake, pop, yum, water, box, ac } from './sound.js';
 import { IC } from './icons.js';
 import { ICON } from '../art.js';
@@ -1315,15 +1317,49 @@ const snaps = () => {
 
 /* ---------- Treats: the math ----------
    She builds the answer instead of choosing one, so guessing doesn't pay.
-   A wrong tray is counted out loud together and she fixes it; the star is for a tray that is right the first time. */
+   A wrong tray is counted out loud together and she fixes it; the star is for a tray that is right the first time.
+   Puzzles bring their own board (board.js) and share the treats, stars and levels. */
 let ses = null,
   mathSize = 0.5,
+  mathLook = -0.5,
   streak = 0,
   slips = 0,
   lastN = null;
 const Q = { kind: '', n: 0, c: 0, lock: false, helped: false, given: 0, cap: 10, share: [], pile: 0 };
-const level = () => opt.levels[SAVE.lv - 1];
+const level = () => opt.levels[ses.at - 1];
+/* In a mix any kind may come next. When the game picks her level, older puzzles come back now and then. */
+const nextLevel = () => {
+  const any = (n) => 1 + Math.floor(random() * n);
+  if (!opt.mix) {
+    const review = ses.auto && isPuzzle(opt.levels[SAVE.lv - 1]) && random() < 0.35;
+    return review ? any(SAVE.lv) : SAVE.lv;
+  }
+  let at;
+  do at = any(opt.levels.length);
+  while (at === ses.at && opt.levels.length > 1);
+  return at;
+};
+/* Boards differ in height. The pet stands right behind the panel, as big as the room above it allows. */
+const standBehind = () => {
+  const feet = screen(V(0, 0, 0))[1];
+  const unit = feet - screen(V(0, 1, 0))[1];
+  const top = $('dots').getBoundingClientRect().bottom - $('game').getBoundingClientRect().top;
+  const floorAt = H - $('math').offsetHeight - 14;
+  mathSize = max(0.22, min(0.56, (floorAt - top) / unit / 2.9));
+  mathLook = lookY + (floorAt - feet) / unit;
+};
+const askPuzzle = () => {
+  const q = nextPuzzle(level());
+  const isNew = !(opt.met || []).includes(lookOf(q));
+  Q.kind = q.kind;
+  Q.lock = false;
+  $('math').classList.add('puzzle');
+  dots(Array(ses.n).fill(IC.feed), ses.i);
+  Board.ask(q, isNew ? nextPuzzle(level()) : null);
+};
 const ask = () => {
+  ses.at = nextLevel();
+  if (isPuzzle(level())) return askPuzzle();
   const { kind, n, given, cap, plates, pile } = makeQuestion(level(), lastN);
   Object.assign(Q, { kind, n, given, cap, pile, lock: false, helped: false, share: Array(plates).fill(0) });
   lastN = n;
@@ -1388,6 +1424,38 @@ const deal = (i, d) => {
   draw({ bad: Q.helped && !Q.pile });
 };
 const fill = () => shadeTo(P, SAVE.pets.includes(P.kind) ? 1 : min(1, opt.fill || 0));
+/* She got it. A star when it was right the first time; the level moves after a few in a row. */
+const treat = (helped) => {
+  const counts = ses.auto && !opt.mix && ses.at === SAVE.lv;
+  act = { k: helped ? 'hop' : 'love', t: 0 };
+  if (helped) {
+    streak = 0;
+    if (counts && ++slips >= 2) {
+      slips = 0;
+      SAVE.lv = max(1, SAVE.lv - 1);
+    }
+  } else {
+    slips = 0;
+    ses.stars++;
+    tada();
+    burst('star', 8);
+    if (counts && ++streak >= (level().dots ? 1 : 2) && SAVE.lv < opt.levels.length) {
+      SAVE.lv++;
+      streak = 0;
+    }
+  }
+  ses.i++;
+  cb.order?.({ i: ses.i, stars: ses.stars, lv: opt.mix ? 0 : SAVE.lv });
+  if (isPuzzle(level())) dots(Array(ses.n).fill(IC.feed), ses.i);
+  else draw();
+  say(helped ? 'Yum! You fixed it' : 'Yum! Just right');
+  if (ses.i < ses.n) {
+    after(1.8, ask);
+  } else {
+    Q.lock = true;
+    after(1.7, finish);
+  }
+};
 const ring = () => {
   if (Q.lock) return;
   const right = Q.kind === 'share' ? !Q.pile && Q.share.every((c) => c === Q.n) : Q.c === Q.n;
@@ -1399,33 +1467,7 @@ const ring = () => {
     face = 'chew';
     after(0.8, () => {
       face = '';
-      act = { k: Q.helped ? 'hop' : 'love', t: 0 };
-      if (Q.helped) {
-        streak = 0;
-        if (ses.auto && ++slips >= 2) {
-          slips = 0;
-          SAVE.lv = max(1, SAVE.lv - 1);
-        }
-      } else {
-        slips = 0;
-        ses.stars++;
-        tada();
-        burst('star', 8);
-        if (ses.auto && ++streak >= (level().dots ? 1 : 2) && SAVE.lv < opt.levels.length) {
-          SAVE.lv++;
-          streak = 0;
-        }
-      }
-      ses.i++;
-      cb.order?.({ i: ses.i, stars: ses.stars, lv: SAVE.lv });
-      draw();
-      say(Q.helped ? 'Yum! You fixed it' : 'Yum! Just right');
-      if (ses.i < ses.n) {
-        after(1.8, ask);
-      } else {
-        Q.lock = true;
-        after(1.7, finish);
-      }
+      treat(Q.helped);
     });
   } else {
     Q.helped = true;
@@ -1467,6 +1509,34 @@ const finish = () => {
     cb.lesson?.(x);
   });
 };
+Board.setUp(
+  {
+    say,
+    after,
+    drawn: standBehind,
+    right(helped) {
+      yum();
+      face = 'chew';
+      after(0.8, () => {
+        face = '';
+        treat(helped);
+      });
+    },
+    wrong(text) {
+      act = { k: 'no', t: 0 };
+      say(text);
+    },
+    // Seen once is enough. The question mark brings the example back.
+    shown() {
+      const look = lookOf(Board.peek().q);
+      if (!opt.met || opt.met.includes(look)) return;
+      opt.met.push(look);
+      cb.met?.(look);
+    },
+    teach: (q, helped) => Board.ask(q, nextPuzzle(level()), helped),
+  },
+  (k) => FACE[KINDS[k] + 1],
+);
 // A new friend steps out of the shadow and moves in.
 M.meet = {
   go() {
@@ -1490,11 +1560,12 @@ M.meet = {
 };
 M.math = {
   go() {
-    ses = { n: opt.n, i: opt.i || 0, stars: opt.stars || 0, auto: !opt.lv };
+    ses = { n: opt.n, i: opt.i || 0, stars: opt.stars || 0, auto: !opt.lv, at: 0 };
     SAVE.lv = opt.lv || opt.auto || 1;
     setPet(opt.friend || SAVE.cur);
     fill();
     mathSize = 0.56;
+    mathLook = -0.5;
     streak = slips = 0;
     lastN = null;
     $('math').hidden = false;
@@ -1502,13 +1573,14 @@ M.math = {
   },
   end() {
     $('math').hidden = true;
+    Board.close();
     setPet(SAVE.cur);
   },
 };
 $('math').addEventListener('click', (e) => {
   wake();
   const b = e.target.closest('button');
-  if (mode !== 'math' || !b || b.disabled) return;
+  if (mode !== 'math' || isPuzzle(level()) || !b || b.disabled) return;
   if (b.id === 'add') put(1);
   else if (b.id === 'less') put(-1);
   else if (b.id === 'serve') ring();
@@ -2281,7 +2353,9 @@ function frame(now) {
       : mode === 'play'
         ? 1.55
         : mode === 'math' || mode === 'market'
-          ? -0.5
+          ? mode === 'math'
+            ? mathLook
+            : -0.5
           : mode === 'home'
             ? HOME.y
             : mode === 'wand'
@@ -2535,7 +2609,7 @@ function frame(now) {
             : mode === 'wand'
               ? popped
               : mode === 'math'
-                ? `${Q.kind} L${SAVE.lv} n${Q.n} c${Q.c} lock${Q.lock ? 1 : 0} order${ses.i}`
+                ? `${Q.kind} L${ses.at || 0} n${Q.n} c${Q.c} lock${Q.lock ? 1 : 0} order${ses.i}`
                 : mode === 'cook'
                   ? `${stage} ${kind0()} ${stir.toFixed(1)} ${heat.toFixed(1)}`
                   : mode === 'market'

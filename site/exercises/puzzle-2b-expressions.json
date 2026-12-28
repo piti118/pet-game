@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "id": "puzzle-2b-expressions",
+  "title": "Secret numbers",
+  "about": "Pictures that stand for numbers, brackets and equations.",
+  "language": "en",
+  "stage": "2B",
+  "tags": ["math", "puzzles", "2b", "expressions", "equations", "brackets"],
+  "levels": [
+    {
+      "name": "Two secret numbers",
+      "type": "secret",
+      "pictures": 2,
+      "numbers": [2, 12],
+      "style": "chain",
+      "extra": 2
+    },
+    {
+      "name": "Brackets first",
+      "type": "equation",
+      "template": "? - ( _ + _ ) = !",
+      "numbers": [1, 12],
+      "shown": [20, 40],
+      "extra": 2
+    },
+    {
+      "name": "Three secret numbers",
+      "type": "secret",
+      "pictures": 3,
+      "numbers": [2, 12],
+      "style": "chain",
+      "extra": 2
+    },
+    {
+      "name": "Start at the end",
+      "type": "equation",
+      "template": "_ + ? - ? = !",
+      "numbers": [5, 40],
+      "shown": [3, 20],
+      "extra": 3
+    },
+    {
+      "name": "Add and take away together",
+      "type": "secret",
+      "pictures": 2,
+      "numbers": [2, 20],
+      "style": "pairs",
+      "extra": 2
+    },
+    {
+      "name": "Tricky brackets",
+      "type": "equation",
+      "template": "_ - ( _ - _ ) = !",
+      "numbers": [1, 20],
+      "extra": 1
+    },
+    {
+      "name": "Secret pairs",
+      "type": "secret",
+      "pictures": 3,
+      "numbers": [2, 12],
+      "style": "pairs",
+      "extra": 2
+    }
+  ]
+}
