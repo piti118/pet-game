@@ -22,9 +22,9 @@ jobs:
         with:
           path: dist
 
-  # Only the default branch goes live, and only when the tests pass.
+  # Only main goes live, and only when the tests pass.
   deploy:
-    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     permissions:

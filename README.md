@@ -35,7 +35,7 @@ npm run preview  # the built game, with the offline copy
 
 ## Release
 
-Push to the default branch. GitHub Actions runs the tests, builds the site and publishes it to GitHub Pages. Phones pick
+Push to `main`. GitHub Actions runs the tests, builds the site and publishes it to GitHub Pages. Phones pick
 up the new version the next time the game is opened with internet on. Progress is kept: see the rules at the top of
 `site/src/state.js` before changing anything that is saved.
 

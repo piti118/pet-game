@@ -8,4 +8,4 @@
 - Lessons are data in `site/exercises/`. The pet, coins and saves only know a pack's id and a level number.
 - Run `npm test`, and `node tests/browser/run.mjs` for anything she can see or tap.
 - Format with Prettier (settings in `.prettierrc.json`).
-- Pushing to the default branch releases to real phones.
+- Pushing to `main` releases to real phones.
