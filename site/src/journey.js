@@ -47,6 +47,7 @@ export const SKILLS = {
 
 export const PUZZLES_IN_ROOM = 5;
 export const REPLAY_PAY = 2;
+export const STAR_PAY = 2;
 const CHECK_ROOMS = 3;
 
 export const freshPath = () => ({
@@ -136,11 +137,12 @@ export const finishRoom = (path, stop, room, right) => {
   path.rooms[stop] = row;
   path.now = null;
   path.today.rooms++;
-  if (before) return { stars, pay: REPLAY_PAY, moved: '' };
+  // Going back to do better pays for each star she didn't have yet.
+  if (before) return { stars, pay: REPLAY_PAY + Math.max(0, stars - before) * STAR_PAY, moved: '' };
   const moved = checkStart(path, stop, stars);
   const passed = isDone(path, stop);
   if (passed && path.at === stop) path.at = nextStop(path);
-  return { stars, pay: 4 + stars * 2, moved: moved || (passed ? 'passed' : '') };
+  return { stars, pay: 4 + stars * STAR_PAY, moved: moved || (passed ? 'passed' : '') };
 };
 
 /** Which cave to start in, from a parent's answers. A stage of '' means she is mixed. */

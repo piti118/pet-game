@@ -66,6 +66,15 @@ test('a new room pays 6 to 10, a replay 2, and stars never go down', () => {
   assert.equal(path.today.rooms, 4);
 });
 
+test('a replay pays 2 more for each new star, and only once', () => {
+  const path = checked();
+  const pay = (right) => finishRoom(path, ADD, 1, right).pay;
+  assert.deepEqual([pay(0), pay(3), pay(5), pay(5), pay(0), pay(5)], [6, 4, 4, 2, 2, 2]);
+  const other = checked();
+  finishRoom(other, ADD, 1, 0);
+  assert.equal(finishRoom(other, ADD, 1, 5).pay, 6);
+});
+
 test('the first three rooms move her ahead or back, once', () => {
   const start = (at) => startAt(freshPath(), { at, easy: [] });
   const ahead = start(ADD);
