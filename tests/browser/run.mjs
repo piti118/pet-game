@@ -65,6 +65,28 @@ const open = async (folder, save) => {
   const shot = (name) => shots && page.screenshot({ path: join(shots, `${name}.png`) });
   return { server, url, context, page, errors, ready, act, saved, pin, shot, reopenWith };
 };
+/* A game on its own copy of the site, so a new version can be released while it is open. */
+const liveGame = async () => {
+  const folder = await mkdtemp(join(work, 'live-'));
+  const release = (from) => cpSync(from, folder, { recursive: true });
+  release(site);
+  const g = await open(folder, played());
+  await g.page.evaluate(() => navigator.serviceWorker.ready);
+  await g.page.waitForFunction(() => navigator.serviceWorker.controller);
+  const version = () => g.page.evaluate(async () => (await import('/src/version.js')).VERSION);
+  const runs = async (wanted) => {
+    for (let i = 0; i < 60 && (await version().catch(() => '')) !== wanted; i++)
+      await g.page.waitForTimeout(250);
+    assert.equal(await version(), wanted);
+    await g.ready();
+  };
+  const show = (hidden) =>
+    g.page.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  return { ...g, folder, release, version, runs, putAway: () => show(true), bringBack: () => show(false) };
+};
 /* What the 3D playroom says about itself: the toy in use, where the pet is, and where each toy is on screen. */
 const playroomOf = async (page) => {
   await page.waitForFunction(() => document.body.dataset.s?.startsWith('room '));
@@ -158,12 +180,13 @@ const scenarios = {
   },
 
   async 'a backup code brings everything to a new phone'() {
+    const save = played(); // From today, or the new day would reset today's habits.
     const g = await open(site);
     await g.act('here');
     await g.act('restore');
-    await g.page.fill('#code', toCode(oldSave).slice(0, -20));
+    await g.page.fill('#code', toCode(save).slice(0, -20));
     await g.act('readcode');
-    await g.page.fill('#code', toCode(oldSave));
+    await g.page.fill('#code', toCode(save));
     await g.act('readcode');
     await g.shot('restore');
     await Promise.all([g.page.waitForEvent('load'), g.act('putback')]);
@@ -182,7 +205,7 @@ const scenarios = {
       'batch',
       'sells',
     ])
-      assert.deepEqual(S[key], oldSave[key], key);
+      assert.deepEqual(S[key], save[key], key);
     await g.page.waitForTimeout(500);
     await g.shot('restored-home');
     return g;
@@ -259,6 +282,78 @@ const scenarios = {
     assert.equal(await version(), 'test-2');
     assert.equal((await g.saved()).pts, 137);
     assert.ok((await keys()).includes('moko-test-2'));
+    g.errors.length = 0; // The refused download is reported in the console, as it should be.
+    return g;
+  },
+
+  async 'updates: an app that is only brought back gets the new version right then'() {
+    const g = await liveGame();
+    await g.page.mouse.click(195, 500); // She was playing before the phone was put away.
+    g.release(next);
+    await g.putAway();
+    await g.bringBack();
+    await g.runs('test-2');
+    assert.equal((await g.saved()).pts, 137);
+    return g;
+  },
+
+  async 'updates: never during a game, then a hint, and the button updates with nothing lost'() {
+    const g = await liveGame();
+    await g.act('use:tub');
+    await g.page.mouse.click(195, 420);
+    g.release(next);
+    await g.putAway();
+    await g.bringBack();
+    await g.page.mouse.click(195, 420);
+    await g.page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting);
+    await g.page.waitForTimeout(500);
+    assert.equal(await g.version(), 'test-1');
+    assert.match(await g.page.evaluate(() => document.body.dataset.s), /^bath/);
+    await g.page.click('#back');
+    await g.page.waitForSelector('.bar .dot');
+    await g.shot('update-hint');
+    const before = await g.saved();
+    await g.act('pin');
+    await g.pin('4821');
+    await g.shot('update-banner');
+    await g.page.click('.wait [data-a="tab:phone"]');
+    await g.shot('update-ready');
+    await g.act('update');
+    await g.runs('test-2');
+    assert.match(await g.page.textContent('#toast'), /Updated to version test-2/);
+    await g.shot('update-done');
+    const after = await g.saved();
+    for (const key of Object.keys(before).filter((k) => !['seen', 'need'].includes(k)))
+      assert.deepEqual(after[key], before[key], key);
+    assert.equal(await g.page.locator('.bar .dot').count(), 0);
+    return g;
+  },
+
+  async 'updates: the button says when it is up to date, offline or the download failed'() {
+    const g = await liveGame();
+    await g.act('pin');
+    await g.pin('4821');
+    await g.act('tab:phone');
+    const press = async (answer) => {
+      await g.act('update');
+      await g.page.waitForSelector(`#view :text("${answer}")`, { timeout: 20000 });
+      assert.equal(await g.version(), 'test-1');
+    };
+    await press('This is the newest version');
+    await g.shot('update-latest');
+    // Playwright's offline switch doesn't reach the check for a new sw.js, so take the site itself away.
+    const { port } = g.server.address();
+    g.server.close();
+    g.server.closeAllConnections();
+    await press('Is this phone online?');
+    await new Promise((done) => g.server.listen(port, '127.0.0.1', done));
+    g.release(next);
+    writeFileSync(join(g.folder, 'src/money.js'), 'half a file');
+    await press("The download didn't finish");
+    g.release(next);
+    await g.act('update');
+    await g.runs('test-2');
+    assert.equal((await g.saved()).pts, 137);
     g.errors.length = 0; // The refused download is reported in the console, as it should be.
     return g;
   },

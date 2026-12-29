@@ -4,6 +4,7 @@ import { advance, dayOf } from '../site/src/clock.js';
 import { BASIC, addPack, canPlay, checkPack, getPack, makeQuestion } from '../site/src/exercises.js';
 import { REST_MS, newPuzzle, restLeft } from '../site/src/puzzle.js';
 import { fresh } from '../site/src/state.js';
+import { versionName } from '../site/src/version.js';
 import { loadBuiltInPacks } from './packs.mjs';
 
 loadBuiltInPacks();
@@ -125,4 +126,10 @@ test('a pack is checked before use: only known fields get through, and bad ones 
   assert.equal(addPack(good), true);
   assert.equal(canPlay({ pack: good.id, lv: 1 }), true);
   assert.equal(canPlay({ pack: good.id, lv: 2 }), false);
+});
+
+test('a version reads as a date and a commit, whatever the build was called', () => {
+  assert.match(versionName('2026-12-29T0055-0d8977c'), /\d.*\(0d8977c\)$/);
+  assert.equal(versionName('dev'), 'dev');
+  assert.equal(versionName('test-1'), 'test-1');
 });

@@ -1,13 +1,13 @@
 /* Starts everything. Updates come first, so a version that fails to start can still be replaced by a fixed one. */
 import { $ } from './dom.js';
 import { loadPacks } from './exercises.js';
-import { setIdleCheck, startUpdates } from './updates.js';
+import { connectUpdates, startUpdates } from './updates.js';
 
 startUpdates();
 loadPacks()
   .then(() => import('./app.js'))
   .then((app) => {
-    setIdleCheck(app.isIdle);
+    connectUpdates(app);
     document.body.dataset.ready = '1';
   })
   .catch((error) => {
