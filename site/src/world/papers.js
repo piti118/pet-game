@@ -1,0 +1,258 @@
+/* Wallpapers and floors for the playroom, painted once into small pictures that repeat. */
+import { T, PI, sin, cos } from './scene.js';
+import { starPath } from './props.js';
+
+const SIZE = 256;
+const RAINBOW = ['#ff9fc0', '#ffc48a', '#ffe58a', '#a9e6b0', '#9fd4ff', '#cdb4ff'];
+
+const disc = (x, color, cx, cy, r, ry = r) => {
+  x.fillStyle = color;
+  x.beginPath();
+  x.ellipse(cx, cy, r, ry, 0, 0, 2 * PI);
+  x.fill();
+};
+const heart = (x, color, cx, cy, s) => {
+  x.fillStyle = color;
+  x.beginPath();
+  x.moveTo(cx, cy + s);
+  x.bezierCurveTo(cx - s * 1.9, cy - s * 0.2, cx - s, cy - s * 1.4, cx, cy - s * 0.5);
+  x.bezierCurveTo(cx + s, cy - s * 1.4, cx + s * 1.9, cy - s * 0.2, cx, cy + s);
+  x.fill();
+};
+const star = (x, color, cx, cy, r) => {
+  x.fillStyle = x.strokeStyle = color;
+  x.lineJoin = 'round';
+  x.lineWidth = r * 0.35;
+  starPath(x, cx, cy, r);
+  x.fill();
+  x.stroke();
+};
+const puff = (x, color, cx, cy, s) => {
+  for (const [dx, dy, r] of [
+    [-1, 0.2, 0.6],
+    [0, -0.2, 0.85],
+    [1, 0.2, 0.6],
+    [0, 0.35, 0.7],
+  ])
+    disc(x, color, cx + dx * s, cy + dy * s, r * s);
+};
+const fill = (x, color) => {
+  x.fillStyle = color;
+  x.fillRect(0, 0, SIZE, SIZE);
+};
+/* Two of the same shape on a diagonal make a pattern without seams. */
+const pair = (draw) => {
+  draw(64, 64, 0);
+  draw(192, 192, 1);
+};
+const checks = (x, a, b) => {
+  fill(x, a);
+  x.fillStyle = b;
+  x.fillRect(0, 0, 128, 128);
+  x.fillRect(128, 128, 128, 128);
+};
+
+const PAPER = {
+  plain(x) {
+    fill(x, '#ffb9c5');
+    x.fillStyle = '#ffc9d2';
+    for (const at of [0, 128]) x.fillRect(at, 0, 64, SIZE);
+  },
+  stars(x) {
+    fill(x, '#5a4a9c');
+    pair((a, b) => star(x, '#ffe9a0', a, b, 15));
+    for (const [a, b] of [
+      [190, 60],
+      [120, 130],
+      [60, 200],
+    ])
+      disc(x, '#cfc4ff', a, b, 5);
+  },
+  unicorn(x) {
+    fill(x, '#eadcff');
+    pair((a, b) => {
+      RAINBOW.slice(0, 4).forEach((c, i) => {
+        x.strokeStyle = c;
+        x.lineWidth = 8;
+        x.beginPath();
+        x.arc(a, b + 16, 42 - i * 8, PI, 0);
+        x.stroke();
+      });
+      puff(x, '#fff', a - 32, b + 20, 13);
+      puff(x, '#fff', a + 32, b + 20, 13);
+    });
+    star(x, '#fff6c8', 192, 60, 11);
+    star(x, '#fff6c8', 64, 188, 11);
+  },
+  dots(x) {
+    fill(x, '#c6f0df');
+    pair((a, b) => disc(x, '#fff', a, b, 20));
+    disc(x, '#ffc6d6', 192, 64, 20);
+    disc(x, '#ffc6d6', 64, 192, 20);
+  },
+  gingham(x) {
+    fill(x, '#fff8ec');
+    x.fillStyle = '#ffd36b88';
+    for (const at of [0, 128]) {
+      x.fillRect(at, 0, 64, SIZE);
+      x.fillRect(0, at, SIZE, 64);
+    }
+  },
+  hearts(x) {
+    fill(x, '#ffe3ea');
+    pair((a, b) => heart(x, '#ff8fab', a, b, 22));
+    heart(x, '#ffb9cb', 192, 64, 14);
+    heart(x, '#ffb9cb', 64, 192, 14);
+  },
+  berries(x) {
+    fill(x, '#fff4dc');
+    pair((a, b) => {
+      disc(x, '#f0506a', a - 9, b - 3, 16);
+      disc(x, '#f0506a', a + 9, b - 3, 16);
+      disc(x, '#f0506a', a, b + 12, 14);
+      for (const s of [-1, 0, 1]) disc(x, '#6fae58', a + s * 10, b - 18, 8, 5);
+      for (const [p, q] of [
+        [-9, -2],
+        [8, 0],
+        [0, 12],
+      ])
+        disc(x, '#ffe2a8', a + p, b + q, 2.5);
+    });
+    disc(x, '#ffd0d8', 192, 64, 6);
+    disc(x, '#ffd0d8', 64, 192, 6);
+  },
+  daisies(x) {
+    fill(x, '#bfe0f7');
+    pair((a, b, i) => {
+      for (let k = 0; k < 7; k++)
+        disc(x, i ? '#fff' : '#fff6fb', a + sin((k * 2 * PI) / 7) * 17, b + cos((k * 2 * PI) / 7) * 17, 11);
+      disc(x, '#ffc94d', a, b, 11);
+    });
+  },
+  clouds(x) {
+    fill(x, '#a9d8f8');
+    pair((a, b) => puff(x, '#fff', a, b, 24));
+    puff(x, '#cfeaff', 192, 60, 13);
+    puff(x, '#cfeaff', 64, 190, 13);
+  },
+  sea(x) {
+    fill(x, '#7cc8ea');
+    pair((a, b, i) => {
+      x.fillStyle = i ? '#ffd36b' : '#ff9c8a';
+      x.beginPath();
+      x.moveTo(a + 14, b);
+      x.lineTo(a + 34, b - 15);
+      x.lineTo(a + 34, b + 15);
+      x.fill();
+      disc(x, i ? '#ffd36b' : '#ff9c8a', a, b, 22, 15);
+      disc(x, '#3a1a26', a - 10, b - 3, 3);
+    });
+    for (const [a, b, r] of [
+      [192, 50, 9],
+      [212, 80, 5],
+      [60, 190, 9],
+      [44, 164, 5],
+    ])
+      disc(x, '#c8edfb', a, b, r);
+  },
+  rainbows(x) {
+    RAINBOW.forEach((c, i) => {
+      x.fillStyle = c;
+      x.fillRect((i * SIZE) / 6, 0, SIZE / 6 + 1, SIZE);
+    });
+    x.fillStyle = '#ffffff55';
+    x.fillRect(0, 0, SIZE, SIZE);
+    pair((a, b) => star(x, '#fff', a, b, 15));
+  },
+};
+const CARPET = {
+  plain: (x) => fill(x, '#fff0d2'),
+  wood(x) {
+    fill(x, '#e3b27c');
+    for (let i = 0; i < 4; i++) {
+      x.fillStyle = i % 2 ? '#d9a56c' : '#ecc08d';
+      x.fillRect(i * 64 + 2, 0, 60, SIZE);
+      x.fillStyle = '#c48d55';
+      x.fillRect(i * 64, (i * 90) % SIZE, 64, 4);
+    }
+  },
+  checks: (x) => checks(x, '#fff5f7', '#ffc3d0'),
+  grass(x) {
+    fill(x, '#a8dc8c');
+    for (let i = 0; i < 26; i++) {
+      x.strokeStyle = i % 2 ? '#8fca74' : '#c0eaa6';
+      x.lineWidth = 5;
+      x.lineCap = 'round';
+      const a = 14 + ((i * 71) % 228),
+        b = 24 + ((i * 113) % 208);
+      x.beginPath();
+      x.moveTo(a - 5, b - 9);
+      x.lineTo(a, b);
+      x.lineTo(a + 5, b - 9);
+      x.stroke();
+    }
+  },
+  starry(x) {
+    fill(x, '#b9a8ee');
+    pair((a, b) => star(x, '#fff0a8', a, b, 20));
+    disc(x, '#d6cbfa', 192, 64, 9);
+    disc(x, '#d6cbfa', 64, 192, 9);
+  },
+  waves(x) {
+    fill(x, '#8fd3f2');
+    x.strokeStyle = '#c9ecfb';
+    x.lineWidth = 9;
+    for (const b of [36, 100, 164, 228]) {
+      x.beginPath();
+      for (let a = -8; a <= SIZE + 8; a += 8) x.lineTo(a, b + sin((a / 128) * 2 * PI) * 10);
+      x.stroke();
+    }
+  },
+  rainbow(x) {
+    RAINBOW.forEach((c, i) => {
+      x.fillStyle = c;
+      x.fillRect(0, (i * SIZE) / 6, SIZE, SIZE / 6 + 1);
+    });
+  },
+};
+/* How the scenery of the other places is painted: they keep their own look. */
+const OUTSIDE = {
+  garden: ['#a8dcfb', '#e8f7ff'],
+  sky: ['#cdb4ff', '#ffe0ee'],
+};
+
+const canvas = (draw) => {
+  const c = document.createElement('canvas');
+  c.width = c.height = SIZE;
+  draw(c.getContext('2d'));
+  return c;
+};
+const made = {};
+const texture = (id, draw, across, down) => {
+  if (made[id]) return made[id];
+  const t = new T.CanvasTexture(canvas(draw));
+  t.encoding = T.sRGBEncoding;
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.repeat.set(across, down);
+  t.anisotropy = 4;
+  return (made[id] = t);
+};
+export const paperTexture = (key) => texture(`paper-${key}`, PAPER[key], 10, 8);
+export const carpetTexture = (key) => texture(`carpet-${key}`, CARPET[key], 7, 7);
+export const skyTexture = (place) =>
+  texture(
+    `sky-${place}`,
+    (x) => {
+      const g = x.createLinearGradient(0, 0, 0, SIZE);
+      OUTSIDE[place].forEach((c, i) => g.addColorStop(i, c));
+      x.fillStyle = g;
+      x.fillRect(0, 0, SIZE, SIZE);
+    },
+    1,
+    1,
+  );
+/** A small picture of a wallpaper or floor, for the shop. */
+const pictures = {};
+export const swatch = (spot, key) =>
+  (pictures[spot + key] =
+    pictures[spot + key] || canvas((spot === 'paper' ? PAPER : CARPET)[key]).toDataURL('image/jpeg', 0.85));

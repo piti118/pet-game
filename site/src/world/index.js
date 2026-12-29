@@ -54,6 +54,8 @@ import { PETS, KINDS } from '../catalog.js';
 import { isPuzzle, makeQuestion, nextPuzzle } from '../exercises.js';
 import { lookOf } from '../puzzles/index.js';
 import { Board } from './board.js';
+import { swatch } from './papers.js';
+import { createRoom, pictureOf } from './room.js';
 import { setVoice, tone, tada, squeak, wake, pop, yum, water, box, ac } from './sound.js';
 import { IC } from './icons.js';
 import { ICON } from '../art.js';
@@ -71,6 +73,24 @@ const say = (s) => {
 };
 const dots = (a, n) => {
   $('dots').innerHTML = a.map((x, i) => `<i class="${i < n ? 'ok' : i === n ? 'on' : ''}">${x}</i>`).join('');
+};
+
+/* What a pet does when poked, now and then, because of what it wears. */
+const SHOWS_OFF = {
+  cape: 'float',
+  wings: 'flap',
+  rwings: 'flap',
+  ears: 'prance',
+  phones: 'clap',
+  party: 'spin',
+  tiara: 'spin',
+  horn: 'prance',
+};
+const pokeOf = () => {
+  const own = Object.values(SAVE.wear)
+    .map((k) => SHOWS_OFF[k])
+    .filter(Boolean);
+  return own.length && random() < 0.6 ? own[(random() * own.length) | 0] : P.c.poke;
 };
 
 let P = pet('moko');
@@ -143,7 +163,8 @@ const layout = () => {
   L.getContext('2d').setTransform(d, 0, 0, d, 0, 0);
   cam.aspect = W / H;
 };
-const camera = () => {
+const camera = (dt) => {
+  if (M[mode].camera) return M[mode].camera(dt);
   const z = max(8.6, 5 / min(cam.aspect, 1));
   cam.position.set(0, lookY + z * 0.13, z);
   cam.lookAt(0, lookY, 0);
@@ -210,7 +231,7 @@ M.home = {
   },
   up() {
     press = 0;
-    if (px.mv < 12 && !act && hit()) act = { k: P.c.poke, t: 0 };
+    if (px.mv < 12 && !act && hit()) act = { k: pokeOf(), t: 0 };
   },
   tick(dt, t, k) {
     if (!down && !calm) {
@@ -2257,12 +2278,82 @@ $('math').addEventListener('click', (e) => {
   } else if (b.id === 'serve') s.due ? change() : paidUp();
 });
 
+/* ---------- Playroom: her toys, and the pet playing on them. The room is in room.js. ---------- */
+const room = createRoom({
+  pet: () => P,
+  px,
+  screen,
+  ray: () => {
+    ray.setFromCamera(ptr, cam);
+    return ray;
+  },
+  size: () => ({ W, H }),
+  /** The part of the screen that no button covers: its top, its bottom, and the whole size. */
+  free() {
+    const top = document.querySelector('.places')?.getBoundingClientRect().bottom ?? 0,
+      low = document.querySelector('.traybox, .tools')?.getBoundingClientRect().top ?? H,
+      from = $('game').getBoundingClientRect().top;
+    return { top: top - from, low: low - from, W, H };
+  },
+  petDistance: () => ray.intersectObject(P.body)[0]?.distance ?? Infinity,
+  down: () => down,
+  scale: (by) => P.g.scale.setScalar(size * by),
+  act(k, soft, poke) {
+    if (!soft || !act) act = { k: poke ? pokeOf() : k, t: 0 };
+  },
+  trick() {
+    const q = P.c.tricks;
+    if (!act) act = { k: q[(random() * q.length) | 0], t: 0 };
+  },
+  joy() {
+    joy = 1.4;
+  },
+  dance(v) {
+    spr.vx += v * 6;
+    spr.vs += 1.8;
+    joy = max(joy, 0.8);
+  },
+  land() {
+    spr.vs -= 2.2;
+  },
+  chew() {
+    face = 'chew';
+    after(0.8, () => {
+      face = '';
+    });
+  },
+  sleep(on) {
+    asleep = on;
+  },
+  look: (x, y) => look.set(max(-1, min(1, x)), max(-1, min(1, y))),
+  tell: (text) => {
+    const bubble = $('tell2');
+    if (!bubble) return;
+    bubble.textContent = text;
+    bubble.hidden = !text;
+  },
+  enter() {
+    $('back').hidden = $('top').hidden = true;
+    dots([], 0);
+  },
+  leave() {
+    asleep = false;
+    water(false);
+    $('back').hidden = $('top').hidden = false;
+  },
+  played: (key) => cb.played?.(key),
+  move: (key, slot) => cb.moveToy?.(key, slot),
+  stow: (key) => cb.stowToy?.(key),
+});
+M.room = room.mode;
+
 /* ---------- Input ---------- */
 const track = (e) => {
   const r = $('game').getBoundingClientRect(),
     x = e.clientX - r.left,
     y = e.clientY - r.top;
   px.dx = x - px.x;
+  px.dy = y - px.y;
   px.mv += hypot(x - px.x, y - px.y);
   px.x = x;
   px.y = y;
@@ -2281,7 +2372,7 @@ cv.addEventListener('pointerdown', (e) => {
   pid = e.pointerId;
   cv.setPointerCapture(pid);
   track(e);
-  px.dx = 0;
+  px.dx = px.dy = 0;
   px.mv = 0;
   down = true;
   idle = 0;
@@ -2373,10 +2464,12 @@ function frame(now) {
               ? mathSize
               : mode === 'home'
                 ? HOME.s
-                : 1,
+                : mode === 'room'
+                  ? room.size
+                  : 1,
     k * 0.7,
   );
-  camera();
+  camera(dt);
   P.g.scale.setScalar(size);
   P.g.updateMatrixWorld(true);
   listen(dt);
@@ -2388,7 +2481,19 @@ function frame(now) {
       squeak(1.6);
     }
   }
-  dark = mix(dark, mode === 'sleep' ? (asleep ? 1 : 0.75) : mode === 'home' && dim ? 0.45 : 0, k * 0.4);
+  dark = mix(
+    dark,
+    mode === 'sleep'
+      ? asleep
+        ? 1
+        : 0.75
+      : mode === 'home' && dim
+        ? 0.45
+        : mode === 'room'
+          ? max(room.dark(), dim ? 0.35 : 0)
+          : 0,
+    k * 0.4,
+  );
   tmp.copy(mode === 'bath' ? bathBg : mode === 'play' || mode === 'wand' ? playBg : day);
   sky.visible = mode === 'sleep';
   tmp.lerp(nite, min(1, dark * 1.3));
@@ -2396,9 +2501,11 @@ function frame(now) {
   const inRoom = mode === 'home' || (mode === 'math' && !!opt.cave); // the wall behind is a picture
   S.background = inRoom ? null : bgCol;
   floor.material = inRoom ? shadeM : floorM;
-  moon.visible = !inRoom;
+  floor.visible = mode !== 'room'; // the playroom has its own floor and walls
+  const outside = !inRoom && mode !== 'room';
+  moon.visible = outside;
   hills.forEach((h) => {
-    h.visible = !inRoom;
+    h.visible = outside;
   });
   hemi.intensity = 0.72 - 0.36 * dark;
   sun.intensity = 0.55 - 0.36 * dark;
@@ -2602,15 +2709,17 @@ function frame(now) {
             ? spots +
               ' ' +
               (mark.visible ? screen(mark.getWorldPosition(V(0, 0, 0))).map((v) => v.toFixed(0)) : '-')
-            : mode === 'wand'
-              ? popped
-              : mode === 'math'
-                ? `${Q.kind} L${ses.at || 0} n${Q.n} c${Q.c} lock${Q.lock ? 1 : 0} order${ses.i}`
-                : mode === 'cook'
-                  ? `${stage} ${kind0()} ${stir.toFixed(1)} ${heat.toFixed(1)}`
-                  : mode === 'market'
-                    ? `${sale?.step} n${sale?.n} due${sale?.due} lock${sale?.lock ? 1 : 0} served${opt.served}`
-                    : round);
+            : mode === 'room'
+              ? room.mode.state()
+              : mode === 'wand'
+                ? popped
+                : mode === 'math'
+                  ? `${Q.kind} L${ses.at || 0} n${Q.n} c${Q.c} lock${Q.lock ? 1 : 0} order${ses.i}`
+                  : mode === 'cook'
+                    ? `${stage} ${kind0()} ${stir.toFixed(1)} ${heat.toFixed(1)}`
+                    : mode === 'market'
+                      ? `${sale?.step} n${sale?.n} due${sale?.due} lock${sale?.lock ? 1 : 0} served${opt.served}`
+                      : round);
 }
 const fit = new ResizeObserver(layout);
 fit.observe($('game'));
@@ -2641,6 +2750,18 @@ export const World = {
   },
   home() {
     if (mode !== 'home') go('home');
+  },
+  /** Show the playroom: which place, what stands where, and whether she is moving things. */
+  room(next) {
+    if (mode !== 'room') go('room');
+    room.sync(next);
+  },
+  /** A picture of a toy, wallpaper or floor for the shop. */
+  picture(key, spot) {
+    if (spot === 'paper' || spot === 'carpet') return swatch(spot, key);
+    const made = pictureOf(key);
+    layout();
+    return made;
   },
   mode: () => mode,
   pet(kind, pets) {

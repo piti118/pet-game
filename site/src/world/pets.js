@@ -357,4 +357,4 @@ const DARK = lin(0x5d4f86),
 const made = {},
   pet = (k) => (made[k] = made[k] || makePet(k));
 
-export { pet, shadeTo, at, starM, DK, BODY, DARK };
+export { pet, shadeTo, at, starM, starG, DK, BODY, DARK };

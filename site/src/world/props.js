@@ -166,6 +166,24 @@ const TX = {
     for (let a = 0; a < 15; a += 0.2) x.lineTo(32 + Math.cos(a) * a * 1.6, 32 + Math.sin(a) * a * 1.6);
     x.stroke();
   }),
+  note: tex((x) => {
+    x.fillStyle = x.strokeStyle = '#9775fa';
+    x.beginPath();
+    x.ellipse(22, 48, 11, 8, -0.4, 0, 7);
+    x.fill();
+    x.lineWidth = 6;
+    x.beginPath();
+    x.moveTo(31, 46);
+    x.lineTo(31, 10);
+    x.quadraticCurveTo(48, 14, 48, 32);
+    x.stroke();
+  }),
+  petal: tex((x) => {
+    x.fillStyle = '#ff9fc0';
+    x.beginPath();
+    x.ellipse(32, 32, 14, 26, 0.6, 0, 7);
+    x.fill();
+  }),
   puff: tex((x) => {
     const g = x.createRadialGradient(32, 32, 4, 32, 32, 30);
     g.addColorStop(0, '#fff');
@@ -199,5 +217,16 @@ const drip = (x, y) => {
   m.userData = { v: V(0, -3.4, 0), l: 0.55, g: 4 };
   bits.push(m);
 };
+/* A colored drop that flies and falls, for fountains and fireworks. */
+const jet = (at, color, o) => {
+  const m = blob(S, color, o.s || 0.05, o.s || 0.05, o.s || 0.05, at.x, at.y, at.z, {
+    transparent: true,
+    emissive: color,
+    emissiveIntensity: 0.35,
+  });
+  m.castShadow = false;
+  m.userData = { v: V(o.vx, o.vy, o.vz), l: o.l, g: o.g };
+  bits.push(m);
+};
 
-export { TX, burst, spark, FOODS, wishC, wishG, shower, soap, towel, drip, starPath, leaf, bits };
+export { jet, TX, burst, spark, FOODS, wishC, wishG, shower, soap, towel, drip, starPath, leaf, bits };
