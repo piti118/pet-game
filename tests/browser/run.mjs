@@ -426,6 +426,38 @@ const scenarios = {
     return g;
   },
 
+  async 'nothing is free when supplies run out, and she is shown how to earn or buy more'() {
+    const none = Object.fromEntries(Object.keys(oldSave.stock).map((k) => [k, 0]));
+    const g = await open(site, played({ stock: none, pts: 0, basics: true }));
+    const dialog = async (what) => {
+      await g.act(`use:${what}`);
+      const text = await g.page.textContent('#sheet');
+      await g.shot(`empty-${what}-${(await g.saved()).pts}`);
+      return text;
+    };
+    for (const [what, word] of [
+      ['fridge', 'food'],
+      ['tub', 'soap'],
+      ['lamp', 'electricity'],
+    ]) {
+      const text = await dialog(what);
+      assert.match(text, new RegExp(`No ${word} left.*Go exploring`));
+      assert.doesNotMatch(text, /free|water/i);
+      await g.act('close');
+    }
+    // The cheapest food is enough to be sent to the Shop.
+    const cheapest = Math.min(
+      ...['berry', 'rice', 'blue', 'carrot', 'lemon', 'broc'].map((k) => oldSave.price[k]),
+    );
+    await g.reopenWith(played({ stock: none, pts: cheapest }));
+    assert.match(await dialog('fridge'), /Go to the Shop/);
+    // One bite is all she has, so the meal ends there.
+    await g.reopenWith(played({ stock: { ...none, berry: 1 } }));
+    await g.act('use:fridge');
+    await g.page.waitForFunction(() => document.body.dataset.s.startsWith('feed'));
+    await g.shot('one-bite');
+    return g;
+  },
   'care games run without errors: scratch, food, bath, sleep': () => playThrough(0, 4),
   'care games run without errors: stars, bubbles': () => playThrough(4, 6),
   'lesson, kitchen and market run without errors': () => playThrough(6, 9),
