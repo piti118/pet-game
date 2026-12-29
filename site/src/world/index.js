@@ -1508,6 +1508,7 @@ Board.setUp(
   {
     say,
     after,
+    aloud: () => opt.aloud === true,
     drawn: standBehind,
     right(helped) {
       yum();
@@ -1517,9 +1518,8 @@ Board.setUp(
         treat(helped);
       });
     },
-    wrong(text) {
+    wrong() {
       act = { k: 'no', t: 0 };
-      say(text);
     },
     // Seen once is enough. The question mark brings the example back.
     shown() {

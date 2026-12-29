@@ -7,6 +7,12 @@ export const BASIC = 'basic-math';
 /* A mix comes after the packs it is made of. */
 export const BUILT_IN = [
   'basic-math',
+  'puzzle-1a-count',
+  'puzzle-1a-shapes',
+  'puzzle-1a-compare',
+  'puzzle-1b-add',
+  'puzzle-1b-take',
+  'puzzle-1b-sort',
   'puzzle-1c-add',
   'puzzle-1c-compare',
   'puzzle-1c-patterns',
@@ -19,6 +25,8 @@ export const BUILT_IN = [
   'puzzle-2b-take',
   'puzzle-2b-expressions',
   'puzzle-2b-solve',
+  'puzzle-1a-mix',
+  'puzzle-1b-mix',
   'puzzle-1c-mix',
   'puzzle-1d-mix',
   'puzzle-2a-mix',
@@ -101,6 +109,7 @@ export const checkPack = (raw) => {
     stage: text(raw.stage, 12) || '',
     about: text(raw.about, 120) || '',
     mix,
+    aloud: raw.aloud === true,
     levels,
   };
 };
