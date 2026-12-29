@@ -50,6 +50,54 @@ const ICON = {
   specs: pic(
     '<g fill="#cbe8ff" stroke="#6a4fb0" stroke-width="3"><circle cx="9" cy="16" r="6"/><circle cx="23" cy="16" r="6"/><path d="M14 15h4"/></g>',
   ),
+  tie: pic(
+    '<path d="M16 16 3 9v14zM16 16l13-7v14z" fill="#4dabf7" stroke="#4dabf7" stroke-width="3" stroke-linejoin="round"/><g fill="#fff"><circle cx="8" cy="14" r="1.5"/><circle cx="7" cy="19" r="1.5"/><circle cx="24" cy="14" r="1.5"/><circle cx="25" cy="19" r="1.5"/></g><circle cx="16" cy="16" r="4" fill="#2f86d6"/>',
+  ),
+  party: pic(
+    '<path d="m16 5 10 23H6z" fill="#ffb3cf" stroke="#ffb3cf" stroke-width="2" stroke-linejoin="round"/><circle cx="16" cy="5" r="4" fill="#ffd34d"/><circle cx="14" cy="15" r="2" fill="#9fd4ff"/><circle cx="19" cy="19" r="2" fill="#a9e6b0"/><circle cx="12" cy="23" r="2" fill="#cdb4ff"/><circle cx="20" cy="25" r="2" fill="#ffe58a"/>',
+  ),
+  hearts2: pic(
+    '<path d="M9 23C1 17 2 10 6 10c2 0 3 1.500 3 3 0-1.500 1-3 3-3 4 0 5 7-3 13zM23 23c-8-6-7-13-3-13 2 0 3 1.500 3 3 0-1.500 1-3 3-3 4 0 5 7-3 13z" fill="#ffd3df" stroke="#ff5f8a" stroke-width="2.500"/><path d="M14 13h4" stroke="#ff5f8a" stroke-width="2.500"/>',
+  ),
+  ears: pic(
+    '<path d="M4 29c0-14 24-14 24 0" fill="none" stroke="#ff9fc0" stroke-width="3"/><g fill="#fff" stroke="#e6cdd4"><ellipse cx="11" cy="12" rx="4.500" ry="10" transform="rotate(-8 11 12)"/><ellipse cx="21" cy="12" rx="4.500" ry="10" transform="rotate(8 21 12)"/></g><g fill="#ffb3cf"><ellipse cx="11" cy="13" rx="2" ry="6.500" transform="rotate(-8 11 13)"/><ellipse cx="21" cy="13" rx="2" ry="6.500" transform="rotate(8 21 13)"/></g>',
+  ),
+  phones: pic(
+    '<path d="M5 20C5 1 27 1 27 20" fill="none" stroke="#6a5bc0" stroke-width="3.500"/><rect x="2" y="16" width="8" height="13" rx="4" fill="#8f7fe0"/><rect x="22" y="16" width="8" height="13" rx="4" fill="#8f7fe0"/>',
+  ),
+  cape: pic(
+    '<path d="M9 5h14l5 22c-4 3-6-1-8 1s-6 2-8 0-4 2-8-1z" fill="#e8506a"/><circle cx="10" cy="6" r="3" fill="#ffd34d"/><circle cx="22" cy="6" r="3" fill="#ffd34d"/>',
+  ),
+  rwings: pic(
+    '<g stroke-width="3.500" stroke-linecap="round" fill="none"><path d="M14 20 5 5M18 20l9-15" stroke="#ff9fc0"/><path d="m14 21-11-10M18 21l11-10" stroke="#ffc48a"/><path d="M14 22 2 17M18 22l12-5" stroke="#f3d24e"/><path d="M14 23 4 23M18 23h10" stroke="#8fd69a"/><path d="m14 25-7 3M18 25l7 3" stroke="#8fcbff"/></g>',
+  ),
+  tiara: pic(
+    '<path d="M4 24c4-6 20-6 24 0" fill="none" stroke="#f2b300" stroke-width="4" stroke-linecap="round"/><path d="m16 4 2.200 5 5.500.6-4 3.700 1.100 5.400-4.800-2.700-4.800 2.700 1.100-5.400-4-3.700 5.500-.6z" fill="#ff9fc0"/><circle cx="6" cy="17" r="3" fill="#9fd4ff"/><circle cx="26" cy="17" r="3" fill="#cdb4ff"/>',
+  ),
+  play: pic(
+    '<path d="M6 29V13a10 10 0 0 1 20 0v16z" fill="#8f7fe0"/><path d="M10 29V14a6 6 0 0 1 12 0v15z" fill="#ffe9b8"/><path d="m16 12 1.700 3.600 3.900.4-2.900 2.700.8 3.900-3.500-2-3.500 2 .8-3.900-2.900-2.700 3.900-.4z" fill="#ff8fab"/>',
+  ),
+  garden: pic(
+    '<circle cx="16" cy="16" r="14" fill="#a8dcfb"/><path d="M3.500 22a14 14 0 0 0 25 0c-7-5-18-5-25 0z" fill="#8fd07c"/><g fill="#ff8fb0"><circle cx="16" cy="9" r="3"/><circle cx="20" cy="12" r="3"/><circle cx="18.500" cy="16.500" r="3"/><circle cx="13.500" cy="16.500" r="3"/><circle cx="12" cy="12" r="3"/></g><circle cx="16" cy="13" r="2.600" fill="#ffd34d"/><path d="M16 19v6" stroke="#5d9c4a" stroke-width="2"/>',
+  ),
+  sky: pic(
+    '<circle cx="16" cy="16" r="14" fill="#d9c6ff"/><g fill="none" stroke-width="2.600"><path d="M7 21a9 9 0 0 1 18 0" stroke="#ff9fc0"/><path d="M9.600 21a6.400 6.400 0 0 1 12.800 0" stroke="#ffd36b"/><path d="M12.200 21a3.800 3.800 0 0 1 7.600 0" stroke="#8fcbff"/></g><g fill="#fff"><circle cx="7" cy="22" r="4"/><circle cx="12" cy="23" r="3.500"/><circle cx="25" cy="22" r="4"/><circle cx="20" cy="23" r="3.500"/></g>',
+  ),
+  move: pic(
+    '<path d="M16 2l5 6h-3v5h5v-3l6 6-6 6v-3h-5v5h3l-5 6-5-6h3v-5H9v3l-6-6 6-6v3h5V8h-3z" fill="#6a5bc0"/>',
+  ),
+  bag: pic(
+    '<path d="M5 12h22l-2 17H7z" fill="#e2596e"/><path d="M11 14V9a5 5 0 0 1 10 0v5" fill="none" stroke="#a83248" stroke-width="2.500"/><path d="m16 15 1.500 3.200 3.500.4-2.600 2.400.7 3.500-3.100-1.800-3.100 1.800.7-3.500-2.600-2.400 3.500-.4z" fill="#ffd34d"/>',
+  ),
+  paper: pic(
+    '<rect x="3" y="4" width="22" height="9" rx="3" fill="#8f7fe0"/><path d="M25 8h4v8H16v4" fill="none" stroke="#8494aa" stroke-width="2.500"/><rect x="13" y="19" width="6" height="11" rx="3" fill="#f2a900"/>',
+  ),
+  carpet: pic(
+    '<path d="M4 9h24v15H4z" fill="#ffc3d0"/><path d="M4 9h8v5H4zM20 9h8v5h-8zM12 14h8v5h-8zM4 19h8v5H4zM20 19h8v5h-8z" fill="#ff8fab"/><path d="M6 24v4M11 24v4M16 24v4M21 24v4M26 24v4" stroke="#ff8fab" stroke-width="2"/>',
+  ),
+  check: pic(
+    '<circle cx="16" cy="16" r="14" fill="#4f9d3f"/><path d="m9 16 5 5 9-10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
   star1: pic('<path d="m16 2 4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z" fill="#ffd34d"/>'),
   sailor: pic(
     '<path d="M5 15c0-8 22-8 22 0z" fill="#fff" stroke="#3f7fd0" stroke-width="2"/><path d="M4 15h24v7H4z" fill="#3f7fd0"/>',
@@ -154,6 +202,10 @@ const OBJ = {
   bed: '<svg viewBox="0 0 120 84" aria-hidden="true"><ellipse cx="60" cy="79" rx="56" ry="4" fill="#4a203022"/><path d="M4 48c0-26 112-26 112 0v16c0 18-112 18-112 0z" fill="var(--d1,#8f7fe0)"/><ellipse cx="60" cy="47" rx="45" ry="16" fill="#fff"/><path d="M22 52c12-14 64-14 78 0 0 12-78 14-78 0z" fill="#ffd34d"/><path d="M96 34c12 5 20 10 20 16v14c0 9-14 13-32 14 10-8 14-26 12-44z" fill="var(--d2,#7564c9)"/></svg>',
 };
 
+/* The door from Home to the playroom. */
+const DOOR =
+  '<svg viewBox="0 0 90 120" aria-hidden="true"><ellipse cx="45" cy="115" rx="42" ry="5" fill="#4a203022"/><path d="M5 114V46a40 40 0 0 1 80 0v68z" fill="#fff"/><path d="M12 114V47a33 33 0 0 1 66 0v67z" fill="var(--d1,#8f7fe0)"/><path d="M20 50a25 25 0 0 1 50 0v10H20z" fill="#ffe9b8"/><path d="m45 30 4 8.500 9.300 1.100-6.900 6.400 1.800 9.200-8.200-4.600-8.200 4.600 1.800-9.200-6.900-6.400 9.300-1.100z" fill="#ff8fab"/><circle cx="68" cy="82" r="5" fill="#ffd34d"/></svg>';
+
 const WALL = (k) => {
   const top = {
     plain:
@@ -219,4 +271,4 @@ const WALL = (k) => {
   return `<svg viewBox="0 0 390 760" preserveAspectRatio="none" aria-hidden="true">${top}<path d="M0 424h390v336H0z" fill="${f[0]}"/><path d="M0 418h390v12H0z" fill="${f[3]}"/>${rug}</svg>`;
 };
 
-export { ICON, OBJ, WALL };
+export { DOOR, ICON, OBJ, WALL };

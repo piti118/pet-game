@@ -23,11 +23,19 @@ export const ITEMS = {
   horn: ['Unicorn horn', 20, 'magic', 0, 'head'],
   dress: ['Unicorn dress', 35, 'magic', 0, 'body'],
   unicorn: ['Unicorn room', 50, 'magic', 0, 'room'],
+  tiara: ['Rainbow tiara', 45, 'magic', 0, 'head'],
+  rwings: ['Rainbow wings', 65, 'magic', 0, 'back'],
   bow: ['Bow', 10, 'wear', 0, 'head'],
   specs: ['Glasses', 12, 'wear', 0, 'face'],
   scarf: ['Scarf', 15, 'wear', 0, 'body'],
   crown: ['Crown', 30, 'wear', 0, 'head'],
   stars: ['Starry room', 30, 'wear', 0, 'room'],
+  tie: ['Bow tie', 16, 'wear', 0, 'body'],
+  party: ['Party hat', 18, 'wear', 0, 'head'],
+  hearts2: ['Heart glasses', 24, 'wear', 0, 'face'],
+  ears: ['Bunny ears', 28, 'wear', 0, 'head'],
+  phones: ['Headphones', 36, 'wear', 0, 'head'],
+  cape: ['Hero cape', 48, 'wear', 0, 'back'],
 };
 export const GIFTS = {
     star1: ['Star clip', 'head'],
@@ -51,7 +59,7 @@ export const COOK = {
 export const PARTS = { flour: 'Flour', egg: 'Egg', butter: 'Butter', milk: 'Milk' },
   costOf = (r) => Object.values(COOK[r].need).reduce((a, b) => a + b, 0);
 export const UNIT = { soap: 'baths', rain: 'baths', power: 'days', bubbles: 'plays' },
-  AISLES = { food: 'Food', home: 'Home', magic: 'Unicorn', wear: 'Clothes' };
+  AISLES = { food: 'Food', home: 'Home', toys: 'Toys', rooms: 'Rooms', magic: 'Unicorn', wear: 'Clothes' };
 export const nameOf = (k) => (ITEMS[k] || GIFTS[k])[0],
   slotOf = (k) => (ITEMS[k] ? ITEMS[k][4] : GIFTS[k]?.[1]),
   lower = (k) => nameOf(k).toLowerCase();

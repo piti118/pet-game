@@ -8,6 +8,7 @@
    - Then add a real save of the new shape to tests/saves/. Never change the files already there. */
 import { ICON } from './art.js';
 import { BATCH, COOK, ITEMS, KINDS, slotOf } from './catalog.js';
+import { DECOR, freshDecor, mendDecor } from './decor.js';
 import { clamp } from './dom.js';
 import { BASIC, canPlay, getPack } from './exercises.js';
 import { freshPath, mendPath } from './journey.js';
@@ -52,6 +53,7 @@ export const fresh = () => ({
   wear: {},
   room: 'plain',
   goal: 'horn',
+  decor: freshDecor(), // her playroom
   need: { eat: 30, wash: 50, play: 45, sleep: 80, brush: 60 },
   seen: 0,
   price: Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v[1]])),
@@ -115,7 +117,9 @@ export const mend = (o) => {
     for (const s of ['head', 'face', 'body', 'back'])
       if (b.own.includes(o.wear[s]) && slotOf(o.wear[s]) === s) b.wear[s] = o.wear[s];
   if (o.room === 'plain' || b.own.includes(o.room)) b.room = o.room;
-  if (o.goal === null || (ITEMS[o.goal] && !ITEMS[o.goal][3])) b.goal = o.goal;
+  if (o.goal === null || (ITEMS[o.goal] && !ITEMS[o.goal][3]) || Object.hasOwn(DECOR, o.goal))
+    b.goal = o.goal;
+  b.decor = mendDecor(o.decor, b.own);
   if (Array.isArray(o.tasks))
     b.tasks = o.tasks
       .filter(

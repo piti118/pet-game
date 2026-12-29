@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serve } from '../../scripts/serve.mjs';
 import { COOK } from '../../site/src/catalog.js';
+import { DECOR, SLOTS, costOfDecor, isToy } from '../../site/src/decor.js';
 import { toCode } from '../../site/src/storage.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -85,6 +86,12 @@ const liveGame = async () => {
       document.dispatchEvent(new Event('visibilitychange'));
     }, hidden);
   return { ...g, folder, release, version, runs, putAway: () => show(true), bringBack: () => show(false) };
+};
+/* What the 3D playroom says about itself: the toy in use, where the pet is, and where each toy is on screen. */
+const playroomOf = async (page) => {
+  await page.waitForFunction(() => document.body.dataset.s?.startsWith('room '));
+  const [, toy, pet, spots] = (await page.evaluate(() => document.body.dataset.s)).split(' ');
+  return { toy, pet, spots: JSON.parse(spots) };
 };
 const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const played = (extra) => ({ ...oldSave, seen: Date.now(), day: today, last: today - 1, ...extra });
@@ -604,6 +611,127 @@ const scenarios = {
     await g.shot('one-bite');
     return g;
   },
+  async 'she buys a toy, plays with it, and it is still there next time'() {
+    const price = costOfDecor('drums', 'normal');
+    const g = await open(site, played({ pts: price + 5 }));
+    await g.act('tab:shop');
+    await g.act('aisle:toys');
+    await g.shot('shop-toys');
+    await g.act('item:drums');
+    await g.act('buy:drums');
+    let S = await g.saved();
+    assert.equal(S.pts, 5, 'she pays the price on the tag');
+    assert.ok(S.decor.own.includes('drums') && S.own.includes('crown') === oldSave.own.includes('crown'));
+    await g.page.waitForTimeout(1500);
+    const { spots } = await playroomOf(g.page);
+    await g.page.touchscreen.tap(...spots.drums);
+    await g.page.waitForFunction(() => document.body.dataset.s.startsWith('room drums near'));
+    await g.shot('playroom-drums');
+    await g.page.reload();
+    await g.ready();
+    await g.act('place:play');
+    assert.ok((await playroomOf(g.page)).spots.drums, 'the drums are where she left them');
+    S = await g.saved();
+    assert.deepEqual([S.pts, S.decor.own], [5, ['ball', 'drums']]);
+    return g;
+  },
+
+  async 'she moves toys, puts them away and gets them out again'() {
+    const decor = { own: ['ball', 'swing', 'drums'], at: { play: { f0: 'swing', f4: 'drums' } } };
+    const g = await open(site, played({ decor }));
+    const at = async () => (await g.saved()).decor.at.play;
+    await g.act('place:play');
+    await g.act('arrange:bag');
+    await g.page.waitForTimeout(1500);
+    let { spots } = await playroomOf(g.page);
+    const drag = async ([x, y], [toX, toY]) => {
+      await g.page.mouse.move(x, y);
+      await g.page.mouse.down();
+      await g.page.mouse.move((x + toX) / 2, (y + toY) / 2, { steps: 4 });
+      await g.page.mouse.move(toX, toY, { steps: 4 });
+      await g.page.waitForTimeout(700);
+      await g.shot('playroom-moving');
+      await g.page.mouse.up();
+    };
+    await drag(spots.swing, spots.drums);
+    assert.deepEqual(await at(), { f0: 'drums', f4: 'swing' }, 'they change places');
+    await g.page.waitForTimeout(900);
+    ({ spots } = await playroomOf(g.page));
+    await g.page.touchscreen.tap(...spots.drums);
+    await g.page.waitForSelector('[data-a="unpack:drums"]');
+    assert.deepEqual(await at(), { f4: 'swing' });
+    await g.shot('playroom-bag');
+    await g.act('unpack:drums');
+    assert.ok(Object.values(await at()).includes('drums'));
+    await g.act('arrange');
+    await g.act('place:home');
+    await g.page.waitForFunction(() => !document.body.dataset.s.startsWith('room '));
+    return g;
+  },
+
+  async 'a full room keeps new toys in the bag, and bought walls, floors and places show'() {
+    const floor = Object.keys(DECOR).filter((k) => DECOR[k].spot === 'floor');
+    const inRoom = floor.slice(0, SLOTS.floor.length);
+    const next = floor[SLOTS.floor.length];
+    const play = Object.fromEntries(SLOTS.floor.map((slot, i) => [slot, inRoom[i]]));
+    const g = await open(site, played({ pts: 5000, decor: { own: inRoom, at: { play } } }));
+    const buy = async (aisle, key) => {
+      await g.act('tab:shop');
+      await g.act(`aisle:${aisle}`);
+      await g.act(`item:${key}`);
+      await g.act(`buy:${key}`);
+    };
+    await buy('toys', next);
+    await g.page.waitForSelector(`[data-a="unpack:${next}"]`);
+    await g.shot('playroom-full');
+    for (const key of ['rainbows', 'rainbow', 'garden']) await buy('rooms', key);
+    const { decor } = await g.saved();
+    assert.deepEqual([decor.paper, decor.carpet, decor.at.play], ['rainbows', 'rainbow', play]);
+    assert.ok(decor.own.includes('garden'));
+    await g.shot('garden');
+    return g;
+  },
+
+  async 'the smallest phone fits the playroom, its shop and its tray'() {
+    const own = Object.keys(DECOR);
+    const play = { f5: 'ball', f6: 'cushion', w1: 'clock' };
+    const g = await open(site, played({ pts: 5000, decor: { own, at: { play } } }));
+    await g.page.setViewportSize({ width: 320, height: 568 });
+    /* Every spot must be within reach of her finger, also while the tray is open. */
+    const reachable = async (below) => {
+      await g.page.waitForTimeout(1500);
+      const { spots } = await playroomOf(g.page);
+      const [top, low] = await g.page.evaluate(
+        (sel) => [
+          document.querySelector('.places').getBoundingClientRect().bottom,
+          document.querySelector(sel).getBoundingClientRect().top,
+        ],
+        below,
+      );
+      for (const [key, [, y]] of Object.entries(spots))
+        assert.ok(y > top && y < low, `${key} at ${y} is between ${top} and ${low}`);
+    };
+    const wide = () =>
+      g.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    for (const step of ['place:play', 'arrange:bag', 'arrange:paper', 'arrange', 'place:sky', 'tab:shop']) {
+      await g.act(step);
+      await g.page.waitForTimeout(300);
+      assert.equal(await wide(), 0, `${step} is wider than the phone`);
+      if (step === 'place:play') await reachable('.tools');
+      if (step === 'arrange:bag') await reachable('.traybox');
+      await g.shot(`small-${step.replace(':', '-')}`);
+    }
+    for (const aisle of ['toys', 'rooms']) {
+      await g.act(`aisle:${aisle}`);
+      assert.equal(await wide(), 0, `the ${aisle} aisle is wider than the phone`);
+      await g.shot(`small-shop-${aisle}`);
+    }
+    return g;
+  },
+  'every toy can be played with: the first ones': () => playWith(0),
+  'every toy can be played with: the next ones': () => playWith(1),
+  'every toy can be played with: more': () => playWith(2),
+  'every toy can be played with: the last ones': () => playWith(3),
   'care games run without errors: scratch, food, bath, sleep': () => playThrough(0, 4),
   'care games run without errors: stars, bubbles': () => playThrough(4, 6),
   'lesson, kitchen and market run without errors': () => playThrough(6, 9),
@@ -611,6 +739,38 @@ const scenarios = {
   'pancakes can be cooked to the end': () => cookToTheEnd('pancakes', 'moko'),
   'cupcakes can be cooked to the end': () => cookToTheEnd('cupcakes', 'kumo'),
 };
+
+/* A quarter of the toys, one at a time: bring it out, tap it, drag over it, and put it away again. */
+async function playWith(quarter) {
+  const own = Object.keys(DECOR)
+    .filter(isToy)
+    .filter((_, i) => i % 4 === quarter);
+  const g = await open(site, played({ decor: { own, at: { play: {} } } }));
+  await g.act('place:play');
+  for (const key of own) {
+    await g.act('arrange:bag');
+    await g.act(`unpack:${key}`);
+    await g.act('arrange');
+    await g.page.waitForTimeout(1500);
+    const [x, y] = (await playroomOf(g.page)).spots[key];
+    await g.page.mouse.move(x, y);
+    await g.page.mouse.down();
+    await g.page.mouse.move(x + 40, y + 15, { steps: 4 });
+    await g.page.mouse.up();
+    await g.page.waitForTimeout(1200);
+    const { toy, pet } = await playroomOf(g.page);
+    assert.equal(toy, key, `tapping the ${key}`);
+    if (!['bubbler', 'butterflies'].includes(key))
+      // These come to the pet instead.
+      assert.notEqual(pet, 'free', `the pet joins in with the ${key}`);
+    await g.act('arrange:bag');
+    await g.page.waitForTimeout(1500);
+    await g.page.touchscreen.tap(...(await playroomOf(g.page)).spots[key]);
+    await g.page.waitForSelector(`[data-a="unpack:${key}"]`);
+    await g.act('arrange');
+  }
+  return g;
+}
 
 /* Every step of a recipe, with the taps she would use. */
 async function cookToTheEnd(recipe, pet) {

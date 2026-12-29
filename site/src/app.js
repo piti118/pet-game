@@ -1,6 +1,6 @@
 /* The app around the pet: home, math map, shop, market and the parent side. The pet itself lives in world/. */
 import { caveView, caveWall, mapView, openChest, shutChest } from './adventure.js';
-import { ICON, OBJ, WALL } from './art.js';
+import { DOOR, ICON, OBJ, WALL } from './art.js';
 import {
   AISLES,
   BATCH,
@@ -20,6 +20,23 @@ import {
   slotOf,
 } from './catalog.js';
 import { advance, dayOf, now } from './clock.js';
+import {
+  COSTS,
+  DECOR,
+  HOME_PAPERS,
+  PLACES,
+  ROOM_COINS,
+  SHELVES,
+  costOfDecor,
+  hasPlace,
+  inBag,
+  isToy,
+  placeAnywhere,
+  placeAt,
+  shelfOf,
+  stow,
+  whereIs,
+} from './decor.js';
 import { $, clamp, esc } from './dom.js';
 import { BASIC, allPacks, canPlay, getPack, levelName, stages } from './exercises.js';
 import { install, isInstalled, isPhone, onInstallable } from './install.js';
@@ -64,6 +81,8 @@ const big = (k) => ICON[k].replace('class="p"', 'class="big"'),
 let who = 'kid',
   tab = 'home',
   aisle = 'food',
+  place = 'home', // what the Home tab shows: home itself, or one of PLACES
+  moving = '', // while she arranges her room, what the tray shows: toys, paper or carpet
   sheet = false,
   D = null,
   B = null,
@@ -84,7 +103,16 @@ let who = 'kid',
 const levelIn = (pack) => S.levels[pack] || 1,
   titleOf = (t) => esc((t.lv ? levelName(t.pack, t.lv) : getPack(t.pack)?.title) || 'Lesson'),
   isPuzzles = (t) => !!getPack(t.pack)?.stage;
-const has = (k) => S.own.includes(k),
+const has = (k) => S.own.includes(k) || S.decor.own.includes(k),
+  isDecor = (k) => Object.hasOwn(DECOR, k),
+  titled = (k) => (isDecor(k) ? DECOR[k].name : nameOf(k)),
+  priceOf = (k) => (isDecor(k) ? costOfDecor(k, S.decor.cost) : S.price[k]),
+  /* Toys are drawn from the toy itself, so the shop always shows what she will get. */
+  icon = (k) =>
+    isDecor(k) && DECOR[k].spot !== 'place'
+      ? `<img class="p" src="${World.picture(k, DECOR[k].spot)}" alt="">`
+      : ICON[k],
+  bigIcon = (k) => icon(k).replace('class="p"', 'class="big"'),
   pet = () => PETS[S.cur].n,
   total = () => S.paid.reduce((a, p) => a + p.pts, 0),
   stamped = () => (S.trail > 0 && S.last === today()) || S.stampedDay === today();
@@ -137,7 +165,75 @@ const obj = (k, css, label, v, n) =>
 const home =
   () => `<button class="obj" data-a="use:lamp" style="left:50%;top:-6px;width:84px;margin-left:-42px" aria-label="Electricity, ${S.stock.power} days left"><svg viewBox="0 0 92 84" aria-hidden="true"><path d="M46 0v28" stroke="#4a2030" stroke-width="4"/>${S.stock.power ? '<circle cx="46" cy="66" r="18" fill="#fff3b0"/>' : ''}<path d="M18 66c0-24 12-40 28-40s28 16 28 40z" fill="#f2a900"/><path d="M56 28c12 6 18 20 18 38H60c2-14 0-28-4-38z" fill="#d98a00"/></svg><span class="tag">Light<em class="${S.stock.power ? '' : 'zero'}">${S.stock.power}</em></span></button>
 ${obj('brush', 'left:5%;top:7%;width:18%;max-width:74px', 'Scratch', S.need.brush, null)}${obj('fridge', 'left:4%;top:31%;width:21%;max-width:96px', 'Food', S.need.eat, meals())}${obj('tub', 'right:3%;top:39%;width:28%;max-width:126px', 'Bath', S.need.wash, S.stock.soap + S.stock.rain)}
+<button class="obj" data-a="place:play" style="right:4%;top:9%;width:21%;max-width:88px" aria-label="Playroom">${DOOR}<span class="tag">Playroom</span></button>
 <div id="say2">${talk()}</div>${obj('chest', 'left:3%;bottom:2.500%;width:25%;max-width:110px', 'Toys', S.need.play, null)}${obj('bed', 'right:3%;bottom:2.500%;width:26%;max-width:116px', 'Sleep', S.need.sleep, null)}`;
+/* ---------- Playroom: the 3D room is World's, the buttons over it are here ---------- */
+const PAPERS = () => ['plain', ...HOME_PAPERS.filter((k) => S.own.includes(k)), ...ownDecor('paper')],
+  CARPETS = () => ['plain', ...ownDecor('carpet')],
+  ownDecor = (spot) => S.decor.own.filter((k) => DECOR[k]?.spot === spot);
+const tray = () => {
+  const swatches = (spot, keys) =>
+    keys
+      .map(
+        (k) =>
+          `<button data-a="${spot}:${k}" aria-pressed="${S.decor[spot] === k}" aria-label="${isDecor(k) ? DECOR[k].name : k}"><img src="${World.picture(k, spot)}" alt=""></button>`,
+      )
+      .join('');
+  const kinds = place === 'play' ? ['bag', 'paper', 'carpet'] : ['bag'];
+  const bag = inBag(S.decor);
+  return `<div class="traybox"><div class="kinds">${kinds.map((k) => `<button data-a="arrange:${k}" aria-pressed="${moving === k}" aria-label="${{ bag: 'Toys', paper: 'Walls', carpet: 'Floors' }[k]}">${ICON[k]}</button>`).join('')}<button class="ok" data-a="arrange" aria-label="Finished">${ICON.check}</button></div><div class="things">${
+    moving === 'bag'
+      ? bag
+          .map((k) => `<button data-a="unpack:${k}" aria-label="${DECOR[k].name}">${icon(k)}</button>`)
+          .join('') || '<p>Drag to move. Tap to put away.</p>'
+      : moving === 'paper'
+        ? swatches('paper', PAPERS())
+        : swatches('carpet', CARPETS())
+  }</div></div>`;
+};
+const playroom = () =>
+  `<div class="places"><button data-a="place:home" aria-label="Home">${ICON.home}</button>${Object.entries(
+    PLACES,
+  )
+    .map(([k, name]) => {
+      const mine = hasPlace(S.decor, k);
+      return `<button data-a="${mine ? 'place' : 'item'}:${k}" class="${mine ? '' : 'locked'}" aria-pressed="${place === k}" aria-label="${name}">${ICON[k]}${mine ? '' : coins(priceOf(k))}</button>`;
+    })
+    .join('')}</div><div id="tell2" role="status" hidden></div>${
+    moving
+      ? tray()
+      : `<div class="tools"><button data-a="arrange:bag">${ICON.move}Move</button><button data-a="shop:toys">${ICON.shop}Toys</button></div>`
+  }`;
+const goTo = (k) => {
+  if (k !== 'home' && !hasPlace(S.decor, k)) return;
+  close();
+  place = k;
+  moving = '';
+  tab = 'home';
+  render();
+};
+/* Bring a toy out to play with, wherever there is a free spot for it. */
+const bringOut = (k) => {
+  const rooms = Object.keys(PLACES).filter((p) => hasPlace(S.decor, p));
+  const here = [place, ...rooms].find((p) => rooms.includes(p) && placeAnywhere(S.decor, k, p));
+  return here || null;
+};
+/* From the shop: go and see something she owns. */
+const visit = (k) => {
+  const { spot } = DECOR[k];
+  if (spot === 'place') return goTo(k);
+  if (!isToy(k)) {
+    S.decor[spot] = k;
+    return goTo('play');
+  }
+  const stands = whereIs(S.decor, k)?.[0] || bringOut(k);
+  goTo(stands || (place === 'home' ? 'play' : place));
+  if (stands) return;
+  moving = 'bag';
+  render();
+  toast('Your room is full. It is in your toy bag');
+};
+
 /* Nothing is free when it runs out, but math is always open, so she can always earn more. */
 const empty = (kinds, word, place) => {
   const what = kinds.reduce((a, k) => (S.price[k] < S.price[a] ? k : a));
@@ -201,6 +297,19 @@ World.on({
     if (S.stock[k] > 0) S.stock[k]--;
     C = 'soap';
     save();
+  },
+  played() {
+    S.need.play = Math.min(100, S.need.play + 8);
+    save();
+  },
+  moveToy(k, slot) {
+    placeAt(S.decor, k, place, slot);
+    render();
+  },
+  stowToy(k) {
+    stow(S.decor, k);
+    moving = 'bag';
+    render();
   },
   done(k) {
     const n = GAIN[k];
@@ -466,35 +575,75 @@ const state = (k) => {
   const s = slotOf(k);
   return s === 'room' ? S.room === k : S.wear[s] === k;
 };
+/* One thing on a shelf. */
+const ware = (k) => {
+  const own = has(k),
+    q = ITEMS[k]?.[3],
+    isMagic = aisle === 'magic' ? 'magic' : '';
+  const inUse = isDecor(k) ? (isToy(k) ? !!whereIs(S.decor, k) : S.decor[DECOR[k].spot] === k) : state(k);
+  const label = isDecor(k)
+    ? isToy(k)
+      ? inUse
+        ? 'Play'
+        : 'Take it out'
+      : DECOR[k].spot === 'place'
+        ? 'Go there'
+        : inUse
+          ? 'Here now'
+          : 'Use it'
+    : inUse
+      ? slotOf(k) === 'room'
+        ? 'Here now'
+        : 'Wearing'
+      : slotOf(k) === 'room'
+        ? 'Use it'
+        : 'Put on';
+  return `<button data-a="${own ? (isDecor(k) ? 'visit' : 'wear') : 'item'}:${k}" class="${own ? (inUse ? 'on' : '') : S.pts < priceOf(k) ? 'short' : ''} ${isMagic}">${icon(k)}<b>${titled(k)}</b>${own ? `<small>${label}</small>` : coins(priceOf(k))}${q ? `<small>${q}${UNIT[k] ? ' ' + UNIT[k] : ''}, ${S.stock[k]} at home</small>` : ''}</button>`;
+};
+/* Rows she swipes sideways, so that a lot fits on a small screen. */
+const rows = (groups) =>
+  groups
+    .map(
+      ([name, keys]) =>
+        `<section><h2>${name}</h2><div class="shelf rail">${keys.map(ware).join('')}</div></section>`,
+    )
+    .join('');
+const decorBy = (test) => Object.keys(DECOR).filter(test);
+const wares = () => {
+  if (aisle === 'toys')
+    return rows(SHELVES.map(({ id, name }) => [name, decorBy((k) => isToy(k) && shelfOf(k) === id)]));
+  if (aisle === 'rooms')
+    return rows(
+      [
+        ['New places', 'place'],
+        ['Walls', 'paper'],
+        ['Floors', 'carpet'],
+      ].map(([name, spot]) => [name, decorBy((k) => DECOR[k].spot === spot)]),
+    );
+  const row = Object.keys(ITEMS).filter((k) => ITEMS[k][2] === aisle);
+  if (aisle === 'magic') row.push(...decorBy((k) => DECOR[k].magic));
+  if (aisle === 'wear') row.push(...Object.keys(GIFTS).filter(has));
+  return `<div class="shelf">${row.map(ware).join('')}</div>`;
+};
 const shop = () => {
   const g = S.goal && !has(S.goal) ? S.goal : null,
-    more = g ? S.price[g] - S.pts : 0,
-    row = Object.entries(ITEMS)
-      .filter(([, v]) => v[2] === aisle)
-      .map((x) => x[0])
-      .concat(aisle === 'wear' ? Object.keys(GIFTS).filter(has) : []);
-  return `<div class="page">${g ? `<button class="save" data-a="item:${g}" style="text-align:left">${ICON[g]}<b>${more <= 0 ? `You can get the ${lower(g)}!` : `${Money.text(more)} more for the ${lower(g)}`}</b><u style="--v:${Math.min(100, (S.pts / S.price[g]) * 100)}%"></u></button>` : ''}<div class="aisle">${Object.entries(
+    more = g ? priceOf(g) - S.pts : 0;
+  return `<div class="page">${g ? `<button class="save" data-a="item:${g}" style="text-align:left">${icon(g)}<b>${more <= 0 ? `You can get the ${titled(g).toLowerCase()}!` : `${Money.text(more)} more for the ${titled(g).toLowerCase()}`}</b><u style="--v:${Math.min(100, (S.pts / priceOf(g)) * 100)}%"></u></button>` : ''}<div class="aisle">${Object.entries(
     AISLES,
   )
     .map(
       ([k, n]) =>
         `<button class="${k === 'magic' ? 'magic' : ''}" data-a="aisle:${k}" aria-pressed="${aisle === k}">${n}</button>`,
     )
-    .join('')}</div><div class="shelf">${row
-    .map((k) => {
-      const own = has(k),
-        q = ITEMS[k]?.[3];
-      return `<button data-a="${own ? 'wear' : 'item'}:${k}" class="${own ? (state(k) ? 'on' : '') : S.pts < S.price[k] ? 'short' : ''} ${aisle === 'magic' ? 'magic' : ''}">${ICON[k]}<b>${nameOf(k)}</b>${own ? `<small>${state(k) ? (slotOf(k) === 'room' ? 'Here now' : 'Wearing') : slotOf(k) === 'room' ? 'Use it' : 'Put on'}</small>` : coins(S.price[k])}${q ? `<small>${q}${UNIT[k] ? ' ' + UNIT[k] : ''}, ${S.stock[k]} at home</small>` : ''}</button>`;
-    })
-    .join('')}</div></div>`;
+    .join('')}</div>${wares()}</div>`;
 };
 const item = (k) => {
-  const q = ITEMS[k][3],
-    c = S.price[k];
+  const q = ITEMS[k]?.[3],
+    c = priceOf(k);
   open(
     mid(
-      big(k),
-      `<h1>${nameOf(k)}</h1>`,
+      bigIcon(k),
+      `<h1>${titled(k)}</h1>`,
       coins(c),
       q ? p(UNIT[k] ? `Enough for ${q} ${UNIT[k]}` : `${q} in a bag`) : '',
     ) +
@@ -506,11 +655,18 @@ const item = (k) => {
   );
 };
 const buy = (k) => {
-  const c = S.price[k];
+  const c = priceOf(k);
   if (S.pts < c || has(k)) return;
   S.pts -= c;
-  const q = ITEMS[k][3];
+  const q = ITEMS[k]?.[3];
   World.coin();
+  if (isDecor(k)) {
+    S.decor.own.push(k);
+    if (S.goal === k) S.goal = null;
+    save();
+    visit(k);
+    return;
+  }
   if (q) S.stock[k] += q;
   else {
     S.own.push(k);
@@ -534,6 +690,7 @@ const wear = (k, isNew) => {
   else if (S.wear[s] === k && !isNew) delete S.wear[s];
   else S.wear[s] = k;
   tab = 'home';
+  place = 'home';
   line = isNew ? (s === 'room' ? 'Wow, my new room!' : 'So pretty!') : 'How do I look?';
   render();
   World.wear({ ...S.wear }, true);
@@ -755,6 +912,25 @@ const draft = () => {
   }<button class="go alt" data-a="try">Try one yourself</button><div class="f"><h2>How many questions?</h2><div class="chips">${[3, 5, 10].map((n) => `<button data-a="num:${n}" aria-pressed="${d.n === n}">${n}</button>`).join('')}</div></div><div class="f"><h2>She earns</h2>${step('pts', Money.face(d.pts))}<p class="note">A normal day of food, soap and light costs about ${Money.text(dayCost())}.</p></div><div class="f"><h2>When?</h2><div class="chips"><button data-a="rep:0" aria-pressed="${!d.rep}">Today only</button><button data-a="rep:1" aria-pressed="${d.rep}">Every day</button></div></div><button class="go" data-a="save">${d.id ? 'Save' : 'Add it'}</button><button class="go alt" data-a="drop">Back</button></div>`;
 };
 const dayCost = () => Math.round(S.price.berry * 2 + S.price.soap / 5 + S.price.power / 5);
+/* What the playroom costs, told in puzzles, because that is what a parent can judge. */
+const inPuzzles = ({ id, name }) => {
+  const puzzles = Object.keys(DECOR)
+    .filter((k) => shelfOf(k) === id)
+    .map((k) => Math.max(1, Math.round((priceOf(k) / ROOM_COINS) * PUZZLES_IN_ROOM)));
+  return `<tr><td>${name}</td><td style="text-align:right">${Math.min(...puzzles)} to ${Math.max(...puzzles)} puzzles</td></tr>`;
+};
+const decorPrices = () =>
+  `<div class="f"><h2>Toys, walls and floors</h2><div class="chips">${[
+    ['low', 'Cheaper'],
+    ['normal', 'Normal'],
+    ['high', 'Dearer'],
+  ]
+    .map(
+      ([k, name]) => `<button data-a="decorcost:${k}" aria-pressed="${S.decor.cost === k}">${name}</button>`,
+    )
+    .join(
+      '',
+    )}</div><table class="prices">${SHELVES.map(inPuzzles).join('')}</table><p class="note">If she paid with new rooms on the map only. Good habits and the market make it quicker.</p></div>`;
 const prices = () =>
   `<div class="page"><h1>Money and prices</h1><button class="job" data-a="money" style="border-radius:18px">${ICON.money}<span><b>${esc(Money.set.name)}</b>Change the currency</span><span class="pts">›</span></button>${p(`A new room on the map pays ${Money.text(6)} to ${Money.text(10)}. A normal day costs about ${Money.text(dayCost())}.`)}<table class="prices">${Object.entries(
     ITEMS,
@@ -765,7 +941,7 @@ const prices = () =>
     )
     .join(
       '',
-    )}</table><p class="note">When food, soap or light runs out, she earns more before she can use it again. Math is always open, so she can always earn.</p><div class="f"><h2>Market</h2><div class="chips"><button data-a="mkt:day" aria-pressed="${S.mkt === 'day'}">Open every day</button><button data-a="mkt:after" aria-pressed="${S.mkt === 'after'}">After math</button><button data-a="mkt:off" aria-pressed="${S.mkt === 'off'}">Closed</button></div><p class="note">It opens once a day, for 4 customers. She practises giving change.</p></div><div class="f"><h2>Who sets the market price?</h2><div class="chips"><button data-a="ask:auto" aria-pressed="${S.ask === 'auto'}">She does, after 3 days</button><button data-a="ask:on" aria-pressed="${S.ask === 'on'}">She does now</button><button data-a="ask:off" aria-pressed="${S.ask === 'off'}">The game</button></div></div></div>`;
+    )}</table>${decorPrices()}<p class="note">When food, soap or light runs out, she earns more before she can use it again. Math is always open, so she can always earn.</p><div class="f"><h2>Market</h2><div class="chips"><button data-a="mkt:day" aria-pressed="${S.mkt === 'day'}">Open every day</button><button data-a="mkt:after" aria-pressed="${S.mkt === 'after'}">After math</button><button data-a="mkt:off" aria-pressed="${S.mkt === 'off'}">Closed</button></div><p class="note">It opens once a day, for 4 customers. She practises giving change.</p></div><div class="f"><h2>Who sets the market price?</h2><div class="chips"><button data-a="ask:auto" aria-pressed="${S.ask === 'auto'}">She does, after 3 days</button><button data-a="ask:on" aria-pressed="${S.ask === 'on'}">She does now</button><button data-a="ask:off" aria-pressed="${S.ask === 'off'}">The game</button></div></div></div>`;
 /* ---------- This phone: which pet, backups and the app itself ---------- */
 const faces = (press, on) =>
   `<div class="pick">${KINDS.map((k) => `<button data-a="${press}:${k}" class="${on === k ? 'on' : ''}" aria-pressed="${on === k}"><img class="face" src="${World.FACE[k + 1]}" alt="">${PETS[k].n}<small>${PETS[k].t}</small></button>`).join('')}</div>`;
@@ -783,7 +959,7 @@ const summary = (s) =>
   [
     Money.text(s.pts),
     `${s.pets.length} ${s.pets.length === 1 ? 'pet' : 'pets'}`,
-    `${s.own.length} ${s.own.length === 1 ? 'thing' : 'things'} to wear or decorate`,
+    `${s.own.length + s.decor.own.length} things to wear, play with or decorate`,
     `trail day ${s.trail}`,
   ].join(', ');
 let R = null; // The save waiting for a parent's yes, and where Back leads
@@ -873,15 +1049,26 @@ const bump = () => {
     e.classList.add('bump');
   }
 };
-const VIEW = { home, desk, shop, market, give, lessons, prices, phone };
+const VIEW = {
+  home: () => (place === 'home' ? home() : playroom()),
+  desk,
+  shop,
+  market,
+  give,
+  lessons,
+  prices,
+  phone,
+};
 let shown = '',
   wall = '';
 const render = () => {
   const kid = who === 'kid',
     see = kid && tab === 'home',
+    inside = see && place !== 'home',
     v = $('view'),
     keep = v.scrollTop,
-    id = [who, tab, aisle, !!D, cave, quiz?.step].join();
+    id = [who, tab, aisle, !!D, cave, quiz?.step].join(),
+    slid = v.querySelector('.things')?.scrollLeft;
   document.body.className = [
     kid ? '' : 'grown',
     S.room === 'unicorn' ? 'unicorn' : '',
@@ -890,7 +1077,15 @@ const render = () => {
     .join(' ')
     .trim();
   $('ui').className = see ? 'see' : '';
-  World.home();
+  if (inside)
+    World.room({
+      place,
+      toys: { ...S.decor.at[place] },
+      paper: S.decor.paper,
+      carpet: S.decor.carpet,
+      edit: !!moving,
+    });
+  else World.home();
   World.pause(!see);
   World.dim(!S.stock.power);
   World.pet(S.cur, S.pets);
@@ -908,6 +1103,7 @@ const render = () => {
     : `<div class="bar"><b>Parent side</b><button class="pill" data-a="kid">Back to ${pet()}</button></div>`;
   v.innerHTML = (kid || tab === 'phone' || !updateReady() ? '' : newVersion()) + VIEW[tab]();
   v.scrollTop = shown === id ? keep : 0;
+  if (slid) v.querySelector('.things')?.scrollTo(slid, 0);
   if (shown !== id && kid && tab === 'desk')
     v.querySelector('.here, .next')?.scrollIntoView({ block: 'center' });
   shown = id;
@@ -953,6 +1149,8 @@ const A = {
     D = quiz = cave = chest = null;
     edit = false;
     tab = k;
+    place = 'home';
+    moving = '';
     render();
   },
   shop(k) {
@@ -961,6 +1159,28 @@ const A = {
   },
   aisle(k) {
     aisle = k;
+    render();
+  },
+  place: goTo,
+  visit,
+  arrange(k = '') {
+    moving = k;
+    render();
+  },
+  unpack(k) {
+    if (placeAnywhere(S.decor, k, place)) render();
+    else toast('No room here. Tap something to put it away');
+  },
+  paper(k) {
+    S.decor.paper = k;
+    render();
+  },
+  carpet(k) {
+    S.decor.carpet = k;
+    render();
+  },
+  decorcost(k) {
+    if (Object.hasOwn(COSTS, k)) S.decor.cost = k;
     render();
   },
   goal(k) {
@@ -1408,7 +1628,8 @@ onInstallable(() => {
 });
 
 /** True when restarting for a new version wouldn't interrupt anything. */
-export const isIdle = () => !sheet && !D && !quiz && !N && !edit && !$('ui').classList.contains('off');
+export const isIdle = () =>
+  !sheet && !D && !quiz && !N && !edit && !moving && !$('ui').classList.contains('off');
 
 /** A new version is on the phone. Show the hint, unless something is going on: then the next screen shows it. */
 export const onUpdateReady = () => {
