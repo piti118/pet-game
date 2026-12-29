@@ -5,6 +5,7 @@ import {
   LANDS,
   PUZZLES_IN_ROOM,
   REPLAY_PAY,
+  STAR_PAY,
   SKILLS,
   STOPS,
   doneIn,
@@ -107,5 +108,5 @@ export const journeyView = (path, pay) => {
   const { at, today } = path;
   const i = STOPS.indexOf(at);
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  return `<h1>Her math map</h1><div class="job plan ${landOf(at).id}"><i></i><span>She is at<b>${esc(stopName(at))}</b>${doneIn(path, at)} of ${count(roomsOf(path, at).length, 'room')}, level ${landOf(at).stage}</span></div><p class="note">Today: ${today.puzzles ? `${count(today.puzzles, 'puzzle')} in ${count(today.rooms, 'finished room')}. ${slips(today)}.` : 'no puzzles yet.'}</p><div class="row"><button class="go alt" data-a="move:-1" ${i ? '' : 'disabled'}>Back a cave</button><button class="go alt" data-a="move:1" ${STOPS[i + 1] ? '' : 'disabled'}>Ahead a cave</button></div><p class="note">She finishes a cave to open the next one, and can play as much as she likes. A room has ${PUZZLES_IN_ROOM} puzzles. A new room pays ${pay(6)} to ${pay(10)}, one she has done before pays ${pay(REPLAY_PAY)}.</p><button class="go alt" data-a="questions">${path.asked ? 'Answer the questions again' : 'Answer 3 questions to set her start'}</button>`;
+  return `<h1>Her math map</h1><div class="job plan ${landOf(at).id}"><i></i><span>She is at<b>${esc(stopName(at))}</b>${doneIn(path, at)} of ${count(roomsOf(path, at).length, 'room')}, level ${landOf(at).stage}</span></div><p class="note">Today: ${today.puzzles ? `${count(today.puzzles, 'puzzle')} in ${count(today.rooms, 'finished room')}. ${slips(today)}.` : 'no puzzles yet.'}</p><div class="row"><button class="go alt" data-a="move:-1" ${i ? '' : 'disabled'}>Back a cave</button><button class="go alt" data-a="move:1" ${STOPS[i + 1] ? '' : 'disabled'}>Ahead a cave</button></div><p class="note">She finishes a cave to open the next one, and can play as much as she likes. A room has ${PUZZLES_IN_ROOM} puzzles. A new room pays ${pay(6)} to ${pay(10)}, one she has done before pays ${pay(REPLAY_PAY)}, and ${pay(STAR_PAY)} more for each new star.</p><button class="go alt" data-a="questions">${path.asked ? 'Answer the questions again' : 'Answer 3 questions to set her start'}</button>`;
 };
