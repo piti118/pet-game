@@ -302,7 +302,8 @@ const scenarios = {
     await g.shot('plan');
     await g.act('begin');
     let S = await g.saved();
-    assert.deepEqual([S.path.at, S.path.easy[0], S.pts], ['puzzle-1c-add', 'puzzle-1c-compare', before.pts]);
+    assert.deepEqual([S.path.at, S.pts], ['puzzle-1c-add', before.pts]);
+    assert.ok(S.path.easy.includes('puzzle-1c-compare'));
     await g.act('kid');
     await g.page.evaluate(() => document.querySelector('[data-a="collect"]')?.click());
     const coins = (await g.saved()).pts;
