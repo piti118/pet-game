@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serve } from '../../scripts/serve.mjs';
+import { COOK } from '../../site/src/catalog.js';
 import { toCode } from '../../site/src/storage.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -523,7 +524,57 @@ const scenarios = {
   'care games run without errors: scratch, food, bath, sleep': () => playThrough(0, 4),
   'care games run without errors: stars, bubbles': () => playThrough(4, 6),
   'lesson, kitchen and market run without errors': () => playThrough(6, 9),
+  'cookies can be cooked to the end': () => cookToTheEnd('cookies', 'nori'),
+  'pancakes can be cooked to the end': () => cookToTheEnd('pancakes', 'moko'),
+  'cupcakes can be cooked to the end': () => cookToTheEnd('cupcakes', 'kumo'),
 };
+
+/* Every step of a recipe, with the taps she would use. */
+async function cookToTheEnd(recipe, pet) {
+  const g = await open(
+    site,
+    played({ pets: [pet], cur: pet, batch: { r: recipe, n: 0, cooked: false }, stall: null }),
+  );
+  const { width, height } = g.page.viewportSize();
+  const state = () => g.page.evaluate(() => document.body.dataset.s.split(' '));
+  const reach = (stage) =>
+    g.page.waitForFunction((s) => document.body.dataset.s.startsWith(`cook ${s}`), stage, { timeout: 20000 });
+  const tap = (x, y) => g.page.touchscreen.tap(width * x, height * y);
+  await g.act('tab:market');
+  await g.act('cook');
+  await reach('mix');
+  const parts = Object.keys(COOK[recipe].need);
+  const gap = parts.length > 3 ? 0.205 : 0.253;
+  for (let i = 0; i < 40 && (await state())[1] === 'mix'; i++) {
+    await tap(0.5 + (parts.indexOf((await state())[2]) - (parts.length - 1) / 2) * gap, 0.716);
+    await g.page.waitForTimeout(250);
+  }
+  await reach('stir');
+  await g.page.mouse.move(width / 2, height / 2);
+  await g.page.mouse.down();
+  for (let i = 0; i < 80 && (await state())[1] === 'stir'; i++)
+    await g.page.mouse.move(width / 2 + (i % 2 ? 90 : -90), height / 2 + (i % 4 < 2 ? 30 : -30));
+  await g.page.mouse.up();
+  await g.page.waitForFunction(() => /Tap the oven/.test(document.getElementById('say').textContent));
+  await tap(0.5, 0.52);
+  await reach('top');
+  await g.page.waitForTimeout(1000); // They slide from the oven to the table.
+  const treats = [
+    [0.23, 0.655],
+    [0.5, 0.655],
+    [0.77, 0.655],
+    [0.37, 0.61],
+    [0.63, 0.61],
+  ];
+  for (const [i, spot] of treats.entries()) {
+    await tap(...spot);
+    assert.equal(await g.page.locator('#dots .ok').count(), i + 1, `${recipe}: treat ${i + 1} is decorated`);
+  }
+  await g.shot(`cooked-${recipe}`);
+  await g.page.waitForSelector('#ui:not(.off)', { timeout: 20000 });
+  assert.equal((await g.saved()).batch.cooked, true);
+  return g;
+}
 
 async function playThrough(from, to) {
   const g = await open(site, played({ pin: '4821' }));
