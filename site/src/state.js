@@ -73,7 +73,6 @@ export const fresh = () => ({
   stampedDay: 0,
   day: 0,
   shift: 0,
-  basics: true,
   pin: '',
   money: 'gold',
   ownMoney: null,
@@ -183,7 +182,7 @@ export const mend = (o) => {
       done: !!z.done,
     };
   b.trail = Math.min(6, b.trail);
-  for (const k of ['quilt', 'basics', 'picked']) if (typeof o[k] === 'boolean') b[k] = o[k];
+  for (const k of ['quilt', 'picked']) if (typeof o[k] === 'boolean') b[k] = o[k];
   if (/^\d{4}$/.test(o.pin)) b.pin = o.pin;
   const own = Money.check(o.ownMoney);
   if (typeof own === 'object') b.ownMoney = own;

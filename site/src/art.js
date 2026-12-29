@@ -32,12 +32,6 @@ const ICON = {
   rice: pic(
     '<path d="M16 4c3 0 13 16 12 20s-22 4-24 0S13 4 16 4z" fill="#fff" stroke="#d9c4b4" stroke-width="1.500"/><path d="M11 18h10v9H11z" fill="#2f4a3a"/>',
   ),
-  plain: pic(
-    '<path d="M3 15h26c0 8-6 13-13 13S3 23 3 15z" fill="#7fb2f0"/><path d="M5 15c1-6 6-8 11-8s10 2 11 8z" fill="#fff" stroke="#d9c4b4"/>',
-  ),
-  water: pic(
-    '<path d="M16 3c6 8 9 12 9 17a9 9 0 0 1-18 0c0-5 3-9 9-17z" fill="#3f9be0"/><path d="M11 20a5 5 0 0 0 4 5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>',
-  ),
   lemon: pic(
     '<path d="M4 17c1-9 9-12 16-10 3 0 5-2 8-1 0 3 0 5-1 8-2 9-10 13-18 10-2 2-4 2-5 0 0-2 1-3 1-3z" fill="#ffd93b"/><path d="M10 13c3-3 6-3 9-2" stroke="#fff6b8" stroke-width="2.500" fill="none" stroke-linecap="round"/>',
   ),
