@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { advance, dayOf } from '../site/src/clock.js';
+import { FADE_PER_HOUR, advance, dayOf } from '../site/src/clock.js';
 import { BASIC, addPack, canPlay, checkPack, getPack, makeQuestion } from '../site/src/exercises.js';
 import { REST_MS, newPuzzle, restLeft } from '../site/src/puzzle.js';
 import { fresh } from '../site/src/state.js';
@@ -20,9 +20,22 @@ test('needs fade with time but never to nothing', () => {
   const S = start();
   const eat = S.need.eat;
   advance(S, noon(1) + 2 * 36e5);
-  assert.equal(S.need.eat, eat - 10);
-  advance(S, noon(9));
-  assert.equal(Math.min(...Object.values(S.need)), 10);
+  assert.equal(S.need.eat, eat - 2 * FADE_PER_HOUR.eat);
+  for (let day = 2; day < 12; day++) advance(S, noon(day));
+  assert.deepEqual([...new Set(Object.values(S.need))], [10]);
+});
+
+test('a cared-for pet is fine after a night, asks for a meal and a game after a day, and waits for her after that', () => {
+  const full = { eat: 100, wash: 100, play: 100, sleep: 100, brush: 100 };
+  const low = (hours) => {
+    const S = start();
+    S.need = { ...full };
+    advance(S, noon(1) + hours * 36e5);
+    return Object.keys(full).filter((k) => S.need[k] < 50);
+  };
+  assert.deepEqual(low(12), []);
+  assert.deepEqual(low(24), ['eat', 'play']);
+  assert.deepEqual(low(24 * 6), ['eat', 'play']);
 });
 
 test('a new day resets daily lessons and habits, and leaves coins and belongings alone', () => {

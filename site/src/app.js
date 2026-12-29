@@ -911,7 +911,8 @@ const draft = () => {
       : `<div class="f"><h2>Which kind?</h2><div class="chips">${[{}, ...pack.levels].map((_, i) => chip(`lv:${pack.id}:${i}`, d.lv === i, levelName(pack.id, i))).join('')}</div><p class="note">${d.lv ? 'The game makes new questions each time and checks the answers.' : `Gets harder or easier by itself. She is at: ${esc(levelName(d.pack, levelIn(d.pack)).toLowerCase())}.`}</p></div>`
   }<button class="go alt" data-a="try">Try one yourself</button><div class="f"><h2>How many questions?</h2><div class="chips">${[3, 5, 10].map((n) => `<button data-a="num:${n}" aria-pressed="${d.n === n}">${n}</button>`).join('')}</div></div><div class="f"><h2>She earns</h2>${step('pts', Money.face(d.pts))}<p class="note">A normal day of food, soap and light costs about ${Money.text(dayCost())}.</p></div><div class="f"><h2>When?</h2><div class="chips"><button data-a="rep:0" aria-pressed="${!d.rep}">Today only</button><button data-a="rep:1" aria-pressed="${d.rep}">Every day</button></div></div><button class="go" data-a="save">${d.id ? 'Save' : 'Add it'}</button><button class="go alt" data-a="drop">Back</button></div>`;
 };
-const dayCost = () => Math.round(S.price.berry * 2 + S.price.soap / 5 + S.price.power / 5);
+/* Three bites, a bath and the light. */
+const dayCost = () => Math.round(S.price.berry + S.price.soap / 5 + S.price.power / 5);
 /* What the playroom costs, told in puzzles, because that is what a parent can judge. */
 const inPuzzles = ({ id, name }) => {
   const puzzles = Object.keys(DECOR)
