@@ -179,5 +179,131 @@ const OUT = {};
     blob(b, 0xffc94d, 0.055, 0.055, 0.055, 0, 0, 0.04);
   }
 }
+{
+  const add = (k) => {
+      const g = new T.Group();
+      g.visible = false;
+      return (OUT[k] = g);
+    },
+    mesh = (g, geo, c, o) => {
+      const m = new T.Mesh(geo, mat(c, o));
+      m.castShadow = true;
+      g.add(m);
+      return m;
+    },
+    PASTEL = [0xff9fc0, 0xffc48a, 0xffe58a, 0xa9e6b0, 0x9fd4ff, 0xcdb4ff];
+  const party = add('party');
+  party.position.set(0.12, 0.84, 0.05);
+  party.rotation.z = -0.16;
+  mesh(party, new T.ConeGeometry(0.3, 0.68, 28), 0xffb3cf).position.y = 0.32;
+  blob(party, 0xffd34d, 0.1, 0.1, 0.1, 0, 0.68, 0);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4,
+      y = 0.08 + i * 0.05,
+      r = 0.3 * (1 - (y + 0.02) / 0.68);
+    blob(party, PASTEL[(i + 2) % 6], 0.045, 0.045, 0.045, sin(a) * r, y, cos(a) * r);
+  }
+
+  const ears = add('ears');
+  const band = mesh(ears, new T.TorusGeometry(0.98, 0.035, 10, 40, PI), 0xff9fc0);
+  band.scale.y = 0.94;
+  for (const s of [-1, 1]) {
+    const e = new T.Group();
+    e.position.set(s * 0.3, 0.88, 0);
+    e.rotation.z = -s * 0.16;
+    ears.add(e);
+    blob(e, 0xffffff, 0.15, 0.44, 0.09, 0, 0.36, 0);
+    blob(e, 0xffb3cf, 0.085, 0.31, 0.05, 0, 0.35, 0.06);
+  }
+
+  const phones = add('phones');
+  const arch = mesh(phones, new T.TorusGeometry(1.17, 0.05, 10, 40, PI), 0x6a5bc0, { roughness: 0.35 });
+  arch.scale.y = 0.87;
+  for (const s of [-1, 1]) {
+    blob(phones, 0x8f7fe0, 0.14, 0.27, 0.27, s * 1.15, 0, 0, { roughness: 0.4 });
+    blob(phones, 0xffd34d, 0.05, 0.13, 0.13, s * 1.27, 0, 0, { roughness: 0.4 });
+  }
+
+  const shades = add('hearts2');
+  for (const s of [-1, 1]) {
+    const e = new T.Group();
+    e.position.copy(at(s * 0.44, -0.06, 0.05));
+    e.rotation.y = s * 0.35;
+    shades.add(e);
+    const h = new T.Shape();
+    h.moveTo(0, -0.2);
+    h.bezierCurveTo(-0.4, 0.06, -0.19, 0.32, 0, 0.12);
+    h.bezierCurveTo(0.19, 0.32, 0.4, 0.06, 0, -0.2);
+    const hole = new T.Path();
+    hole.moveTo(0, -0.13);
+    hole.bezierCurveTo(-0.3, 0.05, -0.15, 0.24, 0, 0.07);
+    hole.bezierCurveTo(0.15, 0.24, 0.3, 0.05, 0, -0.13);
+    h.holes.push(hole);
+    const o = { depth: 0.025, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 };
+    mesh(e, new T.ExtrudeGeometry(h, o), 0xff5f8a, { roughness: 0.35 });
+  }
+  const bridge = mesh(shades, new T.TorusGeometry(0.27, 0.022, 10, 24, PI), 0xff5f8a, { roughness: 0.35 });
+  bridge.position.copy(at(0, -0.02, 0.05));
+  bridge.scale.y = 0.2;
+
+  const tie = add('tie');
+  tie.position.copy(at(0, -0.56, 0.05));
+  tie.rotation.x = 0.45;
+  for (const s of [-1, 1]) {
+    blob(tie, 0x4dabf7, 0.19, 0.13, 0.07, s * 0.18, 0, 0).rotation.z = s * 0.3;
+    for (const [x, y] of [
+      [0.14, 0.03],
+      [0.24, -0.03],
+      [0.25, 0.07],
+    ])
+      blob(tie, 0xffffff, 0.025, 0.025, 0.02, s * x, y, 0.062);
+  }
+  blob(tie, 0x2f86d6, 0.07, 0.08, 0.08, 0, 0, 0.02);
+
+  const cape = add('cape');
+  const cloth = new T.PlaneGeometry(1, 1, 18, 12),
+    p = cloth.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) * 2,
+      v = 0.5 - p.getY(i),
+      a = u * (0.75 + v * 0.35),
+      r = 1.16 + v * 0.32 + sin(u * 9) * 0.04 * v;
+    p.setXYZ(i, sin(a) * r, 0.12 - v * 1.02, -cos(a) * r);
+  }
+  cloth.computeVertexNormals();
+  mesh(cape, cloth, 0xe8506a, { side: T.DoubleSide });
+  for (const s of [-1, 1]) blob(cape, 0xffd34d, 0.09, 0.09, 0.09, s * 0.85, 0.12, -0.78);
+
+  const wings = add('rwings');
+  for (const s of [-1, 1])
+    PASTEL.forEach((c, i) => {
+      const a = 1.05 - i * 0.36,
+        long = 0.62 - i * 0.055,
+        f = blob(
+          wings,
+          c,
+          0.13,
+          long,
+          0.05,
+          s * (0.95 + cos(a) * long * 0.7),
+          0.12 + sin(a) * long * 0.8,
+          -0.42,
+        );
+      f.rotation.z = -s * (PI / 2 - a);
+    });
+
+  const tiara = add('tiara');
+  tiara.position.set(0, 0.72, 0.12);
+  tiara.rotation.x = 0.25;
+  PASTEL.forEach((c, i) => {
+    const a = -0.85 + i * 0.34;
+    starM(tiara, c, sin(a) * 0.62, 0.17 - abs(a) * 0.12, cos(a) * 0.52, { roughness: 0.35 }).scale.setScalar(
+      1.05 - abs(a) * 0.35,
+    );
+  });
+  const hoop = mesh(tiara, new T.TorusGeometry(0.62, 0.035, 10, 40), 0xffd34d, { roughness: 0.3 });
+  hoop.rotation.x = PI / 2;
+  hoop.scale.y = 0.84;
+}
 
 export { OUT };

@@ -33,6 +33,7 @@ npm run preview  # the built game, with the offline copy
 | `site/src/state.js`   | What a save looks like, and how old ones are upgraded                                                           |
 | `site/src/storage.js` | Keeping the save on the phone, spare copies and backup codes                                                    |
 | `site/src/catalog.js` | Pets, items, prices and recipes                                                                                 |
+| `site/src/decor.js`   | What stands in the playroom, and what it costs in rooms of math. The toys are in `world/toys.js`                |
 | `site/exercises/`     | Lessons, as [exercise packs](site/exercises/README.md): data, separate from the game                            |
 | `site/sw.js`          | The offline copy. `scripts/build.mjs` gives it the list of files                                                |
 
