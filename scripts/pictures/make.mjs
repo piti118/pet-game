@@ -61,7 +61,7 @@ const take = async ([wanted, size]) => {
     holder.scale.setScalar(2 / Math.max(d.x, d.y));
     const c = fit().getCenter(V(0, 0, 0));
     holder.position.sub(c);
-    cam.position.set(0, 0, 8.5);
+    cam.position.set(0, 0, 7.9);
     cam.lookAt(0, 0, 0);
     R.render(stage, cam);
     // Halving twice keeps the edges smooth.

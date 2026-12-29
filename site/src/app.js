@@ -1107,7 +1107,7 @@ const render = () => {
   fill(
     'head',
     kid
-      ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div><div style="display:flex;gap:8px"><button class="pill round" data-a="friends" aria-label="Friends">${ICON['red-paw']}</button><button class="pill" data-a="pin" style="padding-left:14px">Grown-ups</button></div></div>`
+      ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div><div style="display:flex;gap:8px"><button class="pill round" data-a="friends" aria-label="Friends">${ICON['red-paw']}</button><button class="pill" data-a="pin" style="padding-left:14px" ${updateReady() ? 'aria-label="Grown-ups, a new version is ready"' : ''}>Grown-ups${updateReady() ? '<i class="dot"></i>' : ''}</button></div></div>`
       : `<div class="bar"><b>Parent side</b><button class="pill" data-a="kid">Back to ${pet()}</button></div>`,
   );
   v.innerHTML = (kid || tab === 'phone' || !updateReady() ? '' : newVersion()) + VIEW[tab]();
