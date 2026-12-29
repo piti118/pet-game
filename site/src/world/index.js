@@ -1824,7 +1824,7 @@ M.cook = {
       if (!g) return;
       const u = g.userData;
       if (u.m) g.remove(u.m);
-      u.top = (u.top < 0 ? ri(0, 3) : u.top + 1) % TOPS.length;
+      u.top = u.top < 0 ? Math.floor(random() * TOPS.length) : (u.top + 1) % TOPS.length;
       u.m = new T.Group();
       TOPS[u.top](u.m);
       u.m.position.y = opt.r === 'cupcakes' ? 0.22 : 0.14;
