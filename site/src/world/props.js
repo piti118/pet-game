@@ -72,15 +72,6 @@ const FOODS = {
     },
   },
 };
-FOODS.plain = {
-  c: 0xffffff,
-  say: 'Thank you!',
-  act: 'hop',
-  b: (g) => {
-    blob(g, 0xffffff, 0.2, 0.15, 0.2, 0, 0.04, 0);
-    blob(g, 0x7fb2f0, 0.25, 0.17, 0.25, 0, -0.08, 0);
-  },
-};
 FOODS.treat = {
   c: 0xffc48a,
   say: 'We made this!',

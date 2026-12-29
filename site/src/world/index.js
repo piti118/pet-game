@@ -349,20 +349,18 @@ let plate = [],
   ate = [];
 const larder = () => {
   const f = opt.food || {},
-    k = Object.keys(FOODS).filter((k) => k !== 'plain' && f[k] > 0);
+    k = Object.keys(FOODS).filter((k) => f[k] > 0);
   const fresh = k.filter((x) => !ate.includes(x));
   return (fresh.length > 1 ? fresh : k).sort(() => random() - 0.5).slice(0, 3);
 };
 const serve = () => {
   for (const f of plate) S.remove(f);
   const k = larder();
-  if (opt.basics && k.length < 3) k.push('plain');
   if (!k.length) {
     done('feed', 'All eaten up!');
     return;
   }
-  const nice = k.filter((x) => x !== 'plain');
-  wish = nice.length ? nice[(random() * nice.length) | 0] : 'plain';
+  wish = k[(random() * k.length) | 0];
   plate = k.map((n, i) => {
     const g = new T.Group();
     FOODS[n].b(g);
@@ -374,7 +372,7 @@ const serve = () => {
   });
   wishC.material.color.copy(lin(FOODS[wish].c));
   wishG.scale.setScalar(0.01);
-  say(nice.length > 1 ? 'Moko dreams of this color' : 'Give Moko something to eat');
+  say(k.length > 1 ? 'Moko dreams of this color' : 'Give Moko something to eat');
   dots(
     [1, 2, 3].map(() => IC.feed),
     round,
@@ -389,7 +387,7 @@ const eat = (f) => {
   grab = null;
   yum();
   ate.push(n);
-  if (n !== 'plain' && opt.food) opt.food[n]--;
+  if (opt.food) opt.food[n]--;
   cb.bite?.(n);
   busy = 2.7;
   face = 'chew';
@@ -496,10 +494,10 @@ const FULL = [
   [0, 'Shower again. Rinse it all off', IC.shower],
   [2, 'Towel time! Rub Moko dry', IC.towel],
 ];
-let NEED = [],
-  BS = [],
-  BI = [],
-  LAST = 3;
+const NEED = FULL.map((x) => x[0]),
+  BS = FULL.map((x) => x[1]),
+  BI = FULL.map((x) => x[2]),
+  LAST = FULL.length - 1;
 const TOOLS = [shower, soap, towel];
 TOOLS.forEach((g, i) => {
   g.userData.home = V((i - 1) * 0.78, i === 2 ? 0.3 : 0.12, 1.9);
@@ -535,11 +533,6 @@ const nextStep = () => {
 M.bath = {
   go() {
     bt = null;
-    const plan = opt.soap ? FULL : [FULL[0], FULL[3]];
-    NEED = plan.map((x) => x[0]);
-    BS = plan.map((x) => x[1]);
-    BI = plan.map((x) => x[2]);
-    LAST = plan.length - 1;
     for (const [a, b] of [
       [-0.75, 0.3],
       [0.2, 0.62],
@@ -556,7 +549,7 @@ M.bath = {
       mud.push(m);
     }
     TOOLS.forEach((g) => {
-      g.visible = g !== soap || !!opt.soap;
+      g.visible = true;
       g.position.copy(g.userData.home);
     });
     bathStep(0);
@@ -656,8 +649,7 @@ M.bath = {
       if (abs(shower.position.x) < 1.25) {
         if (step === 0) {
           wet = min(1, wet + dt * 0.6);
-          prog += dt * (opt.soap ? 0.45 : 0.3);
-          if (!opt.soap && prog > 0.5) for (const m of mud) m.userData.off = 1;
+          prog += dt * 0.45;
           spr.vx += sin(t * 20) * dt * 2;
         } else
           for (const f of foam)
