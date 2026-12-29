@@ -1,8 +1,9 @@
 /* Money. Everything she owns is counted in gold coins. A currency only changes how that is shown and
    which coins she counts with, so switching never touches her savings. */
+import { ICON } from './art.js';
+
 export const Money = (() => {
-  const COIN =
-    '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#d98a00"/><circle cx="16" cy="15" r="13" fill="#ffc21f"/><path d="m16 6 2.700 5.700 6.200.8-4.600 4.300 1.200 6.200-5.500-3-5.500 3 1.200-6.200-4.600-4.300 6.200-.8z" fill="#fff6d6"/></svg>';
+  const COIN = ICON.coin;
   // worth: what one gold coin is in this currency. notes: values from here up are paper.
   const SETS = {
     gold: { name: 'Gold coins', sign: '', worth: 1, coins: [1, 5, 10] },

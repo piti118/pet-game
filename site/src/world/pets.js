@@ -1,13 +1,8 @@
 /* The five pets: how each one is built and colored. */
-import { max, V, sin, cos, T, PI, mat, blob, abs, lin } from './scene.js';
+import { V, sin, cos, T, PI, mat, blob, abs, lin } from './scene.js';
+import { DK, at, makeFace, shape } from './faces.js';
+import { dressUp } from './look.js';
 
-const DK = 0x3a1a26,
-  shape = (d) => {
-    const w = 1 + 0.13 * max(0, -d.y);
-    return V(d.x * 1.12 * w, d.y * 0.9, d.z * w);
-  };
-const at = (yaw, pit, out = 0) =>
-  shape(V(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit))).multiplyScalar(1 + out);
 const starG = (() => {
   const st = new T.Shape();
   for (let i = 0; i < 10; i++) {
@@ -23,7 +18,7 @@ const starG = (() => {
   });
 })();
 const starM = (p, c, x, y, z, o) => {
-  const m = new T.Mesh(starG, mat(c, o));
+  const m = new T.Mesh(starG, mat(c, { look: 'gloss', roughness: 0.4, ...o }));
   m.position.set(x, y, z);
   m.castShadow = true;
   p.add(m);
@@ -35,6 +30,8 @@ const starM = (p, c, x, y, z, o) => {
 const BODY = {
   moko: {
     c: 0xfff1ee,
+    skin: { look: 'mochi', under: 0xffb9c6 },
+    glow: '#a04a5c',
     ear: 0xffb3c0,
     nose: 0xf0788c,
     base: 0.92,
@@ -64,6 +61,8 @@ const BODY = {
   },
   kumo: {
     c: 0xe4f1ff,
+    skin: { look: 'cloud', under: 0xb9d2fb },
+    glow: '#5b7fc4',
     ear: 0xbcd9ff,
     nose: 0x7fa8e0,
     base: 1.12,
@@ -98,6 +97,8 @@ const BODY = {
   },
   nori: {
     c: 0xdde6f0,
+    skin: { look: 'velvet', under: 0xb4c3d8 },
+    glow: '#5c7494',
     ear: 0xc3d0de,
     nose: 0x4d5a70,
     base: 0.88,
@@ -136,6 +137,8 @@ const BODY = {
   },
   mint: {
     c: 0xbdeed9,
+    skin: { look: 'jelly', under: 0x86d9bb },
+    glow: '#3f8a70',
     ear: 0xffc6d6,
     nose: 0x4fa98c,
     base: 1.16,
@@ -175,6 +178,8 @@ const BODY = {
   },
   pim: {
     c: 0xe9b27c,
+    skin: { look: 'plush', under: 0xffe3bf },
+    glow: '#96583a',
     ear: 0xf6d3b0,
     nose: 0x6b3a2c,
     base: 1.34,
@@ -212,6 +217,7 @@ const BODY = {
 };
 function makePet(kind) {
   const c = BODY[kind],
+    skin = c.skin || { look: 'mochi', under: c.c },
     g = new T.Group(),
     rig = new T.Group(),
     head = new T.Group();
@@ -225,80 +231,47 @@ function makePet(kind) {
     p.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
-  const m = mat(c.c);
-  // Dent the skin where a finger presses.
+  const m = dressUp(mat(c.c), skin.look),
+    [bx, by, bz] = at(0.72, -0.2)
+      .toArray()
+      .map((v) => v.toFixed(3));
+  Object.assign(u, {
+    uB: { value: 0.5 }, // blush
+    uS: { value: 1 }, // 0 for a friend who is still a shadow
+    uUnder: { value: lin(skin.under) },
+  });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
+    Object.assign(s.uniforms, u, m.userData.look);
+    // Dent the skin where a finger presses.
     s.vertexShader =
-      'uniform vec3 uT;uniform float uP;\n' +
+      'uniform vec3 uT;uniform float uP;varying vec3 vSkin;\n' +
       s.vertexShader
         .replace(
           '#include <beginnormal_vertex>',
           'vec3 q=position-uT;float e=exp(-dot(q,q)/.12)*uP;vec3 objectNormal=normalize(normal-q*e*9.);',
         )
-        .replace('#include <begin_vertex>', 'vec3 transformed=position-normal*e*.3;');
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <dithering_fragment>',
-      'gl_FragColor.rgb+=vec3(1.,.72,.74)*pow(1.-abs(dot(normalize(vViewPosition),normal)),3.)*.16;',
-    );
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\ntransformed-=normal*e*.3;vSkin=position;',
+        );
+    // Rosy cheeks, and a second color that comes up from below.
+    s.fragmentShader =
+      'uniform float uB,uS;uniform vec3 uUnder;varying vec3 vSkin;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `diffuseColor.rgb=mix(diffuseColor.rgb,uUnder,smoothstep(.1,-.95,vSkin.y)*.75*uS);
+        vec3 ck=vec3(abs(vSkin.x),vSkin.yz)-vec3(${bx},${by},${bz});
+        float rosy=1.-smoothstep(.05,.235,length(ck*vec3(1.,1.45,1.)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.2,.27),rosy*uB*uS);`,
+      );
   };
   const body = new T.Mesh(geo, m);
   body.castShadow = body.receiveShadow = true;
   head.add(body);
-  const eyes = [],
-    arcs = [],
-    sour = [],
-    cheeks = [],
-    ears = [],
+  const ears = [],
     feet = [],
-    flip = [];
-  for (const s of [-1, 1]) {
-    const e = new T.Group();
-    e.position.copy(at(s * 0.44, -0.06, -0.015));
-    e.rotation.y = s * 0.35;
-    head.add(e);
-    blob(e, DK, 0.085, 0.115, 0.045, 0, 0, 0, { roughness: 0.3 }).castShadow = false;
-    blob(e, 0xffffff, 0.028, 0.034, 0.02, -0.025, 0.045, 0.036, {
-      emissive: 0xffffff,
-      emissiveIntensity: 0.6,
-    }).castShadow = false;
-    eyes.push(e);
-    const a = new T.Mesh(new T.TorusGeometry(0.085, 0.017, 10, 24, PI), mat(DK));
-    a.position.copy(at(s * 0.44, -0.06, 0.012));
-    a.rotation.y = s * 0.35;
-    head.add(a);
-    arcs.push(a);
-    const x = new T.Group();
-    x.position.copy(at(s * 0.44, -0.06, 0.012));
-    x.rotation.y = s * 0.35;
-    for (const q of [-1, 1]) {
-      const b = blob(x, DK, 0.075, 0.016, 0.016, 0, q * 0.03, 0);
-      b.rotation.z = q * s * 0.5;
-      b.castShadow = false;
-    }
-    head.add(x);
-    sour.push(x);
-    const k = blob(head, 0xff8fa3, 0.13, 0.075, 0.03, 0, 0, 0, { transparent: true, opacity: 0.6 });
-    k.castShadow = false;
-    k.position.copy(at(s * 0.7, -0.26, -0.005));
-    k.rotation.y = s * 0.7;
-    cheeks.push(k);
-  }
-  const n = blob(head, c.nose, 0.042, 0.03, 0.03);
-  n.position.copy(at(0, -0.14, 0.005));
-  n.castShadow = false;
-  const mouth = new T.Group();
-  mouth.position.copy(at(0, -0.24, 0.006));
-  head.add(mouth);
-  const sm = [-1, 1].map((s) => {
-    const t = new T.Mesh(new T.TorusGeometry(0.036, 0.011, 8, 16, PI), mat(DK));
-    t.rotation.z = PI;
-    t.position.x = s * 0.036;
-    mouth.add(t);
-    return t;
-  });
-  const open = blob(mouth, 0xb5324a, 0.09, 0.001, 0.03, 0, -0.01, 0);
-  open.castShadow = false;
+    flip = [],
+    face = makeFace(head, c);
   const q = {
     kind,
     c,
@@ -308,16 +281,10 @@ function makePet(kind) {
     body,
     m,
     u,
-    eyes,
-    arcs,
-    sour,
-    cheeks,
+    ...face,
     ears,
     feet,
     flip,
-    mouth,
-    sm,
-    open,
     skin: lin(c.c),
     shade: 1,
     ear(s, x, y, z, sx, sy, sz, rz, inner) {
@@ -340,6 +307,12 @@ function makePet(kind) {
     },
   };
   c.build(q);
+  // Ears, feet and arms are made of the same stuff as the body.
+  const own = [c.c, c.ear].map((v) => lin(v).getHex());
+  rig.traverse((o) => {
+    if (o.material?.defines && !o.material.userData.look && own.includes(o.material.color.getHex()))
+      dressUp(o.material, skin.look);
+  });
   // Remember the real colors, so a friend can start as a shadow and fill in.
   rig.traverse((o) => {
     if (o.isMesh && o.material.color) o.userData.c = o.material.color.clone();
@@ -353,6 +326,7 @@ const DARK = lin(0x5d4f86),
       if (o.userData.c && o !== q.body) o.material.color.copy(DARK).lerp(o.userData.c, a);
     });
     q.m.color.copy(DARK).lerp(q.skin, a);
+    q.u.uS.value = a;
   };
 const made = {},
   pet = (k) => (made[k] = made[k] || makePet(k));

@@ -9,6 +9,13 @@
   --cream: #fff0d2;
   --soft: #7a4a5a;
   --blue: #2b5fa8;
+  --lift: 0 2px 0 #4a203018, 0 5px 14px #4a203026;
+  /* Things to tap are thick and soft: a lit top, a darker foot, a shadow. */
+  --card: linear-gradient(#fff 55%, #fff3f5);
+  --puff: 0 3px 0 #ecc3cc, 0 8px 16px #a03c5422;
+  --blush: linear-gradient(#ffeef1, #ffdce3);
+  --candy: linear-gradient(#ea4a63, #d12440);
+  --candy-puff: inset 0 2px 0 #ffffff59, 0 4px 0 #a81c35, 0 10px 18px #a81c3338;
 }
 * {
   box-sizing: border-box;
@@ -42,6 +49,7 @@ button {
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  transition: transform 0.32s cubic-bezier(0.3, 2.1, 0.5, 1);
 }
 button:focus-visible,
 input:focus-visible {
@@ -49,7 +57,8 @@ input:focus-visible {
   outline-offset: 2px;
 }
 button:active {
-  transform: scale(0.97);
+  transform: translateY(2px) scale(0.955);
+  transition-duration: 0.06s;
 }
 button:disabled {
   opacity: 0.45;
@@ -124,7 +133,8 @@ h2 {
   min-height: 44px;
   padding: 4px 14px 4px 8px;
   border-radius: 99px;
-  background: #fff;
+  background: var(--card);
+  box-shadow: var(--puff);
 }
 .pill svg {
   width: 28px;
@@ -154,9 +164,10 @@ h2 {
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   padding: 8px 14px max(10px, env(safe-area-inset-bottom));
-  background: #fff;
+  background: linear-gradient(#fff, #fff6f7);
   position: relative;
   z-index: 3;
+  box-shadow: 0 -6px 20px #a03c541f;
 }
 #tabs button {
   position: relative;
@@ -170,9 +181,15 @@ h2 {
 #tabs svg {
   width: 38px;
   height: 38px;
+  filter: drop-shadow(0 2px 2px #a03c5426);
+  transition: transform 0.32s cubic-bezier(0.3, 2.1, 0.5, 1);
 }
 #tabs [aria-current='page'] {
-  background: var(--pink);
+  background: linear-gradient(#ffdbe1, #ffc6d0);
+  box-shadow: inset 0 1px 0 #fff9;
+}
+#tabs [aria-current='page'] svg {
+  transform: translateY(-3px) scale(1.12);
 }
 #tabs i {
   position: absolute;
@@ -191,23 +208,21 @@ h2 {
 /* home */
 .obj {
   position: absolute;
-  display: grid;
-  justify-items: center;
-}
-.obj svg {
-  width: 100%;
-  height: auto;
+  min-width: 44px;
 }
 .tag {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 50%);
   display: grid;
   gap: 3px;
-  margin-top: -10px;
-  padding: 4px 10px 6px;
-  border-radius: 14px;
-  background: #fff;
+  padding: 4px 11px 6px;
+  border-radius: 15px;
+  background: var(--card);
+  box-shadow: var(--lift);
   font-size: 14px;
   line-height: 1.2;
-  position: relative;
   text-align: center;
   white-space: nowrap;
 }
@@ -226,11 +241,11 @@ h2 {
   display: block;
   height: 100%;
   width: var(--v);
-  background: #4f9d3f;
+  background: linear-gradient(#83d06f, #4f9d3f);
   border-radius: 4px;
 }
 .tag.low u::before {
-  background: var(--red);
+  background: linear-gradient(#ff7a8c, #d9263f);
 }
 .tag em {
   position: absolute;
@@ -263,7 +278,8 @@ h2 {
   gap: 3px;
   padding: 10px;
   border-radius: 22px;
-  background: #fff;
+  background: var(--card);
+  box-shadow: var(--puff);
 }
 .trail i {
   display: grid;
@@ -274,9 +290,13 @@ h2 {
   border-radius: 50%;
   background: #f6e3e7;
   font-style: normal;
+  box-shadow: inset 0 2px 3px #a03c5426;
 }
 .trail i.ok {
-  background: #8fd17a;
+  background: linear-gradient(#a6e192, #7cc865);
+  box-shadow:
+    inset 0 1px 0 #fff9,
+    0 2px 0 #5fa64a;
 }
 .trail i.now {
   outline: 3px solid var(--red);
@@ -284,7 +304,7 @@ h2 {
 .trail i:last-child {
   width: 50px;
   height: 50px;
-  background: #d9cdf0;
+  background: linear-gradient(#e8defa, #cdbcee);
   overflow: hidden;
 }
 .trail img {
@@ -293,8 +313,8 @@ h2 {
   filter: brightness(0.3) sepia(0.4) hue-rotate(210deg);
 }
 .trail svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 .job {
   display: grid;
@@ -304,8 +324,9 @@ h2 {
   width: 100%;
   padding: 12px;
   border-radius: 24px;
-  background: #fff;
+  background: var(--card);
   text-align: left;
+  box-shadow: var(--puff);
 }
 .job > svg {
   width: 52px;
@@ -345,25 +366,27 @@ h2 {
   width: 100%;
   padding: 8px 20px;
   border-radius: 99px;
-  background: var(--red);
+  background: var(--candy);
   color: #fff;
   font-size: 18px;
   font-weight: 900;
+  box-shadow: var(--candy-puff);
 }
 .go svg {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
 }
 .alt {
-  background: #ffdfe4;
+  background: var(--blush);
   color: var(--ink);
+  box-shadow: var(--puff);
 }
 .aisle {
   display: flex;
   gap: 8px;
   overflow-x: auto;
   margin: 0 -16px;
-  padding: 0 16px;
+  padding: 0 16px 10px;
   scrollbar-width: none;
 }
 .aisle button {
@@ -371,11 +394,13 @@ h2 {
   min-height: 46px;
   padding: 0 16px;
   border-radius: 99px;
-  background: #fff;
+  background: var(--card);
+  box-shadow: var(--puff);
 }
 .aisle [aria-pressed='true'] {
-  background: var(--ink);
+  background: linear-gradient(#6b3549, #4a2030);
   color: #fff;
+  box-shadow: 0 3px 0 #2f121e;
 }
 .shelf {
   display: grid;
@@ -389,7 +414,8 @@ h2 {
   gap: 3px;
   padding: 14px 8px 12px;
   border-radius: 26px;
-  background: #fff;
+  background: radial-gradient(circle at 50% 38%, #ffe9ed, #fff0 46%), var(--card);
+  box-shadow: var(--puff);
 }
 .shelf button > svg.p {
   width: 72px;
@@ -412,7 +438,8 @@ h2 {
   align-items: center;
   padding: 12px 16px;
   border-radius: 24px;
-  background: #fff;
+  background: var(--card);
+  box-shadow: var(--puff);
 }
 .save svg {
   width: 52px;
@@ -425,13 +452,14 @@ h2 {
   background: #f0d6db;
   overflow: hidden;
   text-decoration: none;
+  box-shadow: inset 0 2px 3px #a03c5426;
 }
 .save u::before {
   content: '';
   display: block;
   height: 100%;
   width: var(--v);
-  background: #f2a900;
+  background: linear-gradient(#ffd25c, #f2a900);
   border-radius: 7px;
 }
 /* sheets */
@@ -441,7 +469,7 @@ h2 {
   z-index: 8;
   display: flex;
   align-items: flex-end;
-  background: #4a203066;
+  background: #4a203073;
 }
 #sheet > div {
   width: 100%;
@@ -449,10 +477,11 @@ h2 {
   overflow-y: auto;
   padding: 22px 18px max(20px, env(safe-area-inset-bottom));
   border-radius: 30px 30px 0 0;
-  background: #fff;
+  background: linear-gradient(#fff, #fff8f5);
   display: grid;
   gap: 14px;
   animation: up 0.22s ease-out;
+  box-shadow: 0 -8px 30px #4a203038;
 }
 @keyframes up {
   from {
@@ -490,13 +519,14 @@ h2 {
   gap: 3px;
   padding: 12px 4px;
   border-radius: 22px;
-  background: var(--pale);
+  background: var(--blush);
   font-size: 15px;
   line-height: 1.2;
+  box-shadow: var(--puff);
 }
 .pick svg {
-  width: 56px;
-  height: 56px;
+  width: 62px;
+  height: 62px;
 }
 .pick small {
   font-size: 14px;
@@ -521,7 +551,7 @@ h2 {
   padding: 14px 8px 12px;
   border: 2px solid #d8c5cd;
   border-radius: 22px;
-  background: #fff;
+  background: var(--card);
   line-height: 1.2;
   text-align: center;
 }
@@ -553,6 +583,8 @@ h2 {
   border: 0;
   font-size: 14px;
   padding: 10px 4px;
+  background: var(--blush);
+  box-shadow: var(--puff);
 }
 .habits.kid button > svg {
   width: 44px;
@@ -581,7 +613,7 @@ h2 {
   min-height: 44px;
   padding: 0 16px;
   border-radius: 99px;
-  background: #fff;
+  background: var(--card);
   border: 2px solid #d8c5cd;
 }
 /* parent */
@@ -675,9 +707,10 @@ h2 {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: var(--pale);
+  background: var(--blush);
   font-size: 26px;
   font-weight: 900;
+  box-shadow: var(--puff);
 }
 .step b {
   min-width: 54px;
@@ -693,8 +726,9 @@ h2 {
 .keys button {
   height: 66px;
   border-radius: 50%;
-  background: var(--pale);
+  background: var(--blush);
   font-size: 24px;
+  box-shadow: var(--puff);
 }
 .pin {
   display: flex;
@@ -746,9 +780,10 @@ h2 {
   max-width: 86%;
   padding: 11px 18px;
   border-radius: 22px;
-  background: var(--ink);
+  background: linear-gradient(#6b3549, #4a2030);
   color: #fff;
   text-align: center;
+  box-shadow: 0 8px 20px #4a203040;
 }
 #toast.up {
   bottom: auto;
@@ -836,7 +871,10 @@ canvas {
   margin: 6px auto;
   padding: 7px;
   border-radius: 18px;
-  background: #fff0d2;
+  background: linear-gradient(#ffe7bd, #fff2d8);
+  box-shadow:
+    inset 0 2px 5px #a8652f33,
+    0 3px 0 #f1cf98;
 }
 .frame button {
   position: relative;
@@ -844,7 +882,7 @@ canvas {
   padding: 0;
   border: 0;
   border-radius: 12px;
-  background: #fff;
+  background: linear-gradient(#fff, #fffaf0);
   color: #4a2030;
   font:
     900 20px 'Zen Maru Gothic',
@@ -852,6 +890,7 @@ canvas {
   cursor: pointer;
   display: grid;
   place-items: center;
+  box-shadow: 0 1px 2px #a8652f33;
 }
 .frame.two {
   max-width: 250px;
@@ -902,12 +941,15 @@ canvas {
   padding: 6px;
   border: 3px solid #ffd36b;
   border-radius: 26px;
-  background: #fff8e6;
+  background: radial-gradient(#fff 45%, #fff0cf);
   color: inherit;
   font:
     900 18px 'Zen Maru Gothic',
     system-ui;
   cursor: pointer;
+  box-shadow:
+    0 4px 0 #f0c25a,
+    0 9px 16px #a8652f26;
 }
 .plates img {
   width: 46px;
@@ -946,16 +988,18 @@ canvas {
   padding: 0 20px;
   border: 0;
   border-radius: 99px;
-  background: #ffd9df;
+  background: var(--blush);
   color: #4a2030;
   font:
     900 18px 'Zen Maru Gothic',
     system-ui;
   cursor: pointer;
+  box-shadow: var(--puff);
 }
 #acts #serve {
-  background: #e8344e;
+  background: var(--candy);
   color: #fff;
+  box-shadow: var(--candy-puff);
 }
 #acts svg {
   width: 32px;
@@ -977,6 +1021,18 @@ h1 {
   font-weight: 900;
   margin: 0 0 6px;
 }
+/* What to do next is always on a light ribbon, whatever the room behind it looks like. */
+#say {
+  width: fit-content;
+  margin: 0 auto 8px;
+  padding: 6px 18px 7px;
+  border-radius: 99px;
+  background: #fffffff0;
+  box-shadow: var(--lift);
+}
+.night #say {
+  background: #2f2560e0;
+}
 #dots {
   display: flex;
   justify-content: center;
@@ -987,7 +1043,7 @@ h1 {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: #fff9;
+  background: #ffffffb8;
   display: grid;
   place-items: center;
   transition:
@@ -1084,7 +1140,10 @@ h1 {
 #ui {
   display: flex;
   flex-direction: column;
-  background: var(--pink);
+  background:
+    radial-gradient(#ffffff4d 3px, #fff0 3.6px) 0 0 / 46px 46px,
+    radial-gradient(#ffffff4d 3px, #fff0 3.6px) 23px 23px / 46px 46px,
+    var(--pink);
 }
 #ui.see {
   background: none;
@@ -1102,9 +1161,6 @@ h1 {
   background: none;
   overflow: hidden;
 }
-#phone {
-  background: var(--pink);
-}
 .grown #ui {
   background: #fff;
 }
@@ -1115,23 +1171,16 @@ h1 {
 .bar .round {
   padding: 4px 8px;
 }
-.obj svg {
-  transition: filter 0.3s;
-}
-.dim #room > svg,
-.dim .obj > svg {
-  filter: brightness(0.55) saturate(0.8);
-}
 #say2 {
   position: absolute;
-  left: 50%;
-  top: 25%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -100%);
   width: max-content;
   max-width: 52%;
-  padding: 10px 16px;
-  border-radius: 20px;
+  padding: 10px 18px;
+  border-radius: 22px;
   background: #fff;
+  box-shadow: var(--lift);
+  pointer-events: none;
   text-align: center;
   font-size: 17px;
 }
@@ -1179,12 +1228,6 @@ h1 {
 .aisle .magic[aria-pressed='true'] {
   box-shadow: inset 0 0 0 3px var(--ink);
 }
-.uni {
-  display: none;
-}
-.unicorn .uni {
-  display: block;
-}
 .trail img {
   width: 58px;
   max-width: none;
@@ -1208,18 +1251,6 @@ h1 {
     animation: none !important;
     transition: none !important;
   }
-}
-.unicorn {
-  --f1: #e9c9f5;
-  --f2: #d3a9ea;
-  --f3: #b07fd0;
-  --b1: #ffb3d9;
-  --b2: #f285bd;
-  --c1: #8fd6f5;
-  --c2: #6fbfe8;
-  --c3: #4a9fcf;
-  --d1: #ffc46b;
-  --d2: #f29fc9;
 }
 /* ---- market ---- */
 .stall {
@@ -1393,7 +1424,8 @@ h1 {
   gap: 4px;
   padding: 18px 10px;
   border-radius: 26px;
-  background: #fff;
+  background: var(--card);
+  box-shadow: var(--puff);
 }
 .basket svg {
   width: 54px;
@@ -2180,6 +2212,7 @@ textarea {
   background: var(--cream);
   font-size: 30px;
   font-weight: 900;
+  box-shadow: 0 3px 0 #a8652f26;
 }
 .choices.pictures button {
   width: calc((100% - 20px) / 3);
@@ -2258,7 +2291,7 @@ textarea {
   display: grid;
   gap: 8px;
   padding: 0 14px 10px;
-  background: var(--pink);
+  background: linear-gradient(var(--pink) 88%, #ffc9d200);
 }
 .camp .trail {
   padding: 6px 10px;
@@ -2288,11 +2321,27 @@ textarea {
 .land .road {
   fill: none;
   stroke: #fff;
-  stroke-width: 16;
+  stroke-width: 17;
   stroke-linecap: round;
   stroke-dasharray: 2 26;
 }
-.castle .road {
+.land .road.under {
+  stroke: var(--deep);
+  opacity: 0.16;
+  transform: translateY(5px);
+}
+.hill0 {
+  fill: #fff;
+  opacity: 0.32;
+}
+.hill1 {
+  fill: var(--cave);
+  opacity: 0.16;
+}
+.castle .hill0 {
+  opacity: 0.08;
+}
+.castle .road:not(.under) {
   stroke: #b79ad6;
 }
 .land h2 {
@@ -2338,17 +2387,28 @@ textarea {
   width: 98px;
   height: 86px;
   border-radius: 49px 49px 14px 14px;
-  background: var(--cave);
+  background: radial-gradient(circle at 50% 118%, #0005, #0000 70%), var(--cave);
   color: #fff;
   font-size: 26px;
   font-weight: 900;
   white-space: nowrap;
+  box-shadow:
+    inset 0 0 0 5px #ffffff38,
+    0 5px 0 var(--deep),
+    0 11px 16px #4a203038;
 }
 .stop.here button {
-  box-shadow: 0 0 0 5px #ffcf4d;
+  box-shadow:
+    0 0 0 5px #ffcf4d,
+    0 6px 0 5px #e0a21f,
+    0 0 26px 8px #ffe9a0;
 }
 .stop .shut {
-  background: #857981;
+  background: linear-gradient(#a2959d, #857981);
+  box-shadow:
+    inset 0 3px 0 #ffffff40,
+    0 5px 0 #675c63,
+    0 10px 16px #4a203033;
 }
 .stop button svg,
 .door button svg {
@@ -2363,11 +2423,12 @@ textarea {
   max-width: 140px;
   padding: 3px 12px;
   border-radius: 12px;
-  background: #fff;
+  background: var(--card);
   color: var(--soft);
   font-size: 14px;
   line-height: 1.25;
   text-align: center;
+  box-shadow: var(--lift);
 }
 .stop b {
   display: block;
@@ -2406,7 +2467,7 @@ textarea {
   gap: 18px;
   min-height: 100%;
   padding: 10px 16px 18px;
-  background: var(--deep);
+  background: radial-gradient(circle at 50% 32%, #ffffff4a, #0000 72%), var(--deep);
   color: #fff;
 }
 .cave > p {
@@ -2449,17 +2510,24 @@ textarea {
 }
 .door button {
   height: 96px;
-  background: #fff0d2;
+  background: linear-gradient(#fff8ea, #ffe6bb);
   color: var(--ink);
   font-size: 32px;
+  box-shadow:
+    inset 0 2px 0 #fff,
+    0 5px 0 #d9b27a,
+    0 10px 16px #0003;
 }
 .door button:disabled {
   background: #ffffff2e;
   opacity: 1;
+  box-shadow: inset 0 0 0 4px #ffffff14;
 }
 .door.next button {
-  background: #ffcf4d;
-  box-shadow: 0 0 0 5px #fff;
+  background: linear-gradient(#ffe07a, #ffc533);
+  box-shadow:
+    0 0 0 5px #fff,
+    0 0 28px 8px #ffe9a088;
 }
 .door .face {
   top: 48px;
@@ -2483,12 +2551,14 @@ textarea {
   gap: 3px;
 }
 .stars svg {
-  width: 22px;
-  height: 22px;
-  fill: #0004;
+  width: 24px;
+  height: 24px;
+  filter: brightness(0);
+  opacity: 0.22;
 }
 .stars .on {
-  fill: #ffcf4d;
+  filter: none;
+  opacity: 1;
 }
 .treasure {
   display: grid;
@@ -2499,10 +2569,10 @@ textarea {
 .treasure .stars svg {
   width: 52px;
   height: 52px;
-  fill: #e6d8dd;
+  opacity: 0.12;
 }
 .treasure .stars .on {
-  fill: #f2a900;
+  opacity: 1;
 }
 .treasure > svg,
 .treasure button svg {
@@ -2534,6 +2604,7 @@ textarea {
   color: var(--soft);
   font-size: 14px;
   text-align: left;
+  box-shadow: 0 2px 0 #ece3e8;
 }
 .answers b {
   display: block;
@@ -2609,11 +2680,12 @@ img.big {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #fff;
+  background: var(--card);
+  box-shadow: var(--puff);
 }
 .places svg {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
 }
 .places [aria-pressed='true'] {
   box-shadow: 0 0 0 4px #6a5bc0;
@@ -2640,10 +2712,11 @@ img.big {
   transform: translateX(-50%);
   padding: 6px 22px;
   border-radius: 24px;
-  background: #fff;
+  background: var(--card);
   font-size: 34px;
   font-weight: 900;
   white-space: nowrap;
+  box-shadow: var(--lift);
 }
 .tools {
   position: absolute;
@@ -2658,7 +2731,8 @@ img.big {
   min-height: 48px;
   padding: 4px 16px 4px 10px;
   border-radius: 99px;
-  background: #fff;
+  background: var(--card);
+  box-shadow: var(--puff);
 }
 .tools svg {
   width: 30px;
@@ -2669,8 +2743,9 @@ img.big {
   inset: auto 0 0;
   padding: 8px 12px 10px;
   border-radius: 26px 26px 0 0;
-  background: #fff;
+  background: linear-gradient(#fff, #fff6f7);
   pointer-events: auto;
+  box-shadow: 0 -6px 20px #a03c541f;
 }
 .kinds {
   display: flex;
@@ -2682,7 +2757,7 @@ img.big {
   display: grid;
   place-items: center;
   border-radius: 16px;
-  background: var(--pale);
+  background: var(--blush);
 }
 .kinds [aria-pressed='true'] {
   box-shadow: inset 0 0 0 3px #6a5bc0;
@@ -2714,7 +2789,7 @@ img.big {
   height: 76px;
   padding: 4px;
   border-radius: 18px;
-  background: var(--pale);
+  background: var(--blush);
 }
 .things img,
 .things img.p {

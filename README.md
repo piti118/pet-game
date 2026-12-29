@@ -24,18 +24,20 @@ npm run preview  # the built game, with the offline copy
 
 `tests/browser/run.mjs` plays the built game in a phone-sized Chromium. It needs Playwright on your machine.
 
-| Where                 | What                                                                                                            |
-| --------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `site/src/app.js`     | Every screen, and what each tap does                                                                            |
-| `site/src/world/`     | The 3D pets, their clothes and the care games                                                                   |
-| `site/src/puzzles/`   | The rules of every puzzle: making one, checking it, giving help. The boards are in `world/board.js`             |
-| `site/src/journey.js` | The math map: which cave comes next, what opens, stars and coins. Drawn by `adventure.js`, set up in `setup.js` |
-| `site/src/state.js`   | What a save looks like, and how old ones are upgraded                                                           |
-| `site/src/storage.js` | Keeping the save on the phone, spare copies and backup codes                                                    |
-| `site/src/catalog.js` | Pets, items, prices and recipes                                                                                 |
-| `site/src/decor.js`   | What stands in the playroom, and what it costs in rooms of math. The toys are in `world/toys.js`                |
-| `site/exercises/`     | Lessons, as [exercise packs](site/exercises/README.md): data, separate from the game                            |
-| `site/sw.js`          | The offline copy. `scripts/build.mjs` gives it the list of files                                                |
+| Where                    | What                                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `site/src/app.js`        | Every screen, and what each tap does                                                                            |
+| `site/src/world/`        | The 3D pets, their clothes and the care games                                                                   |
+| `site/src/world/look.js` | What surfaces feel like: mochi, velvet, cloth. Ask for a `look` instead of writing a new shader                 |
+| `site/pictures/`         | Every icon. Taken from the models in `scripts/pictures/`, never drawn by hand                                   |
+| `site/src/puzzles/`      | The rules of every puzzle: making one, checking it, giving help. The boards are in `world/board.js`             |
+| `site/src/journey.js`    | The math map: which cave comes next, what opens, stars and coins. Drawn by `adventure.js`, set up in `setup.js` |
+| `site/src/state.js`      | What a save looks like, and how old ones are upgraded                                                           |
+| `site/src/storage.js`    | Keeping the save on the phone, spare copies and backup codes                                                    |
+| `site/src/catalog.js`    | Pets, items, prices and recipes                                                                                 |
+| `site/src/decor.js`      | What stands in the playroom, and what it costs in rooms of math. The toys are in `world/toys.js`                |
+| `site/exercises/`        | Lessons, as [exercise packs](site/exercises/README.md): data, separate from the game                            |
+| `site/sw.js`             | The offline copy. `scripts/build.mjs` gives it the list of files                                                |
 
 ## Release
 

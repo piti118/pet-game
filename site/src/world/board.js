@@ -14,7 +14,7 @@ import {
 } from '../puzzles/boards.js';
 import { play, usesTiles } from '../puzzles/index.js';
 import { broken } from '../puzzles/tiles.js';
-import { IC } from './icons.js';
+import { ICON } from '../art.js';
 import { PICTURE_VIEW } from './pictures.js';
 import { pop, tone } from './sound.js';
 
@@ -22,9 +22,8 @@ import { pop, tone } from './sound.js';
 let b = null;
 let on = {};
 let faces = () => '';
-const PICTURE = { berry: IC.feed, cookie: IC.cookie, star: IC.play, drop: IC.bath };
-const BULB =
-  '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3a10 10 0 0 0-6 18c1 1 2 2 2 4h8c0-2 1-3 2-4a10 10 0 0 0-6-18z" fill="#ffc21f"/><path d="M12 27h8M13 30h6" stroke="#4a2030" stroke-width="2.500" stroke-linecap="round"/></svg>';
+const PICTURE = { berry: ICON.berry, cookie: ICON.cookies, star: ICON.star, drop: ICON.drop };
+const BULB = ICON.bulb;
 const minus = (text) => String(text).replaceAll('-', '−');
 const times = (n, make) => Array.from({ length: n }, (_, i) => make(i)).join('');
 
@@ -161,9 +160,15 @@ const VIEW = {
     const middle = (i) => `${(i % q.size) * 60 + 30},${Math.floor(i / q.size) * 60 + 30}`;
     const inside = (i) => {
       const thing =
-        i === q.end ? IC.home : q.berries?.includes(i) ? IC.feed : q.puddles?.includes(i) ? IC.bath : '';
-      const paw = i === q.start ? IC.paw : '';
-      return q.cells ? `${paw || (i === q.end ? IC.home : '')}<b>${q.cells[i]}</b>` : paw || thing;
+        i === q.end
+          ? ICON.home
+          : q.berries?.includes(i)
+            ? ICON.berry
+            : q.puddles?.includes(i)
+              ? ICON.drop
+              : '';
+      const paw = i === q.start ? ICON['red-paw'] : '';
+      return q.cells ? `${paw || (i === q.end ? ICON.home : '')}<b>${q.cells[i]}</b>` : paw || thing;
     };
     const kindOf = (i) =>
       [
@@ -198,7 +203,7 @@ const VIEW = {
     // Labels sit on two rows, so a flag close by stays readable.
     const mark = (n, y, name) =>
       `<g class="${name}"><path d="M${x(n)} 68v12"/><text x="${x(n)}" y="${y}">${n}</text></g>`;
-    return `<svg class="line" viewBox="0 0 340 118" role="img" aria-label="At ${now}, going to ${q.target}"><path class="base" d="M6 74h328"/>${arcs.join('')}${mark(q.target, 112, 'goal')}${now === q.target ? '' : mark(now, 94, 'now')}<circle cx="${x(now)}" cy="74" r="7"/></svg><div class="left">${times(q.most, (i) => `<i class="${i < state.length ? 'used' : ''}">${IC.paw}</i>`)}</div><div class="keys">${[1, -1].map((sign) => `<div>${q.sizes.map((h) => `<button data-hop="${h * sign}" ${state.length >= q.most || now + h * sign < 0 ? 'disabled' : ''}>${sign > 0 ? '+' : '−'}${h}</button>`).join('')}</div>`).join('')}<button data-undo ${state.length ? '' : 'disabled'}>Take back</button></div>`;
+    return `<svg class="line" viewBox="0 0 340 118" role="img" aria-label="At ${now}, going to ${q.target}"><path class="base" d="M6 74h328"/>${arcs.join('')}${mark(q.target, 112, 'goal')}${now === q.target ? '' : mark(now, 94, 'now')}<circle cx="${x(now)}" cy="74" r="7"/></svg><div class="left">${times(q.most, (i) => `<i class="${i < state.length ? 'used' : ''}">${ICON['red-paw']}</i>`)}</div><div class="keys">${[1, -1].map((sign) => `<div>${q.sizes.map((h) => `<button data-hop="${h * sign}" ${state.length >= q.most || now + h * sign < 0 ? 'disabled' : ''}>${sign > 0 ? '+' : '−'}${h}</button>`).join('')}</div>`).join('')}<button data-undo ${state.length ? '' : 'disabled'}>Take back</button></div>`;
   },
   clock: ({ q, state }) => {
     const turn = Math.PI * 2;
@@ -247,8 +252,7 @@ const tellHer = (text, more = '') => {
 window.addEventListener('click', () => voice() && speechSynthesis.speak(new SpeechSynthesisUtterance('')), {
   once: true,
 });
-const SPEAKER =
-  '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12h6l8-7v22l-8-7H4z" fill="#4a2030"/><path d="M22 11q4 5 0 10M25 7q8 9 0 18" fill="none" stroke="#4a2030" stroke-width="2.500" stroke-linecap="round"/></svg>';
+const SPEAKER = ICON.sound;
 
 /* ---------- Drawing ---------- */
 const draw = () => {
@@ -259,7 +263,7 @@ const draw = () => {
   $('work').innerHTML = usesTiles(q.kind) ? drawTiles() : VIEW[q.kind](b);
   $('acts').innerHTML = demo
     ? `<button id="again" ${lock ? 'disabled' : ''}>Watch again</button><button id="serve">My turn!</button>`
-    : `<button id="hint" ${lock ? 'disabled' : ''}>${BULB}Help</button><button id="serve" ${lock || !play.ready(q, state) ? 'disabled' : ''}>${IC.bell}Ding!</button>`;
+    : `<button id="hint" ${lock ? 'disabled' : ''}>${BULB}Help</button><button id="serve" ${lock || !play.ready(q, state) ? 'disabled' : ''}>${ICON.bell}Ding!</button>`;
   $('math').classList.toggle('demo', demo);
   on.drawn();
   b.fresh = null;

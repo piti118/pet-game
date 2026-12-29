@@ -1,6 +1,6 @@
 /* The app around the pet: home, math map, shop, market and the parent side. The pet itself lives in world/. */
 import { caveView, caveWall, mapView, openChest, shutChest } from './adventure.js';
-import { DOOR, ICON, OBJ, WALL } from './art.js';
+import { ICON } from './art.js';
 import {
   AISLES,
   BATCH,
@@ -158,13 +158,14 @@ const need = () => {
     (S.stock.power ? WANT[need()] : "It's dark in here!") ||
     (stamped() ? 'I love today!' : 'Shall we explore?');
 const meals = () => FOOD.reduce((a, k) => a + S.stock[k], S.stock.treat);
-const obj = (k, css, label, v, n) =>
-  `<button class="obj" data-a="use:${k}" style="${css}" aria-label="${label}, ${Math.round(v)} percent${n === null ? '' : `, ${n} left`}">${k === 'brush' ? ICON.brush : OBJ[k]}<span class="tag ${v < 50 ? 'low' : ''}">${label}<u style="--v:${v}%"></u>${n === null ? '' : `<em class="${n ? '' : 'zero'}">${n}</em>`}</span></button>`;
-const home =
-  () => `<button class="obj" data-a="use:lamp" style="left:50%;top:-6px;width:84px;margin-left:-42px" aria-label="Electricity, ${S.stock.power} days left"><svg viewBox="0 0 92 84" aria-hidden="true"><path d="M46 0v28" stroke="#4a2030" stroke-width="4"/>${S.stock.power ? '<circle cx="46" cy="66" r="18" fill="#fff3b0"/>' : ''}<path d="M18 66c0-24 12-40 28-40s28 16 28 40z" fill="#f2a900"/><path d="M56 28c12 6 18 20 18 38H60c2-14 0-28-4-38z" fill="#d98a00"/></svg><span class="tag">Light<em class="${S.stock.power ? '' : 'zero'}">${S.stock.power}</em></span></button>
-${obj('brush', 'left:5%;top:7%;width:18%;max-width:74px', 'Scratch', S.need.brush, null)}${obj('fridge', 'left:4%;top:31%;width:21%;max-width:96px', 'Food', S.need.eat, meals())}${obj('tub', 'right:3%;top:39%;width:28%;max-width:126px', 'Bath', S.need.wash, S.stock.soap + S.stock.rain)}
-<button class="obj" data-a="place:play" style="right:4%;top:9%;width:21%;max-width:88px" aria-label="Playroom">${DOOR}<span class="tag">Playroom</span></button>
-<div id="say2">${talk()}</div>${obj('chest', 'left:3%;bottom:2.500%;width:25%;max-width:110px', 'Toys', S.need.play, null)}${obj('bed', 'right:3%;bottom:2.500%;width:26%;max-width:116px', 'Sleep', S.need.sleep, null)}`;
+/* A button over a piece of furniture. The 3D side draws the furniture and puts the button there. */
+const obj = (k, label, v, n) =>
+  `<button class="obj" data-spot="${k}" data-a="use:${k}" aria-label="${label}, ${Math.round(v)} percent${n === null ? '' : `, ${n} left`}"><span class="tag ${v < 50 ? 'low' : ''}">${label}<u style="--v:${v}%"></u>${n === null ? '' : `<em class="${n ? '' : 'zero'}">${n}</em>`}</span></button>`;
+const home = () =>
+  `<button class="obj" data-spot="lamp" data-a="use:lamp" aria-label="Electricity, ${S.stock.power} days left"><span class="tag">Light<em class="${S.stock.power ? '' : 'zero'}">${S.stock.power}</em></span></button>
+<button class="obj" data-spot="play" data-a="place:play" aria-label="Playroom"><span class="tag">Playroom</span></button>
+${obj('brush', 'Scratch', S.need.brush, null)}${obj('fridge', 'Food', S.need.eat, meals())}${obj('chest', 'Toys', S.need.play, null)}
+<div id="say2">${talk()}</div>${obj('tub', 'Bath', S.need.wash, S.stock.soap + S.stock.rain)}${obj('bed', 'Sleep', S.need.sleep, null)}`;
 /* ---------- Playroom: the 3D room is World's, the buttons over it are here ---------- */
 const PAPERS = () => ['plain', ...HOME_PAPERS.filter((k) => S.own.includes(k)), ...ownDecor('paper')],
   CARPETS = () => ['plain', ...ownDecor('carpet')],
@@ -1051,6 +1052,11 @@ const VIEW = {
 };
 let shown = '',
   wall = '';
+/* Leaves a part of the page alone when nothing in it changed, so that its pictures do not blink. */
+const filled = {};
+const fill = (id, html) => {
+  if (filled[id] !== html) $(id).innerHTML = filled[id] = html;
+};
 const render = () => {
   const kid = who === 'kid',
     see = kid && tab === 'home',
@@ -1085,12 +1091,15 @@ const render = () => {
   }
   if (wall !== S.room) {
     wall = S.room;
-    $('room').innerHTML = WALL(S.room);
+    World.decorate(S.room);
     $('phone').dataset.room = S.room;
   }
-  $('head').innerHTML = kid
-    ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div><div style="display:flex;gap:8px"><button class="pill round" data-a="friends" aria-label="Friends">${ICON.paw.replace('fill="#fff"', 'fill="#d9263f"')}</button><button class="pill" data-a="pin" style="padding-left:14px">Grown-ups</button></div></div>`
-    : `<div class="bar"><b>Parent side</b><button class="pill" data-a="kid">Back to ${pet()}</button></div>`;
+  fill(
+    'head',
+    kid
+      ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div><div style="display:flex;gap:8px"><button class="pill round" data-a="friends" aria-label="Friends">${ICON['red-paw']}</button><button class="pill" data-a="pin" style="padding-left:14px">Grown-ups</button></div></div>`
+      : `<div class="bar"><b>Parent side</b><button class="pill" data-a="kid">Back to ${pet()}</button></div>`,
+  );
   v.innerHTML = VIEW[tab]();
   v.scrollTop = shown === id ? keep : 0;
   if (slid) v.querySelector('.things')?.scrollTo(slid, 0);
@@ -1099,8 +1108,9 @@ const render = () => {
   shown = id;
   const n = stamped() ? 0 : 1;
   $('tabs').style.gridTemplateColumns = `repeat(${kid && S.mkt === 'off' ? 3 : 4},1fr)`;
-  $('tabs').innerHTML = (
-    kid
+  fill(
+    'tabs',
+    (kid
       ? [
           ['desk', 'Explore', n],
           ['home', 'Home', 0],
@@ -1113,12 +1123,13 @@ const render = () => {
           ['prices', 'Money', 0],
           ['phone', 'Phone', 0],
         ]
-  )
-    .map(
-      ([k, l, b]) =>
-        `<button data-a="tab:${k}" ${tab === k ? 'aria-current="page"' : ''}>${ICON[{ give: 'star', desk: 'map', lessons: 'math', prices: 'price', phone: 'home' }[k] || k]}${l}${b ? `<i>${b}</i>` : ''}</button>`,
     )
-    .join('');
+      .map(
+        ([k, l, b]) =>
+          `<button data-a="tab:${k}" ${tab === k ? 'aria-current="page"' : ''}>${ICON[{ give: 'star', desk: 'map', lessons: 'math', prices: 'price', phone: 'home' }[k] || k]}${l}${b ? `<i>${b}</i>` : ''}</button>`,
+      )
+      .join(''),
+  );
   save();
 };
 let worn = '';
