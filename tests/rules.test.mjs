@@ -97,7 +97,17 @@ test('a pack is checked before use: only known fields get through, and bad ones 
     owner: 'someone',
   };
   const pack = checkPack(good);
-  assert.deepEqual(Object.keys(pack), ['id', 'title', 'language', 'tags', 'stage', 'about', 'mix', 'levels']);
+  assert.deepEqual(Object.keys(pack), [
+    'id',
+    'title',
+    'language',
+    'tags',
+    'stage',
+    'about',
+    'mix',
+    'aloud',
+    'levels',
+  ]);
   assert.equal(pack.levels[0].script, undefined);
   const level = (change) => ({ ...good, levels: [{ ...good.levels[0], ...change }] });
   const bad = [

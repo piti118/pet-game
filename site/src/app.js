@@ -138,7 +138,9 @@ const home =
   () => `<button class="obj" data-a="use:lamp" style="left:50%;top:-6px;width:84px;margin-left:-42px" aria-label="Electricity, ${S.stock.power} days left"><svg viewBox="0 0 92 84" aria-hidden="true"><path d="M46 0v28" stroke="#4a2030" stroke-width="4"/>${S.stock.power ? '<circle cx="46" cy="66" r="18" fill="#fff3b0"/>' : ''}<path d="M18 66c0-24 12-40 28-40s28 16 28 40z" fill="#f2a900"/><path d="M56 28c12 6 18 20 18 38H60c2-14 0-28-4-38z" fill="#d98a00"/></svg><span class="tag">Light<em class="${S.stock.power ? '' : 'zero'}">${S.stock.power}</em></span></button>
 ${obj('brush', 'left:5%;top:7%;width:18%;max-width:74px', 'Scratch', S.need.brush, null)}${obj('fridge', 'left:4%;top:31%;width:21%;max-width:96px', 'Food', S.need.eat, meals())}${obj('tub', 'right:3%;top:39%;width:28%;max-width:126px', 'Bath', S.need.wash, S.stock.soap + S.stock.rain)}
 <div id="say2">${talk()}</div>${obj('chest', 'left:3%;bottom:2.500%;width:25%;max-width:110px', 'Toys', S.need.play, null)}${obj('bed', 'right:3%;bottom:2.500%;width:26%;max-width:116px', 'Sleep', S.need.sleep, null)}`;
-const empty = (what, word, place, free) => {
+/* Nothing is free when it runs out, but math is always open, so she can always earn more. */
+const empty = (kinds, word, place) => {
+  const what = kinds.reduce((a, k) => (S.price[k] < S.price[a] ? k : a));
   const can = S.pts >= S.price[what];
   return (
     mid(
@@ -146,7 +148,7 @@ const empty = (what, word, place, free) => {
       `<h1>No ${word} left</h1>`,
       p(can ? `You have enough ${Money.set.sign ? 'money' : 'coins'} to get some.` : 'Explore to earn some.'),
     ) +
-    `<button class="go" data-a="${can ? 'shop:' + place : 'tab:desk'}">${can ? ICON.shop + 'Go to the Shop' : ICON.map + 'Go exploring'}</button>${free || ''}${back}`
+    `<button class="go" data-a="${can ? 'shop:' + place : 'tab:desk'}">${can ? ICON.shop + 'Go to the Shop' : ICON.map + 'Go exploring'}</button>${back}`
   );
 };
 const wardrobe = () => {
@@ -158,20 +160,11 @@ const wardrobe = () => {
 const use = (k) => {
   World.tap();
   if (k === 'fridge')
-    return meals() || S.basics
-      ? play('feed', { food: { ...S.stock }, basics: S.basics })
-      : open(empty('berry', 'food', 'food'));
+    return meals() ? play('feed', { food: { ...S.stock } }) : open(empty(FOOD, 'food', 'food'));
   if (k === 'tub') {
     const soap = S.stock.rain ? 'rain' : S.stock.soap ? 'soap' : '';
     if (soap) return play('bath', { soap });
-    return open(
-      empty(
-        'soap',
-        'soap',
-        'home',
-        S.basics ? `<button class="go alt" data-a="rinse">${ICON.water}Just water, free</button>` : '',
-      ),
-    );
+    return open(empty(['soap', 'rain'], 'soap', 'home'));
   }
   if (k === 'brush') return play('pet');
   if (k === 'bed') return play('sleep');
@@ -186,7 +179,7 @@ const use = (k) => {
           `<h1>Light for ${S.stock.power} more ${S.stock.power === 1 ? 'day' : 'days'}</h1>`,
           p('Each day uses one.'),
         ) + `<button class="go" data-a="shop:home">${ICON.shop}Get more</button>${back}`
-      : empty('power', 'electricity', 'home'),
+      : empty(['power'], 'electricity', 'home'),
   );
 };
 /* Hand the screen to a care game. World calls back when something is used or finished. */
@@ -199,8 +192,8 @@ const play = (k, o) => {
 const GAIN = { bath: 'wash', play: 'play', sleep: 'sleep', pet: 'brush' };
 World.on({
   bite(f) {
-    if (f !== 'plain' && S.stock[f] > 0) S.stock[f]--;
-    S.need.eat = Math.min(100, S.need.eat + (f === 'plain' ? 12 : 28));
+    if (S.stock[f] > 0) S.stock[f]--;
+    S.need.eat = Math.min(100, S.need.eat + 28);
     save();
   },
   soap() {
@@ -324,6 +317,7 @@ const startMath = (t, more) =>
     auto: levelIn(t.pack),
     levels: getPack(t.pack).levels,
     mix: getPack(t.pack).mix,
+    aloud: getPack(t.pack).aloud,
     met: [...S.met],
     ...more,
   });
@@ -731,6 +725,8 @@ const lessonName = (t) => {
 /* What a level is about, for a parent. Each grade has four, A to D. */
 const STAGE_NOTE = {
   '': 'Counting, adding and sharing up to 16.',
+  '1A': 'Before or at the start of grade 1. Counting, shapes and comparing, with nothing to read.',
+  '1B': 'First half of grade 1. Adding and taking away up to 10, and sorting.',
   '1C': 'Second half of grade 1. Numbers to 100.',
   '1D': 'End of grade 1. Past 100, measuring, clocks and logic.',
   '2A': 'Start of grade 2. Place value, the number line and bigger sums.',
@@ -769,7 +765,7 @@ const prices = () =>
     )
     .join(
       '',
-    )}</table><div class="f"><h2>When supplies run out</h2><div class="chips"><button data-a="basics:1" aria-pressed="${S.basics}">Plain ones are free</button><button data-a="basics:0" aria-pressed="${!S.basics}">She must earn more</button></div><p class="note">${S.basics ? 'Plain rice and water always work, but do less than the good ones.' : `With no food at home, ${pet()} stays hungry until she earns more.`}</p></div><div class="f"><h2>Market</h2><div class="chips"><button data-a="mkt:day" aria-pressed="${S.mkt === 'day'}">Open every day</button><button data-a="mkt:after" aria-pressed="${S.mkt === 'after'}">After math</button><button data-a="mkt:off" aria-pressed="${S.mkt === 'off'}">Closed</button></div><p class="note">It opens once a day, for 4 customers. She practises giving change.</p></div><div class="f"><h2>Who sets the market price?</h2><div class="chips"><button data-a="ask:auto" aria-pressed="${S.ask === 'auto'}">She does, after 3 days</button><button data-a="ask:on" aria-pressed="${S.ask === 'on'}">She does now</button><button data-a="ask:off" aria-pressed="${S.ask === 'off'}">The game</button></div></div></div>`;
+    )}</table><p class="note">When food, soap or light runs out, she earns more before she can use it again. Math is always open, so she can always earn.</p><div class="f"><h2>Market</h2><div class="chips"><button data-a="mkt:day" aria-pressed="${S.mkt === 'day'}">Open every day</button><button data-a="mkt:after" aria-pressed="${S.mkt === 'after'}">After math</button><button data-a="mkt:off" aria-pressed="${S.mkt === 'off'}">Closed</button></div><p class="note">It opens once a day, for 4 customers. She practises giving change.</p></div><div class="f"><h2>Who sets the market price?</h2><div class="chips"><button data-a="ask:auto" aria-pressed="${S.ask === 'auto'}">She does, after 3 days</button><button data-a="ask:on" aria-pressed="${S.ask === 'on'}">She does now</button><button data-a="ask:off" aria-pressed="${S.ask === 'off'}">The game</button></div></div></div>`;
 /* ---------- This phone: which pet, backups and the app itself ---------- */
 const faces = (press, on) =>
   `<div class="pick">${KINDS.map((k) => `<button data-a="${press}:${k}" class="${on === k ? 'on' : ''}" aria-pressed="${on === k}"><img class="face" src="${World.FACE[k + 1]}" alt="">${PETS[k].n}<small>${PETS[k].t}</small></button>`).join('')}</div>`;
@@ -972,9 +968,6 @@ const A = {
     close();
     render();
     toast('Saving up!');
-  },
-  rinse() {
-    play('bath', { soap: '' });
   },
   stars() {
     play('play');
@@ -1223,10 +1216,6 @@ const A = {
   },
   cost(k, d) {
     S.price[k] = clamp(S.price[k] + +d, 1, 99);
-    render();
-  },
-  basics(b) {
-    S.basics = b === '1';
     render();
   },
   money() {

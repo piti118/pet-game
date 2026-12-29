@@ -15,6 +15,7 @@ import {
 import { play, usesTiles } from '../puzzles/index.js';
 import { broken } from '../puzzles/tiles.js';
 import { IC } from './icons.js';
+import { PICTURE_VIEW } from './pictures.js';
 import { pop, tone } from './sound.js';
 
 /* b: the question on screen. on: what the game wants to hear about. */
@@ -146,6 +147,7 @@ const nudge = (label) =>
   `<div class="nudge"><button data-by="-1" aria-label="${label[0]}">−</button><button data-by="1" aria-label="${label[1]}">+</button></div>`;
 
 const VIEW = {
+  ...PICTURE_VIEW,
   basket: ({ q, state }) =>
     `<div class="sumline"><b>${q.total}</b> = ${
       q.cards
@@ -236,6 +238,15 @@ const readOut = (text) => {
   speechSynthesis.cancel();
   speechSynthesis.speak(words);
 };
+/* In lands for a child who can't read yet, everything on the board is said out loud too. */
+const tellHer = (text, more = '') => {
+  on.say(minus(text));
+  if (on.aloud() && voice()) readOut(`${text} ${more}`);
+};
+/* An iPhone only speaks by itself after it has spoken once at a tap. */
+window.addEventListener('click', () => voice() && speechSynthesis.speak(new SpeechSynthesisUtterance('')), {
+  once: true,
+});
 const SPEAKER =
   '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12h6l8-7v22l-8-7H4z" fill="#4a2030"/><path d="M22 11q4 5 0 10M25 7q8 9 0 18" fill="none" stroke="#4a2030" stroke-width="2.500" stroke-linecap="round"/></svg>';
 
@@ -274,7 +285,8 @@ const helpOnce = () => {
 const showWrong = () => {
   const { q, state } = b;
   if (usesTiles(q.kind)) b.bad = broken(q, state);
-  if (q.kind === 'mystery') b.badCard = state.findIndex((x, i) => x !== q.answer[i]);
+  if (Number.isInteger(q.answer) && q.options) b.badCard = state;
+  if (q.kind === 'mystery' || q.kind === 'gather') b.badCard = state.findIndex((x, i) => x !== q.answer[i]);
 };
 const check = () => {
   const { q, state } = b;
@@ -287,7 +299,8 @@ const check = () => {
   }
   b.helped = true;
   b.tries++;
-  on.wrong(minus(play.tell(q, state)));
+  on.wrong();
+  tellHer(play.tell(q, state));
   showWrong();
   draw();
   if (b.tries < 2) return;
@@ -304,7 +317,7 @@ const check = () => {
 const hint = () => {
   b.helped = true;
   helpOnce();
-  on.say(play.right(b.q, b.state) ? 'Now ring the bell' : minus(play.how(b.q)));
+  tellHer(play.right(b.q, b.state) ? 'Now ring the bell' : play.how(b.q));
 };
 
 const begin = (q, demo, helped = false) => {
@@ -320,7 +333,7 @@ const begin = (q, demo, helped = false) => {
     tries: 0,
     lock: demo,
   };
-  on.say(minus(play.ask(q)));
+  tellHer(play.ask(q), demo ? play.how(q) : '');
   draw();
 };
 /* The game solves one like it, a step at a time, then hands over. */
@@ -342,7 +355,7 @@ const showHow = (sample, after) => {
 };
 
 export const Board = {
-  /** `api`: say, after, drawn(), right(helped), wrong(text), shown(), teach(q, helped). `face(k)`: a picture of friend k. */
+  /** `api`: say, after, aloud(), drawn(), right(helped), wrong(), shown(), teach(q, helped). `face(k)`: a picture of friend k. */
   setUp(api, face) {
     on = api;
     faces = face;
@@ -354,6 +367,7 @@ export const Board = {
   },
   close() {
     b = null;
+    window.speechSynthesis?.cancel();
     $('math').classList.remove('puzzle', 'demo');
   },
   /** What the browser tests may look at. */
@@ -394,6 +408,7 @@ $('math').addEventListener('click', (e) => {
   if (el.id === 'hint') hint();
   else if (el.id === 'tell') on.teach(b.q, b.helped);
   else if (el.id === 'read') readOut(play.ask(b.q));
+  else if (d.option) change(+d.option);
   else if (d.card) change(b.state.map((x, i) => (i === +d.card ? !x : x)));
   else if (d.block) {
     const [i, by] = d.block.split(':').map(Number);

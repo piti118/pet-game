@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "id": "puzzle-1a-shapes",
+  "title": "Shapes",
+  "about": "Names and corners of shapes, turning them, and filling holes.",
+  "language": "en",
+  "stage": "1A",
+  "tags": ["math", "puzzles", "1a", "shapes"],
+  "aloud": true,
+  "levels": [
+    {
+      "name": "Find the shape",
+      "type": "shape",
+      "rule": "name"
+    },
+    {
+      "name": "What comes next?",
+      "type": "pattern",
+      "rule": "shapes",
+      "length": 6,
+      "blanks": 1,
+      "extra": 2
+    },
+    {
+      "name": "Count the corners",
+      "type": "shape",
+      "rule": "corners"
+    },
+    {
+      "name": "Fill the hole",
+      "type": "turn",
+      "rule": "hole"
+    },
+    {
+      "name": "Turn it",
+      "type": "turn",
+      "rule": "same"
+    },
+    {
+      "name": "Turned or flipped?",
+      "type": "turn",
+      "rule": "same",
+      "flips": true
+    }
+  ]
+}

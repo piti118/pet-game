@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "id": "puzzle-1a-compare",
+  "title": "More or less",
+  "about": "More and fewer, longer and shorter, and numbers in order.",
+  "language": "en",
+  "stage": "1A",
+  "tags": ["math", "puzzles", "1a", "comparing"],
+  "aloud": true,
+  "levels": [
+    {
+      "name": "Which has more?",
+      "type": "most",
+      "rule": "more",
+      "numbers": [1, 8]
+    },
+    {
+      "name": "Which is longest?",
+      "type": "long",
+      "rule": "longest",
+      "lengths": [3, 11],
+      "lined": true
+    },
+    {
+      "name": "Which has the fewest?",
+      "type": "most",
+      "rule": "less",
+      "numbers": [2, 10],
+      "groups": 3
+    },
+    {
+      "name": "Look at both ends",
+      "type": "long",
+      "rule": "shortest",
+      "lengths": [3, 9]
+    },
+    {
+      "name": "Big ones, small ones",
+      "type": "most",
+      "rule": "more",
+      "numbers": [3, 10],
+      "groups": 3,
+      "sizes": true
+    },
+    {
+      "name": "Small to big",
+      "type": "order",
+      "numbers": [1, 20],
+      "cards": 3
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "id": "puzzle-1b-sort",
+  "title": "Sorting",
+  "about": "What belongs together, by color, shape and size.",
+  "language": "en",
+  "stage": "1B",
+  "tags": ["math", "puzzles", "1b", "sorting", "logic"],
+  "aloud": true,
+  "levels": [
+    {
+      "name": "Which does not belong?",
+      "type": "odd"
+    },
+    {
+      "name": "Tap them all",
+      "type": "gather",
+      "traits": 1
+    },
+    {
+      "name": "Look closer",
+      "type": "odd",
+      "mixed": 1
+    },
+    {
+      "name": "Two things at once",
+      "type": "gather",
+      "traits": 2
+    },
+    {
+      "name": "All that are not",
+      "type": "gather",
+      "traits": 1,
+      "not": true
+    },
+    {
+      "name": "Look very closely",
+      "type": "odd",
+      "mixed": 2
+    }
+  ]
+}

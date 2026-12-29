@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "id": "puzzle-1b-add",
+  "title": "First adding",
+  "about": "Adding up to 10, and pairs that make ten.",
+  "language": "en",
+  "stage": "1B",
+  "tags": ["math", "puzzles", "1b", "adding"],
+  "aloud": true,
+  "levels": [
+    {
+      "name": "Some and some more",
+      "type": "howmany",
+      "rule": "both",
+      "numbers": [2, 6]
+    },
+    {
+      "name": "All together",
+      "type": "howmany",
+      "rule": "both",
+      "numbers": [5, 10]
+    },
+    {
+      "name": "How many more to 10?",
+      "type": "howmany",
+      "rule": "ten",
+      "numbers": [3, 9]
+    },
+    {
+      "name": "Two that make it",
+      "type": "basket",
+      "numbers": [1, 6],
+      "cards": 4,
+      "take": 2
+    },
+    {
+      "name": "Fill the gap",
+      "type": "equation",
+      "template": "? + _ = !",
+      "shown": [1, 5],
+      "numbers": [1, 5],
+      "extra": 2
+    },
+    {
+      "name": "Little corner sums",
+      "type": "corners",
+      "corners": 3,
+      "numbers": [1, 5],
+      "shown": 1,
+      "extra": 1
+    },
+    {
+      "name": "Little tower",
+      "type": "tower",
+      "rows": 3,
+      "numbers": [1, 4],
+      "shown": 4
+    }
+  ]
+}

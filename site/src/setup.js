@@ -16,7 +16,9 @@ import {
 } from './journey.js';
 
 const STAGES = {
-  '1C': 'Adds and takes away small numbers',
+  '1A': 'Learning to count, no reading needed',
+  '1B': 'Adds and takes away up to 10',
+  '1C': 'Adds and takes away bigger numbers',
   '1D': 'Numbers past 100, clocks and rulers',
   '2A': 'Adds two-digit numbers',
   '2B': 'Takes away two-digit numbers',
@@ -73,7 +75,12 @@ export const questions = (answers) => {
       'Pick the closest. You can change it at any time.',
       `<div class="answers">${Object.entries(STAGES)
         .map(([stage, note]) =>
-          choice(`level:${stage}`, answers.stage === stage, stage ? `Around ${stage}` : 'She is mixed', note),
+          choice(
+            `level:${stage}`,
+            answers.stage === stage,
+            stage ? `${stage === '1A' ? 'Just starting,' : 'Around'} ${stage}` : 'She is mixed',
+            note,
+          ),
         )
         .join('')}</div>`,
       'Next',
@@ -108,5 +115,5 @@ export const journeyView = (path, pay) => {
   const { at, today } = path;
   const i = STOPS.indexOf(at);
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  return `<h1>Her math map</h1><div class="job plan ${landOf(at).id}"><i></i><span>She is at<b>${esc(stopName(at))}</b>${doneIn(path, at)} of ${count(roomsOf(path, at).length, 'room')}, level ${landOf(at).stage}</span></div><p class="note">Today: ${today.puzzles ? `${count(today.puzzles, 'puzzle')} in ${count(today.rooms, 'finished room')}. ${slips(today)}.` : 'no puzzles yet.'}</p><div class="row"><button class="go alt" data-a="move:-1" ${i ? '' : 'disabled'}>Back a cave</button><button class="go alt" data-a="move:1" ${STOPS[i + 1] ? '' : 'disabled'}>Ahead a cave</button></div><p class="note">She finishes a cave to open the next one, and can play as much as she likes. A room has ${PUZZLES_IN_ROOM} puzzles. A new room pays ${pay(6)} to ${pay(10)}, one she has done before pays ${pay(REPLAY_PAY)}, and ${pay(STAR_PAY)} more for each new star.</p><button class="go alt" data-a="questions">${path.asked ? 'Answer the questions again' : 'Answer 3 questions to set her start'}</button>`;
+  return `<h1>Her math map</h1><div class="job plan ${landOf(at).id}"><i></i><span>She is at<b>${esc(stopName(at))}</b>${doneIn(path, at)} of ${count(roomsOf(path, at).length, 'room')}, level ${landOf(at).stage}</span></div><p class="note">Today: ${today.puzzles ? `${count(today.puzzles, 'puzzle')} in ${count(today.rooms, 'finished room')}. ${slips(today)}.` : 'no puzzles yet.'}</p><div class="row"><button class="go alt" data-a="move:-1" ${i ? '' : 'disabled'}>Back a cave</button><button class="go alt" data-a="move:1" ${STOPS[i + 1] ? '' : 'disabled'}>Ahead a cave</button></div><p class="note">She finishes a cave to open the next one, and can play as much as she likes. A room has ${PUZZLES_IN_ROOM} puzzles. A new room pays ${pay(6)} to ${pay(10)}, one she has done before pays ${pay(REPLAY_PAY)}, and ${pay(STAR_PAY)} more for each new star. Rooms from long before her start pay ${pay(REPLAY_PAY)}.</p><button class="go alt" data-a="questions">${path.asked ? 'Answer the questions again' : 'Answer 3 questions to set her start'}</button>`;
 };

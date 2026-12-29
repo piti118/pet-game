@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "id": "puzzle-1b-take",
+  "title": "First taking away",
+  "about": "Taking away from up to 10, with pictures and hops.",
+  "language": "en",
+  "stage": "1B",
+  "tags": ["math", "puzzles", "1b", "taking away"],
+  "aloud": true,
+  "levels": [
+    {
+      "name": "Some go away",
+      "type": "howmany",
+      "rule": "away",
+      "numbers": [2, 6]
+    },
+    {
+      "name": "How many are left?",
+      "type": "howmany",
+      "rule": "away",
+      "numbers": [5, 10]
+    },
+    {
+      "name": "Hop back",
+      "type": "hops",
+      "start": [4, 10],
+      "hops": [1, 2],
+      "moves": [2, 4],
+      "way": "down"
+    },
+    {
+      "name": "Fill the gap",
+      "type": "equation",
+      "template": "? - _ = !",
+      "shown": [5, 10],
+      "numbers": [1, 5],
+      "extra": 2
+    },
+    {
+      "name": "How far apart?",
+      "type": "corners",
+      "corners": 3,
+      "op": "take",
+      "numbers": [1, 9],
+      "shown": 1,
+      "extra": 1
+    },
+    {
+      "name": "Too far, come back",
+      "type": "hops",
+      "start": [1, 10],
+      "hops": [1, 5],
+      "moves": [2, 3],
+      "back": true
+    }
+  ]
+}

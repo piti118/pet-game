@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "id": "puzzle-1a-count",
+  "title": "Counting",
+  "about": "Counting to 20, then in tens and ones to 99.",
+  "language": "en",
+  "stage": "1A",
+  "tags": ["math", "puzzles", "1a", "counting"],
+  "aloud": true,
+  "levels": [
+    {
+      "name": "How many?",
+      "type": "howmany",
+      "rule": "see",
+      "numbers": [1, 6]
+    },
+    {
+      "name": "Find the group",
+      "type": "howmany",
+      "rule": "find",
+      "numbers": [2, 6]
+    },
+    {
+      "name": "Up to 12",
+      "type": "howmany",
+      "rule": "see",
+      "numbers": [5, 12]
+    },
+    {
+      "name": "Bigger groups",
+      "type": "howmany",
+      "rule": "find",
+      "numbers": [5, 10]
+    },
+    {
+      "name": "Tens and more",
+      "type": "howmany",
+      "rule": "see",
+      "look": "frame",
+      "numbers": [8, 20]
+    },
+    {
+      "name": "Which number is missing?",
+      "type": "pattern",
+      "rule": "step",
+      "start": [1, 8],
+      "step": [1, 2],
+      "length": 6,
+      "blanks": 1
+    },
+    {
+      "name": "Sticks of ten",
+      "type": "howmany",
+      "rule": "see",
+      "look": "sticks",
+      "numbers": [11, 99]
+    }
+  ]
+}

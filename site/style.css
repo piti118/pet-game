@@ -2146,7 +2146,91 @@ textarea {
   }
 }
 
+/* ---------- Picture puzzles (world/pictures.js) ---------- */
+.scene {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  margin: 0 50px 8px;
+  font-size: 32px;
+  font-weight: 900;
+}
+.scene svg {
+  display: block;
+  max-width: 100%;
+  max-height: 150px;
+}
+.scene.cue svg {
+  height: 40px;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 auto 8px;
+}
+.choices button {
+  display: grid;
+  place-items: center;
+  min-width: 84px;
+  height: 64px;
+  border-radius: 18px;
+  border: 4px solid transparent;
+  background: var(--cream);
+  font-size: 30px;
+  font-weight: 900;
+}
+.choices.pictures button {
+  width: calc((100% - 20px) / 3);
+  height: auto;
+  padding: 4px;
+}
+.choices.two button,
+.choices.four button {
+  width: calc((100% - 10px) / 2);
+}
+.choices.ribbons button {
+  width: 100%;
+}
+.choices.things button {
+  width: calc((100% - 30px) / 4);
+  min-width: 0;
+}
+.choices.things svg {
+  height: 58px;
+}
+/* Nothing stands above these, so they start under the two round buttons. */
+.choices.bare {
+  margin-top: 46px;
+}
+.choices.four svg {
+  height: 84px;
+}
+.choices svg {
+  width: 100%;
+}
+.choices button[aria-pressed='true'] {
+  border-color: #58a846;
+  background: #dff2d0;
+}
+.choices em {
+  color: var(--red);
+  font-size: 18px;
+  font-style: normal;
+}
+
 /* ---------- The math map ---------- */
+.meadow {
+  --land: #e9f6b8;
+  --deep: #4a5f1f;
+  --cave: #6d9a34;
+}
+.beach {
+  --land: #fde9c0;
+  --deep: #74502a;
+  --cave: #c2763d;
+}
 .woods {
   --land: #dff2d0;
   --deep: #35583f;
