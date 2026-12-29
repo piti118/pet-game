@@ -23,7 +23,9 @@ import {
 import { loadBuiltInPacks } from './packs.mjs';
 
 loadBuiltInPacks();
-const [ADD, COMPARE, PATTERNS, GATE] = STOPS;
+const [COUNT, SHAPES] = STOPS;
+const [ADD, COMPARE, PATTERNS, GATE] = STOPS.slice(8);
+const EARLY = 'puzzle-1b-mix';
 const checked = (extra) => ({ ...freshPath(), check: null, ...extra });
 const play = (path, stop, right = 4) => finishRoom(path, stop, nextRoom(path, stop), right);
 
@@ -37,7 +39,7 @@ test('every stop is a pack of its land, and only gates are mixes', () => {
 });
 
 test('one path from the first cave to the last gate, one door at a time', () => {
-  const path = checked();
+  const path = checked({ at: COUNT, from: COUNT });
   let rooms = 0;
   while (!isFinished(path)) {
     const stop = path.at;
@@ -95,10 +97,33 @@ test('the first three rooms move her ahead or back, once', () => {
 
   const first = start(ADD);
   for (let i = 0; i < 3; i++) play(first, ADD, 0);
-  assert.equal(first.at, ADD);
+  assert.equal(first.at, EARLY, 'a child who starts at 1C can go back to the lands before it');
   const fine = start(COMPARE);
   for (let i = 0; i < 3; i++) play(fine, COMPARE, 4);
   assert.deepEqual([fine.at, fine.check], [COMPARE, null]);
+});
+
+test('a child who was playing before the early lands came is not sent there, and they pay little', () => {
+  // A save from before has no `from`.
+  const { from, ...old } = { ...freshPath(), asked: true };
+  const path = mendPath(old);
+  assert.equal(from, ADD);
+  for (let i = 0; i < 3; i++) play(path, ADD, 0);
+  assert.deepEqual([path.at, path.check], [ADD, null]);
+  assert.ok(isOpen(path, COUNT), 'she may play there');
+  assert.equal(play(path, COUNT, 5).pay, 2);
+  assert.equal(play(path, ADD, 5).pay, 10);
+  assert.equal(path.at, ADD);
+});
+
+test('a child who is just starting gets full pay, also after moving back', () => {
+  const path = startAt(freshPath(), { at: COUNT, easy: [] });
+  assert.equal(play(path, COUNT, 5).pay, 10);
+  const moved = checked();
+  move(moved, -8);
+  assert.deepEqual([moved.at, play(moved, COUNT, 5).pay], [COUNT, 10]);
+  startAt(moved, { at: PATTERNS, easy: [] });
+  assert.equal(play(moved, COUNT, 5).pay, 10, 'a cave that was hers stays hers');
 });
 
 test('an easy cave has one quick room, unless she has begun its rooms', () => {
@@ -111,6 +136,10 @@ test('an easy cave has one quick room, unless she has begun its rooms', () => {
 
 test('answers turn into a start that makes sense', () => {
   const from = (stage, easy = [], hard = []) => suggest({ stage, easy, hard });
+  assert.equal(from('1A').at, COUNT);
+  assert.equal(from('1A', ['count']).at, SHAPES);
+  assert.equal(from('1B').at, 'puzzle-1b-add');
+  assert.equal(from('', [], ['shapes']).at, SHAPES, 'mixed, but only the first steps are tricky');
   assert.equal(from('1C').at, ADD);
   assert.equal(from('2B').at, 'puzzle-2b-take');
   assert.equal(from('').at, PATTERNS);
@@ -118,13 +147,14 @@ test('answers turn into a start that makes sense', () => {
   assert.equal(from('', ['add'], ['numbers']).at, 'puzzle-1d-numbers');
   assert.equal(from('1C', ['add', 'compare', 'patterns']).at, 'puzzle-1d-measure', 'gates are no start');
   const all = Object.keys(SKILLS);
-  for (const stage of ['', '1C', '1D', '2A', '2B']) assert.ok(STOPS.includes(from(stage, all).at));
+  for (const stage of ['', '1A', '1B', '1C', '1D', '2A', '2B'])
+    assert.ok(STOPS.includes(from(stage, all).at));
 });
 
 test('a parent can move her, and choosing a new start keeps her stars', () => {
   const path = freshPath();
   finishRoom(path, ADD, 1, 5);
-  move(path, -1);
+  move(path, -99);
   assert.equal(path.at, ADD);
   move(path, 3);
   assert.deepEqual([path.at, path.check], [GATE, null]);

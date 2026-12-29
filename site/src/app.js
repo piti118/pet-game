@@ -322,6 +322,7 @@ const startMath = (t, more) =>
     auto: levelIn(t.pack),
     levels: getPack(t.pack).levels,
     mix: getPack(t.pack).mix,
+    aloud: getPack(t.pack).aloud,
     met: [...S.met],
     ...more,
   });
@@ -729,6 +730,8 @@ const lessonName = (t) => {
 /* What a level is about, for a parent. Each grade has four, A to D. */
 const STAGE_NOTE = {
   '': 'Counting, adding and sharing up to 16.',
+  '1A': 'Before or at the start of grade 1. Counting, shapes and comparing, with nothing to read.',
+  '1B': 'First half of grade 1. Adding and taking away up to 10, and sorting.',
   '1C': 'Second half of grade 1. Numbers to 100.',
   '1D': 'End of grade 1. Past 100, measuring, clocks and logic.',
   '2A': 'Start of grade 2. Place value, the number line and bigger sums.',

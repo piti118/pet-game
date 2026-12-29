@@ -140,10 +140,86 @@ const JUDGE = {
     const long = way === 'long' ? +n : q.other.length + (way === 'longer' ? +n : -n);
     return end - q.from === long;
   },
+  howmany: (q, at) => {
+    const n = play.ask(q).match(/\d+/g)?.map(Number) ?? [];
+    const chosen = q.options[at];
+    if (q.rule === 'find') return new Set(chosen).size === n[0];
+    return (
+      chosen ===
+      { see: q.spots ? new Set(q.spots).size : q.n, ten: 10 - q.n, both: n[0] + n[1], away: n[0] - n[1] }[
+        q.rule
+      ]
+    );
+  },
+  most: (q, at) => {
+    const n = q.options.map((o) => new Set(o.spots).size);
+    return n.every((x, i) => i === at || (/more|most/.test(play.ask(q)) ? x < n[at] : x > n[at]));
+  },
+  long: (q, at) =>
+    q.options.every(
+      (o, i) =>
+        i === at ||
+        (play.ask(q).includes('longest') ? o.length < q.options[at].length : o.length > q.options[at].length),
+    ),
+  shape: (q, at) => {
+    const sides = { circle: 0, triangle: 3, square: 4, rectangle: 4, pentagon: 5, hexagon: 6 };
+    const { name } = q.options[at];
+    if (q.rule === 'corners') return sides[name] === +play.ask(q).match(/\d/)[0];
+    return play.ask(q).endsWith(name) || (play.ask(q).endsWith('rectangle') && name === 'square');
+  },
+  turn: (q, at) => {
+    const same = turns(q.target).includes(drawn(q.options[at]));
+    return q.rule === 'same' ? same : drawn(q.target) === drawn(q.options[at]);
+  },
+  odd: (q, at) => {
+    const alone = ['colour', 'name', 'size'].filter((key) => {
+      const others = q.options.filter((_, i) => i !== at).map((o) => o[key]);
+      return new Set(others).size === 1 && others[0] !== q.options[at][key];
+    });
+    return alone.length > 0;
+  },
+  gather: (q, on) => {
+    const words = play
+      .ask(q)
+      .replace(/^Tap all (the|that are not) /, '')
+      .split(' ');
+    const wanted = words.filter((w) => w !== 'ones').map((w) => w.replace(/s$/, ''));
+    return q.cards.every((card, i) => {
+      const fits = wanted.every((w) => Object.values(card).includes(w));
+      return on[i] === (q.rule === 'not' ? !fits : fits);
+    });
+  },
   spot: (q, tick) => {
     const n = play.ask(q).match(/\d+/g).map(Number);
     return q.start + tick * q.unit === sum(n) / n.length;
   },
+};
+/* A piece as a drawing in rows, wherever it lies, and that drawing turned by hand. */
+const drawn = (cells) => {
+  const [xs, ys] = [0, 1].map((i) => cells.map((c) => c[i]));
+  const rows = [];
+  for (let y = Math.min(...ys); y <= Math.max(...ys); y++) {
+    let row = '';
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x++)
+      row += cells.some((c) => c[0] === x && c[1] === y) ? '#' : '.';
+    rows.push(row);
+  }
+  return rows.join('/');
+};
+const turns = (cells) => {
+  const all = [drawn(cells)];
+  for (let i = 0; i < 3; i++) {
+    const rows = all.at(-1).split('/');
+    all.push(
+      Array.from(rows[0], (_, x) =>
+        rows
+          .map((row) => row[x])
+          .reverse()
+          .join(''),
+      ).join('/'),
+    );
+  }
+  return all;
 };
 /* Reads a clue the way a person would. */
 const saysTrue = (text, n) => {
@@ -166,6 +242,7 @@ const shuffled = (list, random) => {
 /* What she might leave on the board: something at random, or the answer with one thing changed. */
 const attempt = (q, random) => {
   const any = (n) => Math.floor(random() * n);
+  if (q.options) return any(q.options.length);
   if (usesTiles(q.kind))
     return shuffled(
       q.tiles.map((_, i) => i),
@@ -174,6 +251,7 @@ const attempt = (q, random) => {
   switch (q.kind) {
     case 'basket':
     case 'mystery':
+    case 'gather':
       return q.cards.map((_, i) => (any(4) ? q.answer[i] : !q.answer[i]));
     case 'path': {
       const way = [q.start];
@@ -289,6 +367,15 @@ test('patterns: no other tile would do', () => {
   }
 });
 
+test('picture puzzles: exactly one picture is right', () => {
+  for (const kind of ['howmany', 'most', 'long', 'shape', 'turn', 'odd'])
+    for (const q of questions(kind)) {
+      const right = q.options.filter((_, i) => JUDGE[kind](q, i));
+      assert.equal(right.length, 1, JSON.stringify(q));
+      assert.ok(q.options.length >= 2);
+    }
+});
+
 test('hops: there is no shorter way than the paws she gets', () => {
   for (const q of questions('hops', 100)) {
     const all = q.sizes.flatMap((h) => [h, -h]);
@@ -325,7 +412,7 @@ test('packs load whatever order the files arrive in', async (t) => {
 });
 
 test('parents find every puzzle by level, then topic', () => {
-  assert.deepEqual(stages(), ['', '1C', '1D', '2A', '2B']);
+  assert.deepEqual(stages(), ['', '1A', '1B', '1C', '1D', '2A', '2B']);
   for (const stage of stages().slice(1)) {
     const packs = allPacks().filter((pack) => pack.stage === stage);
     assert.equal(packs.length, 4);
@@ -360,4 +447,12 @@ test('puzzle levels that make no sense are refused', () => {
   refused({ type: 'spot', start: [-1, 4] });
   refused({ type: 'blocks', numbers: [0, 5000] });
   refused({ type: 'lineup', friends: 6 });
+  refused({ type: 'howmany', rule: 'see', numbers: [1, 50] });
+  refused({ type: 'howmany', rule: 'constructor', numbers: [1, 5] });
+  refused({ type: 'most', rule: 'more', numbers: [1, 40] });
+  refused({ type: 'long', rule: 'longest', lengths: [2, 3] });
+  refused({ type: 'shape' });
+  refused({ type: 'turn', rule: 'spin' });
+  refused({ type: 'odd', mixed: 9 });
+  refused({ type: 'gather', traits: 0 });
 });

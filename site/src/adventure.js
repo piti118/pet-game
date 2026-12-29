@@ -17,6 +17,12 @@ import {
 import { stopName } from './setup.js';
 
 const SIGN = {
+  'puzzle-1a-count': '1 2 3',
+  'puzzle-1a-shapes': '○ △',
+  'puzzle-1a-compare': '●●&gt;●',
+  'puzzle-1b-add': '2+1',
+  'puzzle-1b-take': '3−1',
+  'puzzle-1b-sort': '○○△',
   'puzzle-1c-add': '+ −',
   'puzzle-1c-compare': '&lt; &gt;',
   'puzzle-1c-patterns': '2 4 6',
@@ -48,7 +54,22 @@ const dial = (x, y) =>
   `<circle cx="${x}" cy="${y}" r="24" fill="#fff6e0" stroke="#c98f45" stroke-width="6"/><path d="M${x} ${y - 14}v14l10 6" fill="none" stroke="#c98f45" stroke-width="5"/>`;
 const tower = (x, y, h) =>
   `<path d="M${x} ${y}v-${h}h12v12h12v-12h12v12h12v-12h12v12h12v-12h12v${h}z" fill="#54397a"/><rect x="${x + 36}" y="${y - h + 34}" width="12" height="20" rx="6" fill="#ffd97a"/>`;
+const flower = (x, y, r, colour) =>
+  `<path d="M${x} ${y}v${r * 3}" stroke="#6fae58" stroke-width="6"/>${[0, 72, 144, 216, 288].map((a) => `<circle cx="${x}" cy="${y - r}" r="${r * 0.7}" fill="${colour}" transform="rotate(${a} ${x} ${y})"/>`).join('')}<circle cx="${x}" cy="${y}" r="${r * 0.6}" fill="#ffd34d"/>`;
+const shell = (x, y, r) =>
+  `<path d="M${x} ${y + r}L${x - r} ${y - r / 4}a${r} ${r} 0 0 1 ${r * 2} 0z" fill="#ff9d8a"/><path d="M${x} ${y + r}V${y - r}M${x} ${y + r}l${-r / 2}-${r * 1.8}M${x} ${y + r}l${r / 2}-${r * 1.8}" stroke="#fff" stroke-width="3"/>`;
 const SCENE = {
+  meadow:
+    '<circle cx="40" cy="40" r="46" fill="#ffd34d"/>' +
+    flower(350, 170, 22, '#f58aa6') +
+    flower(30, 320, 24, '#9b8ae0') +
+    flower(352, 480, 26, '#ff9d5c') +
+    flower(40, 600, 20, '#f58aa6'),
+  beach:
+    '<path d="M390 0c-60 90 20 170-30 260s50 180 0 260 10 120-20 180h50z" fill="#7cc7e8"/>' +
+    shell(30, 330, 26) +
+    shell(52, 590, 20) +
+    shell(330, 150, 18),
   woods: tree(346, 190, 42) + tree(24, 330, 46) + tree(350, 520, 48) + tree(30, 610, 30),
   canyon:
     '<path d="M390 120 300 260h90zM0 270l84 160H0zM390 420 290 610h100z" fill="#e5b873"/>' +
@@ -99,6 +120,8 @@ export const caveView = (path, stop, face) => {
 
 /* The stone wall behind the pet while she is in a room. */
 const STONE = {
+  meadow: ['#7fae4e', '#6a973d', '#557c30'],
+  beach: ['#c99a5b', '#b38549', '#98703b'],
   woods: ['#4d7a55', '#3b6344', '#2f5037'],
   canyon: ['#a06a3a', '#83532a', '#6a4220'],
   mines: ['#3d7b96', '#2c6079', '#214c61'],

@@ -12,6 +12,7 @@ A pack is one JSON file: data only, never code. The pet, the coins and the saves
 | `levels`   | 1 to 20 levels, easiest first. Saves store the position, so only add new ones at the end.  |
 | `stage`    | Optional. How far along: grade and quarter, such as `1C`. Parents choose this first        |
 | `about`    | Optional. One line for parents                                                             |
+| `aloud`    | Optional. `true` says every question out loud by itself, for children who can't read yet   |
 | `mix`      | Instead of `levels`: ids of other packs. Every question is a surprise from one of them     |
 
 ## Counting
@@ -49,6 +50,13 @@ are filled in already. Fields in brackets can be left out.
 | `hops`     | Get from one number to another in a few hops    | `start`, `hops` (sizes), `moves`, [`way` `up` or `down`], [`back`: too far, then back]     |
 | `clock`    | Set the hands                                   | [`step` in minutes], [`later`: a range of steps]                                           |
 | `ribbon`   | Cut a ribbon to a length                        | `length`, [`from`: where it starts], [`than`: longer or shorter than another], [`way`]     |
+| `howmany`  | Count, find a group, or add and take away       | `rule` `see`, `find`, `ten`, `both` or `away`, `numbers`, [`look` `frame` or `sticks`]     |
+| `most`     | Tap the group with more, or fewer               | `rule` `more` or `less`, `numbers`, [`groups` 2 or 3], [`sizes`: big and small ones]       |
+| `long`     | Tap the longest or shortest ribbon              | `rule` `longest` or `shortest`, `lengths`, [`lined`: all start at the same place]          |
+| `shape`    | Find a shape                                    | `rule` `name` or `corners`                                                                 |
+| `turn`     | Find a turned piece, or fill a hole             | `rule` `same` or `hole`, [`flips`: wrong ones are flipped over]                            |
+| `odd`      | Tap the one that doesn't belong                 | [`mixed` 0 to 2: how many other things differ too]                                         |
+| `gather`   | Tap all that match                              | [`traits` 1 or 2], [`not`]                                                                 |
 | `spot`     | Find a number, or the middle of two, on a line  | `start` (in tens of a unit), [`unit` 1, 5 or 10], [`half`]                                 |
 
 - `template`: words with a space between. `_` is a gap for a tile, `__` a two-digit number made of digit cards, `?` a

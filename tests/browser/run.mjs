@@ -229,6 +229,8 @@ const scenarios = {
     return g;
   },
 
+  'puzzles of 1A can be played to the end': () => solveAll('1a', ['count', 'shapes', 'compare']),
+  'puzzles of 1B can be played to the end': () => solveAll('1b', ['add', 'take', 'sort']),
   'puzzles of 1C can be played to the end': () => solveAll('1c', ['add', 'compare', 'patterns']),
   'puzzles of 1D can be played to the end': () => solveAll('1d', ['numbers', 'measure', 'solve']),
   'puzzles of 2A can be played to the end': () => solveAll('2a', ['places', 'compare', 'add']),
@@ -339,6 +341,54 @@ const scenarios = {
       await g.act('room:puzzle-1c-add:1');
     }
     assert.notEqual((await g.saved()).trail, before.trail);
+    return g;
+  },
+
+  async 'a child who is just starting: the first land, and every question is said out loud'() {
+    const g = await open(site, played({ stampedDay: today, last: today }));
+    // No voice in a test browser, so listen to what the game wants to say.
+    await g.page.evaluate(() => {
+      window.said = [];
+      window.SpeechSynthesisUtterance = function (text) {
+        this.text = text;
+      };
+      Object.defineProperty(window, 'speechSynthesis', {
+        value: {
+          getVoices: () => [{ localService: true, lang: 'en-US' }],
+          speak: (words) => window.said.push(words.text),
+          cancel() {},
+        },
+      });
+    });
+    await g.act('pin');
+    await g.pin('4821');
+    await g.act('questions');
+    await g.shot('question-1-early');
+    await g.act('level:1A');
+    await g.act('answered');
+    await g.shot('question-2-early');
+    await g.act('answered');
+    await g.act('answered');
+    await g.shot('plan-early');
+    await g.act('begin');
+    await g.act('kid');
+    await g.page.evaluate(() => document.querySelector('[data-a="collect"]')?.click());
+    const { pts } = await g.saved();
+    await g.act('tab:desk');
+    await g.shot('map-meadow');
+    await g.act('cave:puzzle-1a-count');
+    await g.act('room:puzzle-1a-count:1');
+    await g.page.waitForSelector('#math.demo');
+    await g.shot('demo-early');
+    for (let i = 0; i < 5; i++) await finishPuzzle(g);
+    await g.act('chest');
+    const S = await g.saved();
+    assert.deepEqual(
+      [S.path.at, S.path.rooms['puzzle-1a-count'], S.pts - pts],
+      ['puzzle-1a-count', [0, 3], 10],
+    );
+    const said = await g.page.evaluate(() => window.said);
+    assert.ok(said.filter((text) => text.startsWith('How many berries?')).length >= 5, said.join());
     return g;
   },
 
@@ -550,7 +600,8 @@ const enter = async (g, q) => {
     const view = selector.includes('clock') ? [200, 200] : [340, 118];
     await page.mouse.move(box.x + (x / view[0]) * box.width, box.y + (y / view[1]) * box.height);
   };
-  if (q.tiles) for (const tile of q.answer) await tap(`.tray2 [data-tile="${tile}"]`);
+  if (q.options) await tap(`[data-option="${q.answer}"]`);
+  else if (q.tiles) for (const tile of q.answer) await tap(`.tray2 [data-tile="${tile}"]`);
   else if (q.cards) for (const [i, yes] of q.answer.entries()) yes && (await tap(`[data-card="${i}"]`));
   else if (q.kind === 'path') {
     for (const [i, cell] of q.answer.entries()) {

@@ -6,6 +6,18 @@ import { getPack } from './exercises.js';
 /* From easy to hard. A land's last stop is its gate, a mix of its caves. */
 export const LANDS = [
   {
+    id: 'meadow',
+    name: 'Sunny Meadow',
+    stage: '1A',
+    stops: ['puzzle-1a-count', 'puzzle-1a-shapes', 'puzzle-1a-compare', 'puzzle-1a-mix'],
+  },
+  {
+    id: 'beach',
+    name: 'Shell Beach',
+    stage: '1B',
+    stops: ['puzzle-1b-add', 'puzzle-1b-take', 'puzzle-1b-sort', 'puzzle-1b-mix'],
+  },
+  {
     id: 'woods',
     name: 'Berry Woods',
     stage: '1C',
@@ -31,18 +43,23 @@ export const LANDS = [
   },
 ];
 export const STOPS = LANDS.flatMap((land) => land.stops);
+/* Where she is until a parent answers the questions. The lands before it are for a child who is just starting. */
+const START = 'puzzle-1c-add';
+const isBefore = (a, b) => STOPS.indexOf(a) < STOPS.indexOf(b);
 export const landOf = (stop) => LANDS.find((land) => land.stops.includes(stop));
 export const isGate = (stop) => landOf(stop).stops.at(-1) === stop;
 
 /* What a parent can call easy or tricky, and the caves that practise it. */
 export const SKILLS = {
-  add: ['Adding', ['puzzle-1c-add', 'puzzle-2a-add']],
-  take: ['Taking away', ['puzzle-1c-add', 'puzzle-2b-take']],
-  compare: ['Comparing', ['puzzle-1c-compare', 'puzzle-2a-compare']],
+  count: ['Counting', ['puzzle-1a-count']],
+  shapes: ['Shapes', ['puzzle-1a-shapes']],
+  add: ['Adding', ['puzzle-1b-add', 'puzzle-1c-add', 'puzzle-2a-add']],
+  take: ['Taking away', ['puzzle-1b-take', 'puzzle-1c-add', 'puzzle-2b-take']],
+  compare: ['Comparing', ['puzzle-1a-compare', 'puzzle-1c-compare', 'puzzle-2a-compare']],
   patterns: ['Patterns', ['puzzle-1c-patterns']],
   measure: ['Clocks and rulers', ['puzzle-1d-measure']],
   numbers: ['Big numbers', ['puzzle-1d-numbers', 'puzzle-2a-places']],
-  logic: ['Puzzles', ['puzzle-1d-solve', 'puzzle-2b-expressions', 'puzzle-2b-solve']],
+  logic: ['Puzzles', ['puzzle-1b-sort', 'puzzle-1d-solve', 'puzzle-2b-expressions', 'puzzle-2b-solve']],
 };
 
 export const PUZZLES_IN_ROOM = 5;
@@ -51,7 +68,8 @@ export const STAR_PAY = 2;
 const CHECK_ROOMS = 3;
 
 export const freshPath = () => ({
-  at: STOPS[0], // the cave she is at
+  at: START, // the cave she is at
+  from: START, // the first cave that is new to her: rooms before it are too easy to pay in full
   asked: false, // has a parent answered the questions?
   easy: [], // caves with only one quick room
   rooms: {}, // best stars for each cave: [mix, room 1, room 2, ...]
@@ -66,6 +84,7 @@ export const mendPath = (saved) => {
   const path = freshPath();
   if (!saved || typeof saved !== 'object') return path;
   if (STOPS.includes(saved.at)) path.at = saved.at;
+  if (STOPS.includes(saved.from)) path.from = saved.from;
   path.asked = saved.asked === true;
   if (Array.isArray(saved.easy)) path.easy = STOPS.filter((stop) => saved.easy.includes(stop));
   for (const [id, stars] of Object.entries(saved.rooms || {}).slice(0, 200))
@@ -121,7 +140,7 @@ const checkStart = (path, stop, stars) => {
     return 'ahead';
   }
   const before = STOPS[STOPS.indexOf(stop) - 1];
-  if (total > CHECK_ROOMS || !before) return '';
+  if (total > CHECK_ROOMS || !before || isBefore(before, path.from)) return '';
   path.at = before;
   return 'back';
 };
@@ -142,7 +161,8 @@ export const finishRoom = (path, stop, room, right) => {
   const moved = checkStart(path, stop, stars);
   const passed = isDone(path, stop);
   if (passed && path.at === stop) path.at = nextStop(path);
-  return { stars, pay: 4 + stars * STAR_PAY, moved: moved || (passed ? 'passed' : '') };
+  const pay = isBefore(stop, path.from) ? REPLAY_PAY : 4 + stars * STAR_PAY;
+  return { stars, pay, moved: moved || (passed ? 'passed' : '') };
 };
 
 /** Which cave to start in, from a parent's answers. A stage of '' means she is mixed. */
@@ -150,17 +170,27 @@ export const suggest = ({ stage, easy, hard }) => {
   const caves = (keys) => keys.flatMap((key) => SKILLS[key][1]);
   const tricky = STOPS.filter((stop) => caves(hard).includes(stop));
   const simple = STOPS.filter((stop) => caves(easy).includes(stop) && !tricky.includes(stop));
-  if (!stage && tricky.length) return { at: tricky[0], easy: simple, tricky };
+  // Mixed means somewhere from 1C on, unless only the first steps are tricky.
+  const start = tricky.find((stop) => !isBefore(stop, START)) || tricky[0];
+  if (!stage && start) return { at: start, easy: simple, tricky };
   const from = STOPS.indexOf(
     stage ? LANDS.find((land) => land.stage === stage).stops[0] : 'puzzle-1c-patterns',
   );
   const at = STOPS.slice(from).find((stop) => !isGate(stop) && !simple.includes(stop));
   return { at: at || STOPS[from], easy: simple, tricky };
 };
-/** Start her in a cave. Stars she already has stay. */
-export const startAt = (path, { at, easy }) => Object.assign(path, { at, easy, asked: true, check: [] });
+const reachBack = (path, stop) => {
+  if (stop && isBefore(stop, path.from)) path.from = stop;
+};
+/** Start her in a cave. Stars she already has stay. The cave before it is hers too, in case this one is too hard. */
+export const startAt = (path, { at, easy }) => {
+  reachBack(path, STOPS[Math.max(0, STOPS.indexOf(at) - 1)]);
+  return Object.assign(path, { at, easy, asked: true, check: [] });
+};
 /** A parent moves her along the path. */
 export const move = (path, by) => {
   const i = STOPS.indexOf(path.at) + by;
-  if (STOPS[i]) Object.assign(path, { at: STOPS[i], check: null });
+  if (!STOPS[i]) return;
+  reachBack(path, STOPS[i]);
+  Object.assign(path, { at: STOPS[i], check: null });
 };
