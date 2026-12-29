@@ -55,8 +55,8 @@ import { Money } from './money.js';
 import { RIGHT_NEEDED, REST_MS, WRONG_ALLOWED, newPuzzle, restLeft } from './puzzle.js';
 import { caveBeside, journeyView, mark, newAnswers, planFor, questions, stopName } from './setup.js';
 import { KEY, createStorage, fromCode, toCode } from './storage.js';
-import { checkForUpdate, offlineReady } from './updates.js';
-import { VERSION } from './version.js';
+import { justUpdated, offlineReady, updateNow, updateReady } from './updates.js';
+import { versionName } from './version.js';
 import { World } from './world/index.js';
 
 /* ---------- The save ---------- */
@@ -97,7 +97,9 @@ let who = 'kid',
   room = null, // the room she is playing
   chest = null, // treasure she hasn't put away yet
   quiz = null, // a parent's answers about her level
-  resetting = false;
+  resetting = false,
+  updating = false,
+  updateNote = ''; // what the last check for updates found
 const levelIn = (pack) => S.levels[pack] || 1,
   titleOf = (t) => esc((t.lv ? levelName(t.pack, t.lv) : getPack(t.pack)?.title) || 'Lesson'),
   isPuzzles = (t) => !!getPack(t.pack)?.stage;
@@ -943,8 +945,16 @@ const prices = () =>
 /* ---------- This phone: which pet, backups and the app itself ---------- */
 const faces = (press, on) =>
   `<div class="pick">${KINDS.map((k) => `<button data-a="${press}:${k}" class="${on === k ? 'on' : ''}" aria-pressed="${on === k}"><img class="face" src="${World.FACE[k + 1]}" alt="">${PETS[k].n}<small>${PETS[k].t}</small></button>`).join('')}</div>`;
+const UPDATE_NOTES = {
+  latest: 'This is the newest version.',
+  offline: "Couldn't check. Is this phone online?",
+  failed: "The download didn't finish. Try again in a minute.",
+  unavailable: "This browser can't keep the app up to date. Reload the page instead.",
+};
+const newVersion = () =>
+  `<div class="page"><div class="wait"><span>A new version is ready</span><button data-a="tab:phone">Update</button></div></div>`;
 const phone = () =>
-  `<div class="page"><h1>This phone</h1><div class="f"><h2>Pet on this phone</h2>${faces('adopt', S.cur)}<p class="note">Each phone can have a different pet. She keeps everything she has, and new friends still come after 7 days.</p></div><div class="f"><h2>Keep her progress safe</h2><p class="note">Everything is saved on this phone only, and app updates don't touch it. A backup code holds all of it, in case you change phones.</p>${storage.working() ? '' : `<p class="warn">This phone isn't saving right now. Private browsing or a full phone can cause that.</p>`}<button class="go alt" data-a="backup">Copy a backup code</button><button class="go alt" data-a="restore">Use a backup code</button>${storage.copies().length ? '<button class="go alt" data-a="copies">Go back to an earlier day</button>' : ''}</div><div class="f"><h2>The app</h2><p class="note">${isInstalled() ? 'On the Home Screen.' : "In the browser. The Home Screen app keeps its own progress, so what she earns here won't show there."} ${offlineReady() ? 'Works without internet.' : 'Not ready for offline yet. Keep it open for a moment with internet on.'} Version ${VERSION}.</p><button class="go alt" data-a="update">Check for updates</button></div><div class="f"><h2>For testing</h2><button class="go alt" data-a="nextday">Next day</button></div></div>`;
+  `<div class="page"><h1>This phone</h1><div class="f"><h2>The app</h2><p><b>Version ${versionName()}</b></p><button class="go ${updateReady() ? '' : 'alt'}" data-a="update" ${updating ? 'disabled' : ''}>${updating ? 'Looking for a new version...' : updateReady() ? 'Update now' : 'Check for updates'}</button><p class="note" role="status">${updateNote || (updateReady() ? 'A new version is ready.' : 'New versions also come by themselves when you open the app.')} Updating keeps her coins, pets and everything else.</p><p class="note">${isInstalled() ? 'On the Home Screen.' : "In the browser. The Home Screen app keeps its own progress, so what she earns here won't show there."} ${offlineReady() ? 'Works without internet.' : 'Not ready for offline yet. Keep it open for a moment with internet on.'}</p></div><div class="f"><h2>Pet on this phone</h2>${faces('adopt', S.cur)}<p class="note">Each phone can have a different pet. She keeps everything she has, and new friends still come after 7 days.</p></div><div class="f"><h2>Keep her progress safe</h2><p class="note">Everything is saved on this phone only, and app updates don't touch it. A backup code holds all of it, in case you change phones.</p>${storage.working() ? '' : `<p class="warn">This phone isn't saving right now. Private browsing or a full phone can cause that.</p>`}<button class="go alt" data-a="backup">Copy a backup code</button><button class="go alt" data-a="restore">Use a backup code</button>${storage.copies().length ? '<button class="go alt" data-a="copies">Go back to an earlier day</button>' : ''}</div><div class="f"><h2>For testing</h2><button class="go alt" data-a="nextday">Next day</button></div></div>`;
 const summary = (s) =>
   [
     Money.text(s.pts),
@@ -1089,9 +1099,9 @@ const render = () => {
     $('phone').dataset.room = S.room;
   }
   $('head').innerHTML = kid
-    ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div><div style="display:flex;gap:8px"><button class="pill round" data-a="friends" aria-label="Friends">${ICON.paw.replace('fill="#fff"', 'fill="#d9263f"')}</button><button class="pill" data-a="pin" style="padding-left:14px">Grown-ups</button></div></div>`
+    ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div><div style="display:flex;gap:8px"><button class="pill round" data-a="friends" aria-label="Friends">${ICON.paw.replace('fill="#fff"', 'fill="#d9263f"')}</button><button class="pill" data-a="pin" style="padding-left:14px" ${updateReady() ? 'aria-label="Grown-ups, a new version is ready"' : ''}>Grown-ups${updateReady() ? '<i class="dot"></i>' : ''}</button></div></div>`
     : `<div class="bar"><b>Parent side</b><button class="pill" data-a="kid">Back to ${pet()}</button></div>`;
-  v.innerHTML = VIEW[tab]();
+  v.innerHTML = (kid || tab === 'phone' || !updateReady() ? '' : newVersion()) + VIEW[tab]();
   v.scrollTop = shown === id ? keep : 0;
   if (slid) v.querySelector('.things')?.scrollTo(slid, 0);
   if (shown !== id && kid && tab === 'desk')
@@ -1111,7 +1121,7 @@ const render = () => {
           ['give', 'Give', 0],
           ['lessons', 'Lessons', 0],
           ['prices', 'Money', 0],
-          ['phone', 'Phone', 0],
+          ['phone', 'Phone', updateReady() ? '1' : 0],
         ]
   )
     .map(
@@ -1134,6 +1144,7 @@ const A = {
     wear(k);
   },
   tab(k) {
+    updateNote = '';
     close();
     D = quiz = cave = chest = null;
     edit = false;
@@ -1547,11 +1558,15 @@ const A = {
     location.reload();
   },
   async update() {
-    toast('Looking for a new version');
-    const found = await checkForUpdate();
-    if (found !== 'updating')
-      toast(found === 'latest' ? 'This is the newest version' : 'No internet. Try again later');
-    else toast('Getting the new version');
+    if (updating) return;
+    updating = true;
+    render();
+    save();
+    const found = await updateNow();
+    if (found === 'updating') return; // The game restarts in a moment.
+    updating = false;
+    updateNote = UPDATE_NOTES[found];
+    if (who === 'grown' && tab === 'phone') render();
   },
   nextday() {
     S.shift++;
@@ -1613,12 +1628,19 @@ onInstallable(() => {
 });
 
 /** True when restarting for a new version wouldn't interrupt anything. */
-export const isIdle = () => !sheet && !D && !quiz && !N && !edit && !$('ui').classList.contains('off');
+export const isIdle = () =>
+  !sheet && !D && !quiz && !N && !edit && !moving && !$('ui').classList.contains('off');
+
+/** A new version is on the phone. Show the hint, unless something is going on: then the next screen shows it. */
+export const onUpdateReady = () => {
+  if (isIdle() && !updating) render();
+};
 
 Money.use(S.money, S.ownMoney);
 clock();
 render();
 if (!S.picked) welcome();
+if (justUpdated()) news = `Updated to version ${versionName()}`;
 if (news) {
   toast(news);
   news = '';

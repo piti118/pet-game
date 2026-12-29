@@ -10,7 +10,7 @@ const NOT_CACHED = /(^sw\.js$|LICENSE|OFL\.txt$|README\.md$)/;
 
 const version =
   process.argv[2] ||
-  `${new Date().toISOString().slice(0, 10)}-${(process.env.GITHUB_SHA || 'local').slice(0, 7)}`;
+  `${new Date().toISOString().slice(0, 16).replace(':', '')}-${(process.env.GITHUB_SHA || 'local').slice(0, 7)}`;
 if (!/^[\w.-]+$/.test(version) || version === 'dev') throw new Error(`Not a usable version: ${version}`);
 
 await rm(dist, { recursive: true, force: true });
