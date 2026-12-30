@@ -4,6 +4,7 @@
 const MINUTE = 6e4;
 const AWAY = 36e5;
 export const TURNS = [10, 20, 30, 0]; // minutes a parent can give; 0 is no limit
+const MOST = 60; // minutes in one turn, also when a parent adds some
 
 export const freshTurn = () => ({
   given: 30, // minutes, or 0 for no limit. A new phone starts with one turn.
@@ -16,7 +17,7 @@ export const freshTurn = () => ({
 export const mendTurn = (saved) => {
   const turn = freshTurn();
   if (!saved || typeof saved !== 'object') return turn;
-  if (TURNS.includes(saved.given)) turn.given = saved.given;
+  if (Number.isInteger(saved.given) && saved.given >= 0 && saved.given <= MOST) turn.given = saved.given;
   const all = turn.given * MINUTE;
   turn.left = Number.isFinite(saved.left) && saved.left >= 0 ? Math.min(all, Math.floor(saved.left)) : all;
   if (typeof saved.math === 'boolean') turn.math = saved.math;
@@ -38,9 +39,15 @@ export const lookIn = (turn, now) => {
     Object.assign(turn, { given: turn.given || TURNS[0], left: 0 });
   turn.at = now;
 };
-/** A parent hands over the phone. Minutes left from the last turn are not added. */
+/** Is she in the middle of a turn that will end? Then minutes are added to it. */
+export const canAdd = (turn) => turn.given > 0 && turn.left > 0;
+/** A parent hands over the phone, or gives a few minutes more. */
 export const startTurn = (turn, minutes) => {
-  if (TURNS.includes(minutes)) Object.assign(turn, { given: minutes, left: minutes * MINUTE, closed: false });
+  if (!TURNS.includes(minutes)) return;
+  const adds = minutes > 0 && canAdd(turn);
+  const left = Math.min(MOST * MINUTE, minutes * MINUTE + (adds ? turn.left : 0));
+  const given = adds ? Math.max(turn.given, Math.ceil(left / MINUTE)) : minutes;
+  Object.assign(turn, { given, left, closed: false });
 };
 /** A parent takes the phone back. Nothing can start until the next turn, whatever was chosen about math. */
 export const endTurn = (turn) =>

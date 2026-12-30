@@ -79,7 +79,7 @@ import {
 } from './setup.js';
 import { reviewed, skillOf } from './review.js';
 import { KEY, createStorage, fromCode, toCode } from './storage.js';
-import { TURNS, endTurn, isMathOpen, isOver, lookIn, minutesLeft, spend, startTurn } from './turn.js';
+import { TURNS, canAdd, endTurn, isMathOpen, isOver, lookIn, minutesLeft, spend, startTurn } from './turn.js';
 import { justUpdated, offlineReady, updateNow, updateReady } from './updates.js';
 import { versionName } from './version.js';
 import { paintClock } from './world/clockface.js';
@@ -1020,7 +1020,7 @@ const turnState = () => {
   return left === Infinity ? 'She has no limit now.' : `She has ${minutes(left)} left.`;
 };
 const turnCard = () =>
-  `<section class="turn"><h2>Hand over the phone</h2><div class="ask"><p class="note" role="status">${turnState()}</p>${!canExplore() ? '' : '<button class="small" data-a="endturn">End it now</button>'}</div><button class="ask" role="switch" aria-checked="${S.turn.math}" data-a="freemath:${S.turn.math ? 0 : 1}"><span>Math has no time limit</span><i class="switch"></i></button><div class="row">${TURNS.map((n) => `<button class="go" data-a="turn:${n}">${n ? `${n} min` : 'No limit'}</button>`).join('')}</div></section>`;
+  `<section class="turn"><h2>Hand over the phone</h2><div class="ask"><p class="note" role="status">${turnState()}</p>${!canExplore() ? '' : '<button class="small" data-a="endturn">End it now</button>'}</div><button class="ask" role="switch" aria-checked="${S.turn.math}" data-a="freemath:${S.turn.math ? 0 : 1}"><span>Math has no time limit</span><i class="switch"></i></button><div class="row">${TURNS.map((n) => `<button class="go" data-a="turn:${n}">${n ? `${canAdd(S.turn) ? '+' : ''}${n} min` : 'No limit'}</button>`).join('')}</div></section>`;
 
 /* ---------- Parent side ---------- */
 const asking = () => S.pin && !resetting;

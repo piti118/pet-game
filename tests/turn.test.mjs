@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { advance, dayOf } from '../site/src/clock.js';
 import { fresh, read } from '../site/src/state.js';
 import {
+  canAdd,
   endTurn,
   freshTurn,
   isMathOpen,
@@ -42,8 +43,8 @@ test('only a parent starts the next turn, however many days pass', () => {
   assert.equal(minutesLeft(S.turn), 10, 'minutes she did not use are kept');
 });
 
-test('a new turn replaces what was left, and keeps the choice about math', () => {
-  const turn = { ...freshTurn(), math: false };
+test('a new turn keeps the choice about math', () => {
+  const turn = { ...usedUp(), math: false };
   startTurn(turn, 20);
   assert.deepEqual([minutesLeft(turn), turn.math], [20, false]);
   startTurn(turn, 7);
@@ -82,6 +83,21 @@ test('a turn ends once the phone was put away for an hour', () => {
   const old = mendTurn({ given: 30, left: 5 * MIN, math: true });
   lookIn(old, at(9, 12));
   assert.equal(minutesLeft(old), 5, 'a save from before this rule');
+});
+
+test('during a turn a parent adds minutes, up to an hour', () => {
+  const turn = usedUp();
+  startTurn(turn, 10);
+  spend(turn, 2 * MIN);
+  assert.ok(canAdd(turn));
+  startTurn(turn, 10);
+  assert.deepEqual([minutesLeft(turn), turn.given], [18, 18]);
+  assert.deepEqual(mendTurn({ ...turn }), turn, 'an amount that is on no button is kept');
+  for (let i = 0; i < 4; i++) startTurn(turn, 30);
+  assert.equal(minutesLeft(turn), 60);
+  startTurn(turn, 0);
+  startTurn(turn, 10);
+  assert.equal(minutesLeft(turn), 10, 'after no limit there is nothing to add to');
 });
 
 test('odd values in a save become a normal turn', () => {
