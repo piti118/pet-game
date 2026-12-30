@@ -3,7 +3,8 @@
 import { S, T, V, PI, cam, lin, surface, sin, cos, max, mix } from './scene.js';
 import { part, around } from './build.js';
 import { carpetTexture, paperTexture } from './papers.js';
-import { hourOf, paintView, viewTexture } from './sky.js';
+import { lettersReady, paintClock } from './clockface.js';
+import { light, underSky, viewTexture } from './sky.js';
 import { shadowUnder, softPicture } from './shade.js';
 
 const WALL = -2.9;
@@ -13,19 +14,25 @@ const STYLE = {
   plain: {
     paper: 'plain', floor: 'oak', panel: 0xfffaf3, rug: [0xff9fb2, 0xfff3f0, 0xffc6cf], curtain: 0xff8fa6,
     fridge: [0xb4e6d9, 0x86cdbb], door: [0x9d8cec, 0xffe9b8], tub: [0x86c6f2, 0xffffff], bed: [0x9d8cec, 0xffd95c],
-    shelf: 0xd99c62, lamp: 0xffb52e, frame: 0xffffff,
+    shelf: 0xd99c62, lamp: 0xffb52e, frame: 0xffffff, clock: 0xffa9b9,
   },
   stars: {
     paper: 'stars', floor: 'lilac', panel: 0x8a79d2, rug: [0x7a68c8, 0xffe9a0, 0x9b8ae6], curtain: 0x7f9bee,
     fridge: [0x9fb4f5, 0x7b90dd], door: [0x4f418f, 0xffe9a0], tub: [0x8fa6f7, 0xeef0ff], bed: [0x5f50ad, 0xffe07a],
-    shelf: 0xb7a6f0, lamp: 0xffd24a, frame: 0xd9d0ff,
+    shelf: 0xb7a6f0, lamp: 0xffd24a, frame: 0xd9d0ff, clock: 0x8fa6f7,
   },
   unicorn: {
     paper: 'dream', floor: 'milk', panel: 0xffffff, rug: RAINBOW, curtain: 0xcdb4ff,
     fridge: [0xe9c9f5, 0xcfa3e8], door: [0xffb877, 0xfff3c4], tub: [0xffb3d9, 0xffffff], bed: [0xffb3d9, 0xbfe6ff],
-    shelf: 0xffc7dd, lamp: 0xffd24a, frame: 0xffffff,
+    shelf: 0xffc7dd, lamp: 0xffd24a, frame: 0xffffff, clock: 0xc9b0ff,
   },
 }; // prettier-ignore
+
+/* Every room has the same clock on the wall. */
+const clockTexture = new T.CanvasTexture(document.createElement('canvas'));
+clockTexture.image.width = clockTexture.image.height = 512;
+clockTexture.encoding = T.sRGBEncoding;
+clockTexture.anisotropy = 8;
 
 const build = {
   shell(g, c) {
@@ -34,6 +41,7 @@ const build = {
     const floor = surface(g, 20, 20, carpetTexture(c.floor));
     floor.rotation.x = -PI / 2;
     floor.position.z = WALL + 10;
+    for (const { material } of [wall, floor]) underSky(material, 'wall');
     // Panels along the bottom of the wall, and the shade where wall and floor meet.
     const p = part(g);
     p.box(c.panel, [20, 0.95, 0.05], [0, 0.48, WALL + 0.03], [0, 0, 0], 0.02);
@@ -268,6 +276,26 @@ const build = {
       .seal();
     return t;
   },
+  clock(g, c) {
+    const t = new T.Group();
+    t.position.set(-1.2, 3.36, WALL + 0.12);
+    g.add(t);
+    const p = part(t, [0, 0, 0], 'shiny');
+    p.tube(c.clock, [0.37, 0.37, 0.12], [0, 0, 0], [PI / 2, 0, 0]);
+    p.ring(c.clock, [0.35, 0.04], [0, 0, 0.05]);
+    // Round ears, so that it looks like one of the toys.
+    for (const s of [-1, 1])
+      p.ball(c.clock, [0.12, 0.12, 0.06], [s * 0.26, 0.31, -0.01]).ball(
+        0xffffff,
+        [0.065, 0.065, 0.03],
+        [s * 0.26, 0.31, 0.04],
+      );
+    p.seal();
+    const face = surface(t, 0.68, 0.68, clockTexture);
+    face.geometry = new T.CircleGeometry(0.34, 48);
+    face.position.z = 0.075;
+    return t;
+  },
   lamp(g, c) {
     const t = new T.Group();
     t.position.set(0, 3.46, -1.1);
@@ -311,7 +339,7 @@ const build = {
       for (const [x, y, s] of [
         [-0.62, 4.2, 0.7],
         [0.66, 4.3, 0.55],
-        [-1.5, 3.55, 0.6],
+        [-1.62, 4.1, 0.6],
         [1.5, 3.6, 0.75],
       ]) {
         p.tube(0xd9d0ff, [0.006, 0.006, 3], [x, y + 1.6, WALL + 0.35]);
@@ -328,9 +356,8 @@ export const createHome = (screen) => {
   stage.visible = false;
   S.add(stage);
   let now = null,
-    hour = '',
-    light = null,
-    checked = 0;
+    minute = -1; // what the clock on the wall shows
+  lettersReady.then(() => (minute = -1));
   const make = (key) => {
     const g = new T.Group(),
       c = STYLE[key],
@@ -368,6 +395,7 @@ export const createHome = (screen) => {
       bed: 'bed',
       chest: 'chest',
       brush: 'brush',
+      clock: 'clock',
       lamp: 'lamp',
     })) {
       const b = new T.Box3();
@@ -386,7 +414,6 @@ export const createHome = (screen) => {
     if (!rooms[key]) rooms[key] = make(key);
     now = rooms[key];
     for (const k in rooms) rooms[k].g.visible = k === key;
-    checked = 0;
   };
   let place = 'plain';
   return {
@@ -403,23 +430,23 @@ export const createHome = (screen) => {
       for (const o of now.front) o.visible = front;
     },
     /** `dark` goes from 0 to 1 when the electricity is out or she sleeps. */
-    tick(dt, dark) {
+    tick(dark) {
       if (!stage.visible) return;
-      if ((checked -= dt) <= 0) {
-        checked = 60;
-        const h = hourOf();
-        if (h !== hour) light = paintView((hour = h));
-        now.patch.material.color.copy(light.light);
-        now.beam.material.color.copy(light.light);
+      const date = new Date();
+      if (date.getMinutes() !== minute) {
+        minute = date.getMinutes();
+        paintClock(clockTexture.image, date);
+        clockTexture.needsUpdate = true;
       }
+      now.patch.material.color.copy(light.beam);
+      now.beam.material.color.copy(light.beam);
       const on = max(0, 1 - dark * 3),
-        evening = hour === 'night' ? 1 : hour === 'day' ? 0 : 0.45,
         { bulb, halo, pool } = now.things.lamp.userData;
       now.patch.material.opacity = light.glow * 0.8;
       now.beam.material.opacity = light.glow * 0.34;
       bulb.material.color.copy(lin(0x8a7a6a)).lerp(lin(0xfff4c4), on);
-      halo.material.opacity = on * mix(0.22, 0.62, evening);
-      pool.material.opacity = on * mix(0, 0.3, evening);
+      halo.material.opacity = on * mix(0.22, 0.62, light.night);
+      pool.material.opacity = on * mix(0, 0.42, light.night);
       halo.visible = halo.material.opacity > 0.02;
     },
     /** Shows the whole room between the bars of the app. `top` and `bottom` are how much of the height those take,

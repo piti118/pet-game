@@ -156,9 +156,34 @@ const scenarios = {
       );
       assert.deepEqual(hidden, [], `${width} by ${height}`);
       assert.equal(await g.page.locator('[data-spot] .tag').count(), 7);
+      assert.ok(
+        await g.page.evaluate(() => {
+          const box = document.querySelector('[data-spot="clock"]').getBoundingClientRect();
+          const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return box.left >= 0 && box.width >= 44 && !!top.closest('[data-a="clock"]');
+        }),
+        `the clock on ${width} by ${height}`,
+      );
       await g.shot(`home-${width}`);
     }
     await g.page.setViewportSize({ width: 390, height: 844 });
+    return g;
+  },
+
+  async 'the clock on the wall opens, and shows the real time'() {
+    const g = await open(site, played({ stampedDay: today }));
+    await g.page.clock.setFixedTime(new Date(new Date().setHours(10, 45, 0, 0)));
+    await g.act('clock');
+    assert.equal(await g.page.locator('#told h1').textContent(), '45 minutes past 10');
+    assert.equal(await g.page.locator('#told p').textContent(), 'in the morning');
+    await g.shot('clock');
+    await g.page.clock.setFixedTime(new Date(new Date().setHours(10, 46, 0, 0)));
+    await g.page.waitForFunction(
+      () => document.querySelector('#told h1').textContent.startsWith('46'),
+      null,
+      { timeout: 10000 },
+    );
+    await g.page.locator('#sheet [data-a="close"]').click();
     return g;
   },
 
@@ -287,8 +312,12 @@ const scenarios = {
     const hungry = { need, stock: none, pts: 0, tasks: [], trail: 2, stampedDay: today, last: today };
     const g = await open(site, withTime(0, { ...hungry, path: ownPath }));
     const has = (name) => g.page.locator(`.inbed [data-a="${name}"]`).count();
-    await g.page.waitForTimeout(1500);
-    await g.shot('hungry-no-coins');
+    for (const hour of [23, 12]) {
+      await g.page.clock.setFixedTime(new Date(new Date().setHours(hour, 5, 0, 0)));
+      await g.reopenWith({ bedtime: { daily: 30, left: 0, from: await g.page.evaluate(() => Date.now()) } });
+      await g.page.waitForTimeout(1500);
+      await g.shot(`hungry-${hour}`);
+    }
     assert.deepEqual([await has('use:fridge'), await has('nightfood'), await has('bedroom')], [0, 0, 1]);
     assert.equal(await g.page.locator('#tabs').isVisible(), false);
     await g.act('bedroom');

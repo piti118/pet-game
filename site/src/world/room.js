@@ -19,10 +19,12 @@ import {
   random,
   calm,
   hypot,
+  inDaylight,
 } from './scene.js';
 import { part, around } from './build.js';
-import { carpetTexture, paperTexture, skyTexture } from './papers.js';
+import { carpetTexture, paperTexture, paintedSky } from './papers.js';
 import { shadowUnder } from './shade.js';
+import { realSky, underSky } from './sky.js';
 import { TX, jet, spark, bits } from './props.js';
 import { box, pop, squeak, tada, tone, water, yum } from './sound.js';
 import { TOYS } from './toys.js';
@@ -166,14 +168,15 @@ const dressStage = ({ place, paper, carpet }) => {
   for (const k in scenery) scenery[k].visible = k === place;
   const own = place === 'play',
     maps = [
-      [wall.material, own ? paperTexture(paper) : skyTexture(place)],
+      [wall.material, own ? paperTexture(paper) : place === 'garden' ? realSky : paintedSky(place)],
       [ground.material, own ? carpetTexture(carpet) : null],
     ];
   for (const [m, map] of maps) {
     if (!!m.map !== !!map) m.needsUpdate = true;
     m.map = map;
   }
-  ground.material.color.copy(lin(own ? 0xffffff : place === 'garden' ? 0xa8dc8c : 0xf7f1ff));
+  underSky(wall.material, own ? 'wall' : place === 'garden' ? 'sky' : 'out');
+  underSky(ground.material, own ? 'wall' : 'out', own ? 0xffffff : place === 'garden' ? 0xa8dc8c : 0xf7f1ff);
 };
 
 /* ---------- Toys ---------- */
@@ -233,7 +236,7 @@ export const pictureOf = (key) => {
   sheetCam.lookAt(middle);
   R.setPixelRatio(1);
   R.setSize(220, 220, false);
-  R.render(S, sheetCam);
+  inDaylight(() => R.render(S, sheetCam));
   pictures[key] = R.domElement.toDataURL('image/png');
   S.remove(t.root);
   S.background = bg;

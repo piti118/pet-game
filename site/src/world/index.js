@@ -58,6 +58,7 @@ import { createRoom, pictureOf } from './room.js';
 import { part } from './build.js';
 import { createHome } from './home.js';
 import { petShadow } from './shade.js';
+import { followTime, light as skyLight } from './sky.js';
 import { createPlaces } from './places.js';
 import { STEPS, createPace } from './pace.js';
 import { FINE } from './look.js';
@@ -217,13 +218,13 @@ const WHERE = {
   wand: 'meadow',
   meet: 'meadow',
   sleep: 'night',
-  bed: 'night',
   cook: 'kitchen',
   market: 'market',
 };
 const setStage = (k) => {
   const atHome = k === 'home' || k === 'pet' || k === 'feed' || (k === 'math' && !opt.cave);
-  places.show(WHERE[k] || '');
+  // The pet sleeps under the sky that is really outside.
+  places.show(k === 'bed' ? (skyLight.night > 0.5 ? 'night' : 'nap') : WHERE[k] || '');
   house.show(atHome, k === 'home' ? {} : { size: k === 'math' ? 0.95 : 1.18, front: false });
 };
 /* The buttons on the furniture belong to the app. Here they are put where the furniture is. */
@@ -2567,7 +2568,9 @@ function frame(now) {
     dark,
     mode === 'sleep' || mode === 'bed'
       ? asleep
-        ? 1
+        ? mode === 'bed'
+          ? mix(0.3, 1, skyLight.night)
+          : 1
         : 0.75
       : mode === 'home'
         ? max(dim ? 0.45 : 0, drowsy * 0.22)
@@ -2581,10 +2584,23 @@ function frame(now) {
   bgCol.lerp(tmp, k);
   S.background = cave ? null : bgCol;
   floor.visible = cave;
-  house.tick(dt, mode === 'home' && !dim ? 0 : dark);
+  house.tick(mode === 'home' && !dim ? 0 : dark);
   places.tick(t);
-  hemi.intensity = LIGHT.sky * (1 - 0.5 * dark);
-  sun.intensity = LIGHT.sun * (1 - 0.65 * dark);
+  if (followTime() && mode === 'bed') setStage(mode);
+  // A cave and the lullaby have their own light.
+  if (cave || mode === 'sleep') {
+    hemi.color.set(0xffffff);
+    sun.color.set(0xffeed6);
+    hemi.intensity = LIGHT.sky;
+    sun.intensity = LIGHT.sun;
+  } else {
+    hemi.color.copy(skyLight.air);
+    sun.color.copy(skyLight.lamp);
+    hemi.intensity = LIGHT.sky * skyLight.airy;
+    sun.intensity = LIGHT.sun * skyLight.bright;
+  }
+  hemi.intensity *= 1 - 0.5 * dark;
+  sun.intensity *= 1 - 0.65 * dark;
   joy = max(0, joy - dt * 0.4);
   tintT = max(0, tintT - dt);
   tmp2.copy(tintT > 0 ? tint : P.skin).lerp(DARK, 1 - P.shade);

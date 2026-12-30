@@ -280,13 +280,10 @@ const CARPET = {
     });
   },
 };
-/* How the scenery of the other places is painted: they keep their own look. */
+/* The skies of the places that keep their own look. The others are under the real one, see sky.js. */
 const OUTSIDE = {
-  garden: ['#a8dcfb', '#e8f7ff'],
   sky: ['#cdb4ff', '#ffe0ee'],
-  dusk: ['#a99af0', '#ffd6ea'],
   night: ['#231b4d', '#5b4a9a'],
-  noon: ['#8fd0f7', '#eefaff'],
 };
 
 /* Painted at twice the size, then given a little grain so that a big wall doesn't look like plastic. */
@@ -322,7 +319,7 @@ export const carpetTexture = (key) => {
   const n = NARROW.includes(key) ? 11 : 7;
   return texture(`carpet-${key}`, CARPET[key], n, n);
 };
-export const skyTexture = (place) =>
+export const paintedSky = (place) =>
   texture(
     `sky-${place}`,
     (x) => {
