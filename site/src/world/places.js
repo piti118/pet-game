@@ -2,8 +2,9 @@
    Each is built the first time it is needed and stands behind the pet. The games themselves are in index.js. */
 import { S, T, PI, lin, rnd, sin, surface } from './scene.js';
 import { part, around } from './build.js';
-import { carpetTexture, paperTexture, skyTexture } from './papers.js';
+import { carpetTexture, paperTexture, paintedSky } from './papers.js';
 import { softPicture } from './shade.js';
+import { light, realSky, underSky } from './sky.js';
 
 const PASTEL = [0xff9fc0, 0xffc48a, 0xffe58a, 0xa9e6b0, 0x9fd4ff, 0xcdb4ff];
 
@@ -12,6 +13,7 @@ const box = (g, { paper, floor, z, size = 1 }) => {
   const plane = (map, w, h) => {
     const m = surface(g, w, h, map);
     m.scale.setScalar(size);
+    underSky(m.material, 'wall');
     return m;
   };
   plane(paperTexture(paper), 20, 16).position.set(0, 8 * size, z);
@@ -21,15 +23,20 @@ const box = (g, { paper, floor, z, size = 1 }) => {
   f.position.z = z + 10 * size;
   softPicture(g, 'edge', [24, 1], [0, 0.01, z + 0.5], { turn: [-PI / 2, 0, 0], opacity: 0.3 });
 };
-/* The open air: a painted sky far away, and ground that runs up to it. */
-const open = (g, sky, ground, far = -9) => {
-  const back = new T.Mesh(new T.PlaneGeometry(30, 13), new T.MeshBasicMaterial({ map: skyTexture(sky) }));
+/* The open air: a painted sky far away, and ground that runs up to it. Both go with the time of day,
+   except where the sky has a picture of its own. */
+const open = (g, ground, { far = -9, sky } = {}) => {
+  const back = new T.Mesh(
+    new T.PlaneGeometry(30, 13),
+    new T.MeshBasicMaterial({ map: sky ? paintedSky(sky) : realSky }),
+  );
   back.position.set(0, 3.6, far - 0.6);
   back.renderOrder = 6;
   const land = surface(g, 40, 30, null, ground);
   land.rotation.x = -PI / 2;
   land.position.z = far + 15;
   g.add(back);
+  if (!sky) underSky(land.material, 'out', ground);
 };
 const cloud = (p, x, y, z, s, c = 0xffffff) => {
   for (const [a, b, r] of [
@@ -45,6 +52,19 @@ const flower = (p, x, z, c, s = 1) => {
   p.tube(0x6fb85c, [0.014 * s, 0.014 * s, 0.2 * s], [x, 0.1 * s, z]);
   around(5, 0.07 * s, (a, b) => p.ball(c, [0.055 * s, 0.055 * s, 0.03 * s], [x + a, 0.22 * s + b, z]));
   p.ball(0xffc94d, [0.045 * s, 0.045 * s, 0.035 * s], [x, 0.22 * s, z + 0.025 * s]);
+};
+
+const SOFT_CLOUDS = [
+  [-2.7, 0.1, -6.4, 0.95],
+  [2.9, 0.2, -6.6, 1.05],
+  [0.1, -0.3, -6.8, 1.1],
+];
+/* A big soft cushion to sleep on. */
+const cushion = (g) => {
+  const q = part(g, [0, 0, 0], 'velvet');
+  q.ball(0xcdb8ff, [1.55, 0.3, 1.1], [0, -0.1, 0.1]);
+  around(24, 1.5, (x, z) => q.ball(0xffe9a8, 0.05, [x, -0.02, 0.1 + z * 0.71]));
+  q.seal();
 };
 
 const BUILD = {
@@ -76,7 +96,7 @@ const BUILD = {
     m.seal().castShadow = false;
   },
   meadow(g) {
-    open(g, 'dusk', 0xa9df94);
+    open(g, 0xa9df94);
     const p = part(g);
     for (const [x, y, z, s, c] of [
       [-4.6, -1.3, -8.4, 3.6, 0x9fd6b4],
@@ -111,25 +131,26 @@ const BUILD = {
     p.seal();
   },
   night(g) {
-    open(g, 'night', 0x5a4a94);
+    open(g, 0x5a4a94, { sky: 'night' });
     const p = part(g);
-    for (const [x, y, z, s] of [
-      [-2.7, 0.1, -6.4, 0.95],
-      [2.9, 0.2, -6.6, 1.05],
-      [0.1, -0.3, -6.8, 1.1],
-    ])
-      cloud(p, x, y, z, s, 0x8f80cf);
+    for (const [x, y, z, s] of SOFT_CLOUDS) cloud(p, x, y, z, s, 0x8f80cf);
     cloud(p, -2, 3.2, -8.4, 0.4, 0x7a6bbb);
     p.seal();
     const moon = new T.Mesh(new T.SphereGeometry(0.5, 32, 20), new T.MeshBasicMaterial({ color: lin(0xfff0bc) }));
     moon.position.set(1.75, 1.95, -8);
     g.add(moon);
     softPicture(g, 'glow', [4.4, 4.4], [1.75, 1.95, -8.3], { color: 0xffe9b0, opacity: 0.5, add: true });
-    // A big soft cushion to sleep on.
-    const q = part(g, [0, 0, 0], 'velvet');
-    q.ball(0xcdb8ff, [1.55, 0.3, 1.1], [0, -0.1, 0.1]);
-    around(24, 1.5, (x, z) => q.ball(0xffe9a8, 0.05, [x, -0.02, 0.1 + z * 0.71]));
-    q.seal();
+    cushion(g);
+  },
+  /* Where the pet sleeps while it is light outside. */
+  nap(g) {
+    open(g, 0xe6defa);
+    const p = part(g);
+    for (const [x, y, z, s] of SOFT_CLOUDS) cloud(p, x, y, z, s);
+    cloud(p, -2, 3.6, -8.4, 0.45);
+    cloud(p, 2, 4.3, -8.4, 0.4);
+    p.seal();
+    cushion(g);
   },
   kitchen(g) {
     box(g, { paper: 'kitchen', z: -3.2 });
@@ -151,7 +172,7 @@ const BUILD = {
     p.seal();
   },
   market(g) {
-    open(g, 'noon', 0xf3dcb8, -7);
+    open(g, 0xf3dcb8, { far: -7 });
     const p = part(g);
     for (const [x, y, s, c] of [[-3.2, -1.2, 2.6, 0xa6dc94], [3.3, -1.3, 2.8, 0x98d488], [0, -2, 2.9, 0xb5e4a2]]) p.ball(c, [s, s, 0.7], [x, y, -6.6]);
     // Little houses.
@@ -176,6 +197,8 @@ const BUILD = {
 }; // prettier-ignore
 
 const TWINKLES = 16;
+/* Where stars come out at night, and how low. */
+const STARRY = { night: 1.2, nap: 2.4, meadow: 3.1, market: 2.9 };
 export const createPlaces = (star) => {
   const made = {};
   let now = '';
@@ -188,11 +211,12 @@ export const createPlaces = (star) => {
         made[name] = new T.Group();
         BUILD[name](made[name]);
         S.add(made[name]);
-        if (name === 'night')
+        if (name in STARRY)
           for (let i = 0; i < TWINKLES; i++) {
             const m = new T.Sprite(new T.SpriteMaterial({ map: star, transparent: true }));
-            m.position.set(rnd(-3.4, 3.4), rnd(1.2, 4.8), -7.6);
+            m.position.set(rnd(-3.4, 3.4), rnd(STARRY[name], 5), -7.5);
             m.userData.size = rnd(0.12, 0.3);
+            m.userData.place = name;
             twinkle.push(m);
             made[name].add(m);
           }
@@ -200,8 +224,12 @@ export const createPlaces = (star) => {
       for (const k in made) made[k].visible = k === name;
     },
     tick(t) {
-      if (now === 'night')
-        twinkle.forEach((m, i) => m.scale.setScalar(m.userData.size * (1 + sin(t * 1.7 + i * 2.1) * 0.22)));
+      twinkle.forEach((m, i) => {
+        if (m.userData.place !== now) return;
+        m.material.opacity = now === 'night' ? 1 : light.night * 0.7;
+        m.visible = m.material.opacity > 0.02;
+        m.scale.setScalar(m.userData.size * (1 + sin(t * 1.7 + i * 2.1) * 0.22));
+      });
     },
     get now() {
       return now;

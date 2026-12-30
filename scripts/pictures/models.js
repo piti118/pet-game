@@ -1259,6 +1259,23 @@ export const MODELS = {
       p.star(VIOLET, 1.15, [0.52, 0.2, 0.05], [0, 0, 0.2]);
     });
   }, FLAT),
+  hourglass: is((g) => {
+    made(g, 'gloss', (p) => {
+      for (const s of [-1, 1]) {
+        p.tube(0xd98a4e, [0.66, 0.66, 0.17], [0, s * 0.94, 0]);
+        p.tube(WOOD, [0.055, 0.055, 1.8], [s * 0.55, 0, 0.12]);
+      }
+      // Two drops of glass, the upper one still half full.
+      p.ball(0xd6ecff, [0.43, 0.43, 0.4], [0, 0.42, 0]).ball(0xd6ecff, [0.43, 0.43, 0.4], [0, -0.42, 0]);
+      p.tube(0xd6ecff, [0.13, 0.13, 0.3], [0, 0, 0]);
+      p.ball(VIOLET, [0.37, 0.25, 0.36], [0, 0.32, 0.075]).ball(
+        VIOLET,
+        [0.38, 0.23, 0.36],
+        [0, -0.58, 0.075],
+      );
+      p.tube(VIOLET, [0.045, 0.045, 0.5], [0, -0.18, 0.16]);
+    });
+  }, FLAT),
   coin: is((g) => {
     made(g, 'gloss', (p) => {
       p.tube(0xf0a51a, [0.84, 0.84, 0.24], [0, 0, 0], [PI / 2, 0, 0]);
