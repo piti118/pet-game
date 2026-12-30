@@ -3,6 +3,7 @@ import { T, blob, mat, PI, sin, cos, abs } from './scene.js';
 import { at, starM } from './pets.js';
 
 const OUT = {};
+const CLOTH = { look: 'cloth' };
 {
   const add = (k) => {
       const g = new T.Group();
@@ -17,7 +18,7 @@ const OUT = {};
   const b = add('bow');
   b.position.copy(at(-0.5, 0.95, 0.06));
   b.rotation.set(-0.5, -0.25, 0.35);
-  for (const s of [-1, 1]) blob(b, 0xe8344e, 0.2, 0.15, 0.08, s * 0.18, 0, 0).rotation.z = s * 0.35;
+  for (const s of [-1, 1]) blob(b, 0xf04560, 0.2, 0.15, 0.08, s * 0.18, 0, 0, CLOTH).rotation.z = s * 0.35;
   blob(b, 0xffb3c0, 0.08, 0.08, 0.09);
   const g = add('specs');
   for (const s of [-1, 1]) {
@@ -25,7 +26,10 @@ const OUT = {};
     e.position.copy(at(s * 0.44, -0.06, 0.04));
     e.rotation.y = s * 0.35;
     g.add(e);
-    put(new T.Mesh(new T.TorusGeometry(0.18, 0.026, 12, 36), mat(0x6a4fb0, { roughness: 0.35 })), e);
+    put(
+      new T.Mesh(new T.TorusGeometry(0.18, 0.026, 12, 36), mat(0x6a4fb0, { look: 'gloss', roughness: 0.35 })),
+      e,
+    );
     const l = new T.Mesh(
       new T.CircleGeometry(0.17, 30),
       mat(0xcbe8ff, { transparent: true, opacity: 0.22, roughness: 0.1 }),
@@ -33,17 +37,20 @@ const OUT = {};
     e.add(l);
   }
   const n = put(
-    new T.Mesh(new T.TorusGeometry(0.3, 0.024, 10, 24, PI), mat(0x6a4fb0, { roughness: 0.35 })),
+    new T.Mesh(
+      new T.TorusGeometry(0.3, 0.024, 10, 24, PI),
+      mat(0x6a4fb0, { look: 'gloss', roughness: 0.35 }),
+    ),
     g,
   );
   n.position.copy(at(0, -0.06, 0.045));
   n.scale.y = 0.22;
   const c = add('scarf'),
-    ring = put(new T.Mesh(new T.TorusGeometry(1, 0.12, 14, 64), mat(0x3fa08a)), c);
+    ring = put(new T.Mesh(new T.TorusGeometry(1, 0.12, 14, 64), mat(0x4db59c, { look: 'cloth' })), c);
   ring.rotation.x = PI / 2;
   ring.scale.set(1.0, 0.92, 1);
   c.position.y = -0.56;
-  const t = blob(c, 0x3fa08a, 0.13, 0.3, 0.07, 0.42, -0.18, 0.9);
+  const t = blob(c, 0x4db59c, 0.13, 0.3, 0.07, 0.42, -0.18, 0.9, CLOTH);
   t.rotation.z = 0.12;
   blob(c, 0xffffff, 0.135, 0.03, 0.075, 0.45, -0.32, 0.9).rotation.z = 0.12;
   const k = add('crown');
@@ -51,13 +58,16 @@ const OUT = {};
   put(
     new T.Mesh(
       new T.CylinderGeometry(0.36, 0.32, 0.18, 32, 1, true),
-      mat(0xffc21f, { roughness: 0.35, side: T.DoubleSide }),
+      mat(0xffc21f, { look: 'gloss', roughness: 0.35, side: T.DoubleSide }),
     ),
     k,
   );
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * 2 * PI,
-      m = put(new T.Mesh(new T.ConeGeometry(0.1, 0.22, 12), mat(0xffc21f, { roughness: 0.35 })), k);
+      m = put(
+        new T.Mesh(new T.ConeGeometry(0.1, 0.22, 12), mat(0xffc21f, { look: 'gloss', roughness: 0.35 })),
+        k,
+      );
     m.position.set(sin(a) * 0.34, 0.18, cos(a) * 0.34);
     blob(k, i % 2 ? 0xe8344e : 0x3f9be0, 0.04, 0.04, 0.04, sin(a) * 0.34, 0.31, cos(a) * 0.34);
   }
@@ -75,10 +85,10 @@ const OUT = {};
   const h = add('sailor');
   h.position.set(0.1, 0.9, 0.05);
   h.rotation.z = -0.16;
-  const c1 = new T.Mesh(new T.CylinderGeometry(0.42, 0.4, 0.16, 32), mat(0x3f7fd0));
+  const c1 = new T.Mesh(new T.CylinderGeometry(0.42, 0.4, 0.16, 32), mat(0x4b8ce0, CLOTH));
   c1.castShadow = true;
   h.add(c1);
-  blob(h, 0xffffff, 0.5, 0.17, 0.5, 0, 0.15, 0);
+  blob(h, 0xffffff, 0.5, 0.17, 0.5, 0, 0.15, 0, CLOTH);
   starM(h, 0xffd34d, 0, -0.01, 0.42).scale.setScalar(0.4);
   const w = add('wings');
   for (const s of [-1, 1])
@@ -89,6 +99,7 @@ const OUT = {};
       const m = blob(w, 0xd9b8f7, 0.24, q, 0.05, s * x, y, -0.35, {
         transparent: true,
         opacity: 0.85,
+        look: 'gloss',
         roughness: 0.3,
       });
       m.rotation.z = s * z;
@@ -122,7 +133,7 @@ const OUT = {};
       return (OUT[k] = g);
     },
     PASTEL = [0xff9fc0, 0xffc48a, 0xffe58a, 0xa9e6b0, 0x9fd4ff, 0xcdb4ff],
-    pearl = { roughness: 0.3, emissive: 0xffd9ec, emissiveIntensity: 0.18 };
+    pearl = { look: 'gloss', roughness: 0.3, emissive: 0xffd9ec, emissiveIntensity: 0.18 };
   const h = add('horn');
   {
     const c = new T.Group();
@@ -137,7 +148,7 @@ const OUT = {};
       const q = 0.1 + i * 0.105,
         t = new T.Mesh(
           new T.TorusGeometry(0.128 * (1 - q / 0.62) + 0.008, 0.017, 8, 26),
-          mat(0xffc94d, { roughness: 0.3 }),
+          mat(0xffc94d, { look: 'gloss', roughness: 0.3 }),
         );
       t.position.y = q;
       t.rotation.set(PI / 2 + 0.22, 0, 0);
@@ -166,7 +177,7 @@ const OUT = {};
     const n = 24;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 2 * PI + ((row % 2) * PI) / n,
-        b = blob(d, PASTEL[(i + row * 2) % 6], 0.17, 0.13, 0.1, sin(a) * rad, y, cos(a) * rad * 0.96);
+        b = blob(d, PASTEL[(i + row * 2) % 6], 0.17, 0.13, 0.1, sin(a) * rad, y, cos(a) * rad * 0.96, CLOTH);
       b.rotation.y = a;
       b.rotation.x = 0.25;
     }
@@ -195,7 +206,7 @@ const OUT = {};
   const party = add('party');
   party.position.set(0.12, 0.84, 0.05);
   party.rotation.z = -0.16;
-  mesh(party, new T.ConeGeometry(0.3, 0.68, 28), 0xffb3cf).position.y = 0.32;
+  mesh(party, new T.ConeGeometry(0.3, 0.68, 28), 0xffb3cf, { look: 'glaze' }).position.y = 0.32;
   blob(party, 0xffd34d, 0.1, 0.1, 0.1, 0, 0.68, 0);
   for (let i = 0; i < 9; i++) {
     const a = i * 2.4,
@@ -212,16 +223,19 @@ const OUT = {};
     e.position.set(s * 0.3, 0.88, 0);
     e.rotation.z = -s * 0.16;
     ears.add(e);
-    blob(e, 0xffffff, 0.15, 0.44, 0.09, 0, 0.36, 0);
+    blob(e, 0xffffff, 0.15, 0.44, 0.09, 0, 0.36, 0, { look: 'plush' });
     blob(e, 0xffb3cf, 0.085, 0.31, 0.05, 0, 0.35, 0.06);
   }
 
   const phones = add('phones');
-  const arch = mesh(phones, new T.TorusGeometry(1.17, 0.05, 10, 40, PI), 0x6a5bc0, { roughness: 0.35 });
+  const arch = mesh(phones, new T.TorusGeometry(1.17, 0.05, 10, 40, PI), 0x6a5bc0, {
+    look: 'gloss',
+    roughness: 0.35,
+  });
   arch.scale.y = 0.87;
   for (const s of [-1, 1]) {
-    blob(phones, 0x8f7fe0, 0.14, 0.27, 0.27, s * 1.15, 0, 0, { roughness: 0.4 });
-    blob(phones, 0xffd34d, 0.05, 0.13, 0.13, s * 1.27, 0, 0, { roughness: 0.4 });
+    blob(phones, 0x8f7fe0, 0.14, 0.27, 0.27, s * 1.15, 0, 0, { look: 'gloss', roughness: 0.4 });
+    blob(phones, 0xffd34d, 0.05, 0.13, 0.13, s * 1.27, 0, 0, { look: 'gloss', roughness: 0.4 });
   }
 
   const shades = add('hearts2');
@@ -240,9 +254,12 @@ const OUT = {};
     hole.bezierCurveTo(0.15, 0.24, 0.3, 0.05, 0, -0.13);
     h.holes.push(hole);
     const o = { depth: 0.025, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 };
-    mesh(e, new T.ExtrudeGeometry(h, o), 0xff5f8a, { roughness: 0.35 });
+    mesh(e, new T.ExtrudeGeometry(h, o), 0xff5f8a, { look: 'gloss', roughness: 0.35 });
   }
-  const bridge = mesh(shades, new T.TorusGeometry(0.27, 0.022, 10, 24, PI), 0xff5f8a, { roughness: 0.35 });
+  const bridge = mesh(shades, new T.TorusGeometry(0.27, 0.022, 10, 24, PI), 0xff5f8a, {
+    look: 'gloss',
+    roughness: 0.35,
+  });
   bridge.position.copy(at(0, -0.02, 0.05));
   bridge.scale.y = 0.2;
 
@@ -250,7 +267,7 @@ const OUT = {};
   tie.position.copy(at(0, -0.56, 0.05));
   tie.rotation.x = 0.45;
   for (const s of [-1, 1]) {
-    blob(tie, 0x4dabf7, 0.19, 0.13, 0.07, s * 0.18, 0, 0).rotation.z = s * 0.3;
+    blob(tie, 0x5cb4fa, 0.19, 0.13, 0.07, s * 0.18, 0, 0, CLOTH).rotation.z = s * 0.3;
     for (const [x, y] of [
       [0.14, 0.03],
       [0.24, -0.03],
@@ -271,7 +288,7 @@ const OUT = {};
     p.setXYZ(i, sin(a) * r, 0.12 - v * 1.02, -cos(a) * r);
   }
   cloth.computeVertexNormals();
-  mesh(cape, cloth, 0xe8506a, { side: T.DoubleSide });
+  mesh(cape, cloth, 0xf05a74, { side: T.DoubleSide, look: 'velvet' });
   for (const s of [-1, 1]) blob(cape, 0xffd34d, 0.09, 0.09, 0.09, s * 0.85, 0.12, -0.78);
 
   const wings = add('rwings');
@@ -297,11 +314,15 @@ const OUT = {};
   tiara.rotation.x = 0.25;
   PASTEL.forEach((c, i) => {
     const a = -0.85 + i * 0.34;
-    starM(tiara, c, sin(a) * 0.62, 0.17 - abs(a) * 0.12, cos(a) * 0.52, { roughness: 0.35 }).scale.setScalar(
-      1.05 - abs(a) * 0.35,
-    );
+    starM(tiara, c, sin(a) * 0.62, 0.17 - abs(a) * 0.12, cos(a) * 0.52, {
+      look: 'gloss',
+      roughness: 0.35,
+    }).scale.setScalar(1.05 - abs(a) * 0.35);
   });
-  const hoop = mesh(tiara, new T.TorusGeometry(0.62, 0.035, 10, 40), 0xffd34d, { roughness: 0.3 });
+  const hoop = mesh(tiara, new T.TorusGeometry(0.62, 0.035, 10, 40), 0xffd34d, {
+    look: 'gloss',
+    roughness: 0.3,
+  });
   hoop.rotation.x = PI / 2;
   hoop.scale.y = 0.84;
 }

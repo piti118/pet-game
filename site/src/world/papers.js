@@ -1,5 +1,5 @@
 /* Wallpapers and floors for the playroom, painted once into small pictures that repeat. */
-import { T, PI, sin, cos } from './scene.js';
+import { T, PI, sin, cos, random } from './scene.js';
 import { starPath } from './props.js';
 
 const SIZE = 256;
@@ -45,6 +45,46 @@ const pair = (draw) => {
   draw(64, 64, 0);
   draw(192, 192, 1);
 };
+/* Boards that run away from her, each with its own grain. */
+const planks = (x, colors, gap) => {
+  colors.forEach((c, i) => {
+    const from = i * 64;
+    x.save();
+    x.beginPath();
+    x.rect(from, 0, 64, SIZE);
+    x.clip();
+    fill(x, c);
+    x.lineWidth = 1.6;
+    for (let n = 0; n < 7; n++) {
+      x.strokeStyle = n % 3 ? `${gap}30` : '#ffffff24';
+      x.beginPath();
+      const a = from + 5 + n * 9;
+      // The same height at both ends, so that the picture repeats without a seam.
+      for (let y = 0; y <= SIZE; y += 16) x.lineTo(a + sin((y / SIZE) * 2 * PI + n * 1.7 + i) * 1.4, y);
+      x.stroke();
+    }
+    x.fillStyle = `${gap}aa`;
+    x.fillRect(from, 0, 1.6, SIZE);
+    x.fillRect(from, (i * 101) % SIZE, 64, 2);
+    x.fillStyle = '#ffffff50';
+    x.fillRect(from + 1.6, 0, 1.6, SIZE);
+    x.fillRect(from, ((i * 101) % SIZE) + 2, 64, 1.6);
+    x.restore();
+  });
+};
+/* A tile with a light upper edge and a dark lower one. */
+const tile = (x, color, a, b, s) => {
+  x.fillStyle = color;
+  x.beginPath();
+  x.roundRect(a + 2, b + 2, s - 4, s - 4, 7);
+  x.fill();
+  const g = x.createLinearGradient(a, b, a + s, b + s);
+  g.addColorStop(0, '#ffffffb0');
+  g.addColorStop(0.4, '#ffffff00');
+  g.addColorStop(1, '#5a9cc030');
+  x.fillStyle = g;
+  x.fill();
+};
 const checks = (x, a, b) => {
   fill(x, a);
   x.fillStyle = b;
@@ -53,10 +93,27 @@ const checks = (x, a, b) => {
 };
 
 const PAPER = {
+  bath(x) {
+    fill(x, '#b5dff2');
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) tile(x, (i * 3 + j) % 5 ? '#e3f5fd' : '#cdeaf9', i * 64, j * 64, 64);
+  },
+  kitchen(x) {
+    fill(x, '#ffe3d2');
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) tile(x, (i + j) % 2 ? '#fffaf3' : '#ffe9dc', i * 64, j * 64, 64);
+  },
   plain(x) {
-    fill(x, '#ffb9c5');
-    x.fillStyle = '#ffc9d2';
+    fill(x, '#ffbcc8');
+    x.fillStyle = '#ffcad3';
     for (const at of [0, 128]) x.fillRect(at, 0, 64, SIZE);
+    x.fillStyle = '#ffffff55';
+    for (const at of [0, 64, 128, 192]) x.fillRect(at - 1, 0, 2, SIZE);
+    // Tiny hearts and strawberries between the stripes.
+    pair((a, b, i) => {
+      heart(x, '#fff3f5', a - 32, b, 8);
+      heart(x, '#ff9db0', a + 32, b + (i ? -64 : 64), 7);
+    });
   },
   stars(x) {
     fill(x, '#5a4a9c');
@@ -83,6 +140,14 @@ const PAPER = {
     });
     star(x, '#fff6c8', 192, 60, 11);
     star(x, '#fff6c8', 64, 188, 11);
+  },
+  dream(x) {
+    fill(x, '#eadcff');
+    pair((a, b, i) => {
+      puff(x, i ? '#ffffffd0' : '#ffeaf6', a, b, 13);
+      star(x, i ? '#fff3b8' : '#ffd0e6', a + 64, b + 6, 7);
+    });
+    for (let i = 0; i < 8; i++) disc(x, '#ffffff90', (i * 97 + 20) % SIZE, (i * 61 + 30) % SIZE, 2.2);
   },
   dots(x) {
     fill(x, '#c6f0df');
@@ -167,14 +232,14 @@ const PAPER = {
 };
 const CARPET = {
   plain: (x) => fill(x, '#fff0d2'),
-  wood(x) {
-    fill(x, '#e3b27c');
-    for (let i = 0; i < 4; i++) {
-      x.fillStyle = i % 2 ? '#d9a56c' : '#ecc08d';
-      x.fillRect(i * 64 + 2, 0, 60, SIZE);
-      x.fillStyle = '#c48d55';
-      x.fillRect(i * 64, (i * 90) % SIZE, 64, 4);
-    }
+  wood: (x) => planks(x, ['#ecc08d', '#e3b17a', '#e8b984', '#deaa72'], '#b9824c'),
+  oak: (x) => planks(x, ['#f8dcb4', '#f3d0a2', '#f6d7ac', '#efca98'], '#d3a26d'),
+  lilac: (x) => planks(x, ['#a08fe0', '#9482d6', '#9a89db', '#8b79cd'], '#6d5bb4'),
+  milk: (x) => planks(x, ['#fff4f8', '#fbe8f2', '#fdeff6', '#f7e2ee'], '#e3c3d8'),
+  tiles(x) {
+    fill(x, '#a9d8ee');
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) tile(x, (i + j) % 2 ? '#f4fbff' : '#d5eefa', i * 64, j * 64, 64);
   },
   checks: (x) => checks(x, '#fff5f7', '#ffc3d0'),
   grass(x) {
@@ -219,12 +284,25 @@ const CARPET = {
 const OUTSIDE = {
   garden: ['#a8dcfb', '#e8f7ff'],
   sky: ['#cdb4ff', '#ffe0ee'],
+  dusk: ['#a99af0', '#ffd6ea'],
+  night: ['#231b4d', '#5b4a9a'],
+  noon: ['#8fd0f7', '#eefaff'],
 };
 
+/* Painted at twice the size, then given a little grain so that a big wall doesn't look like plastic. */
 const canvas = (draw) => {
   const c = document.createElement('canvas');
-  c.width = c.height = SIZE;
-  draw(c.getContext('2d'));
+  c.width = c.height = SIZE * 2;
+  const x = c.getContext('2d');
+  x.scale(2, 2);
+  draw(x);
+  const picture = x.getImageData(0, 0, c.width, c.height),
+    { data } = picture;
+  for (let i = 0; i < data.length; i += 4) {
+    const n = (random() - 0.5) * 7;
+    for (const j of [0, 1, 2]) data[i + j] += n;
+  }
+  x.putImageData(picture, 0, 0);
   return c;
 };
 const made = {};
@@ -234,11 +312,16 @@ const texture = (id, draw, across, down) => {
   t.encoding = T.sRGBEncoding;
   t.wrapS = t.wrapT = T.RepeatWrapping;
   t.repeat.set(across, down);
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return (made[id] = t);
 };
 export const paperTexture = (key) => texture(`paper-${key}`, PAPER[key], 10, 8);
-export const carpetTexture = (key) => texture(`carpet-${key}`, CARPET[key], 7, 7);
+/* The boards at home are narrower than those of the playroom, where she looks from further away. */
+const NARROW = ['oak', 'lilac', 'milk'];
+export const carpetTexture = (key) => {
+  const n = NARROW.includes(key) ? 11 : 7;
+  return texture(`carpet-${key}`, CARPET[key], n, n);
+};
 export const skyTexture = (place) =>
   texture(
     `sky-${place}`,

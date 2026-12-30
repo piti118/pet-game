@@ -122,6 +122,33 @@ const scenarios = {
     return g;
   },
 
+  async 'everything at home can be tapped on small and large phones'() {
+    const g = await open(site, played({ stampedDay: today, stock: { ...oldSave.stock, power: 3 } }));
+    for (const [width, height] of [
+      [320, 568],
+      [375, 667],
+      [390, 844],
+      [430, 932],
+    ]) {
+      await g.page.setViewportSize({ width, height });
+      await g.page.waitForTimeout(900);
+      const hidden = await g.page.evaluate(() =>
+        [...document.querySelectorAll('[data-spot] .tag')]
+          .filter((tag) => {
+            const box = tag.getBoundingClientRect();
+            const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            return box.left < 0 || box.right > innerWidth || !tag.closest('button').contains(top);
+          })
+          .map((tag) => tag.textContent),
+      );
+      assert.deepEqual(hidden, [], `${width} by ${height}`);
+      assert.equal(await g.page.locator('[data-spot] .tag').count(), 7);
+      await g.shot(`home-${width}`);
+    }
+    await g.page.setViewportSize({ width: 390, height: 844 });
+    return g;
+  },
+
   async 'the day 3 present and day 7 friend work without Moko'() {
     const lesson = { id: 1, pack: 'basic-math', lv: 1, n: 1, pts: 10, rep: true, done: true, i: 1, stars: 1 };
     const save = (trail) =>

@@ -1,4 +1,6 @@
 /* The 3D stage: renderer, lights, floor, and small helpers for building shapes. */
+import { dressUp } from './look.js';
+
 const T = window.THREE,
   V = (x, y, z) => new T.Vector3(x, y, z),
   { sin, cos, PI, abs, min, max, random, hypot, exp, sqrt } = Math;
@@ -13,15 +15,30 @@ const S = new T.Scene(),
   cam = new T.PerspectiveCamera(30, 1, 0.1, 60);
 const bgCol = new T.Color(0xffc9d2);
 S.background = bgCol;
-const hemi = new T.HemisphereLight(0xffffff, 0xffc4cc, 0.72),
-  sun = new T.DirectionalLight(0xfff2dd, 0.55);
+const LIGHT = { sky: 0.8, sun: 0.56 }; // full daylight
+const hemi = new T.HemisphereLight(0xffffff, 0xffccd0, LIGHT.sky),
+  sun = new T.DirectionalLight(0xffeed6, LIGHT.sun);
 sun.position.set(-3, 6, 5);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.radius = 6;
+// A small shadow picture gives soft edges, and is quick to draw.
+sun.shadow.mapSize.set(384, 384);
+sun.shadow.normalBias = 0.05;
+Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4.5, bottom: -4.5, near: 1, far: 18 });
 S.add(hemi, sun);
 const lin = (c) => new T.Color(c).convertSRGBToLinear(),
-  mat = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: lin(c), roughness: 0.8 }, o));
+  mat = (c, { look, ...o } = {}) => {
+    const m = new T.MeshStandardMaterial({ color: lin(c), roughness: 0.8, ...o });
+    return look ? dressUp(m, look) : m;
+  };
+/** A wall or a floor. It fills the screen, so it is lit in the simplest way, and drawn after what stands before it. */
+const surface = (parent, w, h, map = null, color = 0xffffff) => {
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshLambertMaterial({ color: lin(color), map }));
+  m.material.defines = { SOFT_END: '' };
+  m.receiveShadow = true;
+  m.renderOrder = 5;
+  parent.add(m);
+  return m;
+};
 const ballG = new T.SphereGeometry(1, 32, 22);
 const blob = (p, c, sx, sy, sz, x = 0, y = 0, z = 0, o) => {
   const m = new T.Mesh(ballG, mat(c, o));
@@ -31,28 +48,12 @@ const blob = (p, c, sx, sy, sz, x = 0, y = 0, z = 0, o) => {
   p.add(m);
   return m;
 };
-const floor = new T.Mesh(new T.CircleGeometry(12, 96), mat(0xfff0d2, { roughness: 1 }));
+/* In a cave the pet stands before a picture: this floor only catches its shadow. */
+const floor = new T.Mesh(new T.CircleGeometry(12, 48), new T.ShadowMaterial({ opacity: 0.16 }));
 floor.rotation.x = -PI / 2;
-floor.position.z = 8.6;
 floor.receiveShadow = true;
+floor.visible = false;
 S.add(floor);
-const floorM = floor.material,
-  shadeM = new T.ShadowMaterial({ opacity: 0.16 }),
-  hills = [];
-for (const [x, y, r] of [
-  [-5.5, -2.4, 4],
-  [4.8, -2.8, 4.4],
-  [0, -4.6, 5],
-]) {
-  const h = blob(S, 0xffb0be, r, r, 1.2, x, y, -8);
-  h.castShadow = false;
-  hills.push(h);
-}
-const moon = blob(S, 0xfff0b8, 0.5, 0.5, 0.2, 1.6, 9, -8, {
-  emissive: 0xffe08a,
-  emissiveIntensity: 0.7,
-});
-moon.castShadow = false;
 
 export {
   S,
@@ -74,15 +75,13 @@ export {
   blob,
   ballG,
   mat,
+  surface,
   sqrt,
   PI,
   exp,
   bgCol,
   floor,
-  shadeM,
-  floorM,
-  moon,
-  hills,
+  LIGHT,
   hemi,
   sun,
 };

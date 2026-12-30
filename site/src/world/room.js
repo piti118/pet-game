@@ -9,7 +9,7 @@ import {
   PI,
   cam,
   lin,
-  mat,
+  surface,
   max,
   min,
   mix,
@@ -18,11 +18,11 @@ import {
   rnd,
   random,
   calm,
-  blob,
   hypot,
 } from './scene.js';
 import { part, around } from './build.js';
 import { carpetTexture, paperTexture, skyTexture } from './papers.js';
+import { shadowUnder } from './shade.js';
 import { TX, jet, spark, bits } from './props.js';
 import { box, pop, squeak, tada, tone, water, yum } from './sound.js';
 import { TOYS } from './toys.js';
@@ -65,13 +65,11 @@ const WIDE = ['ball', 'bubbler', 'butterflies', 'projector', 'train', 'rocket'];
 const stage = new T.Group();
 stage.visible = false;
 S.add(stage);
-const wall = new T.Mesh(new T.PlaneGeometry(20, 16), mat(0xffffff, { roughness: 1 }));
+const wall = surface(stage, 20, 16);
 wall.position.set(0, 8, WALL_Z);
-const ground = new T.Mesh(new T.PlaneGeometry(20, 20), mat(0xffffff, { roughness: 1 }));
+const ground = surface(stage, 20, 20);
 ground.rotation.x = -PI / 2;
 ground.position.z = WALL_Z + 10;
-wall.receiveShadow = ground.receiveShadow = true;
-stage.add(wall, ground);
 const scenery = {};
 const buildScenery = {
   play(g) {
@@ -202,6 +200,9 @@ const makeToy = (key) => {
   bounds.getCenter(touch.position);
   touch.visible = false;
   g.add(touch);
+  // What stands on the floor darkens it a little.
+  if (DECOR[key].spot === 'floor')
+    t.under = shadowUnder(g, touch.position, [wide.x * 1.35, max(0.7, wide.z) * 1.35], 0.4);
   t.touch = touch;
   t.bounds = bounds;
   return t;
@@ -225,6 +226,7 @@ export const pictureOf = (key) => {
     o.visible = false;
   });
   S.add(t.root);
+  if (t.under) t.under.visible = false;
   S.background = null;
   const far = (reach * 0.93) / Math.tan((10 * PI) / 180);
   sheetCam.position.set(middle.x - far * 0.2, middle.y + far * 0.3, middle.z + far * 0.93);
