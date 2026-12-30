@@ -217,6 +217,7 @@ const WHERE = {
   wand: 'meadow',
   meet: 'meadow',
   sleep: 'night',
+  bed: 'night',
   cook: 'kitchen',
   market: 'market',
 };
@@ -319,9 +320,10 @@ M.home = {
       }
       if ((trick -= dt) < 0 && !act) {
         trick = rnd(7, 11);
-        const q = P.c.tricks;
-        act = { k: q[(random() * q.length) | 0], t: 0 };
-        squeak(rnd(1, 1.4));
+        const q = P.c.tricks,
+          tired = random() < drowsy;
+        act = { k: tired ? 'yawn' : q[(random() * q.length) | 0], t: 0 };
+        squeak(tired ? 0.7 : rnd(1, 1.4));
       }
     }
     const d = roam - P.g.position.x;
@@ -1175,6 +1177,25 @@ M.sleep = {
     $('line').getContext('2d').clearRect(0, 0, W, H);
   },
   hint: () => (asleep ? null : [lineX(song) * W, H * 0.72]),
+};
+/* Bedtime: the day's play is over. Nothing here answers a tap, so there is nothing to stay for. */
+let drowsy = 0; // from 0 to 1 as bedtime comes near
+M.bed = {
+  go() {
+    asleep = true;
+    zz = 1;
+    $('back').hidden = $('top').hidden = true;
+    dots([], 0);
+  },
+  tick(dt) {
+    if ((zz -= dt) > 0) return;
+    zz = 2.4;
+    spark('z', 0.6, 1.5, 0.9, { vx: 0.2, vy: 0.4, l: 2.4, s: 0.3 });
+  },
+  end() {
+    asleep = false;
+    $('back').hidden = $('top').hidden = false;
+  },
 };
 const drawLine = (t) => {
   const c = $('line').getContext('2d');
@@ -2502,16 +2523,18 @@ function frame(now) {
             : -0.5
           : mode === 'home'
             ? HOME.y
-            : mode === 'wand'
-              ? 1.2
-              : 1.05,
+            : mode === 'bed'
+              ? 0.85
+              : mode === 'wand'
+                ? 1.2
+                : 1.05,
     k * 0.6,
   );
   size = mix(
     size,
     mode === 'play'
       ? 0.5
-      : mode === 'sleep'
+      : mode === 'sleep' || mode === 'bed'
         ? 0.82
         : mode === 'cook'
           ? 0.9
@@ -2540,12 +2563,12 @@ function frame(now) {
   }
   dark = mix(
     dark,
-    mode === 'sleep'
+    mode === 'sleep' || mode === 'bed'
       ? asleep
         ? 1
         : 0.75
-      : mode === 'home' && dim
-        ? 0.45
+      : mode === 'home'
+        ? max(dim ? 0.45 : 0, drowsy * 0.22)
         : mode === 'room'
           ? max(room.dark(), dim ? 0.35 : 0)
           : 0,
@@ -2651,6 +2674,7 @@ function frame(now) {
       lift = abs(sin(a * PI * 5)) * 0.34;
       shake = sin(a * PI * 5) * 0.1;
     } else if (act.k === 'hop') lift = a < 0.4 ? sin((a / 0.4) * PI) * 0.45 : 0;
+    else if (act.k === 'yawn') sy += 0.16 * b;
     else if (act.k === 'no') shake = sin(a * PI * 6) * 0.1 * b;
     else if (act.k === 'shake') shake = sin(t * 38) * 0.13 * b;
   }
@@ -2691,7 +2715,7 @@ function frame(now) {
     shut = asleep || joyful;
   P.eyes.forEach((e) => {
     e.visible = !shut && !sour;
-    e.scale.y = mix(e.scale.y, blink < 0 ? 0.08 : lid, 0.5);
+    e.scale.y = mix(e.scale.y, blink < 0 ? 0.08 : lid * (1 - drowsy * 0.45), 0.5);
   });
   P.arcs.forEach((a) => {
     a.visible = shut;
@@ -2720,9 +2744,11 @@ function frame(now) {
       ? 0.35 + sin(t * 20) * 0.3
       : act?.k === 'float' || act?.k === 'sneeze' || fly
         ? 0.55
-        : joyful
-          ? 0.8
-          : want;
+        : act?.k === 'yawn'
+          ? 1.1 * sin(min(1, act.t) * PI)
+          : joyful
+            ? 0.8
+            : want;
   P.open.scale.y = mix(P.open.scale.y, 0.001 + w * 1.1, k * 1.5);
   P.open.visible = P.open.scale.y > 0.12;
   P.sm.forEach((s) => {
@@ -2805,6 +2831,16 @@ export const World = {
   home() {
     if (mode !== 'home') go('home');
   },
+  /** The pet is in bed until morning. */
+  bed() {
+    if (mode !== 'bed') go('bed');
+  },
+  /** How near bedtime is, from 0 to 1. */
+  drowsy(d) {
+    drowsy = d;
+  },
+  /** Leave a care game, as the Home button does. */
+  leave,
   /** Which of her rooms home is. */
   decorate(key) {
     house.dress(key);

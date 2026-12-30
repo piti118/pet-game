@@ -7,6 +7,7 @@
      that turns the old shape into the new one. Never edit an old step.
    - Then add a real save of the new shape to tests/saves/. Never change the files already there. */
 import { ICON } from './art.js';
+import { freshBedtime, mendBedtime } from './bedtime.js';
 import { BATCH, COOK, ITEMS, KINDS, STICKERS, slotOf } from './catalog.js';
 import { DECOR, freshDecor, mendDecor } from './decor.js';
 import { clamp } from './dom.js';
@@ -87,6 +88,7 @@ export const fresh = () => ({
   mkt: 'day',
   stickers: [], // from the play market
   rest: 0,
+  bedtime: freshBedtime(), // how long she can still play today
 });
 const num = Number.isFinite,
   isId = (id) => typeof id === 'string' && /^[a-z0-9-]{1,60}$/.test(id);
@@ -165,6 +167,7 @@ export const mend = (o) => {
     if (isId(id) && Number.isInteger(lv)) b.levels[id] = clamp(lv, 1, getPack(id)?.levels.length ?? 20);
   if (Array.isArray(o.met)) b.met = [...new Set(o.met.filter(isId))].slice(0, 200);
   b.path = mendPath(o.path);
+  b.bedtime = mendBedtime(o.bedtime);
   b.sell = clamp(b.sell, 1, 3);
   if (['auto', 'on', 'off'].includes(o.ask)) b.ask = o.ask;
   if (['day', 'after', 'off'].includes(o.mkt)) b.mkt = o.mkt;

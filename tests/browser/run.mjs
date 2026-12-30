@@ -95,6 +95,10 @@ const playroomOf = async (page) => {
 };
 const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const played = (extra) => ({ ...oldSave, seen: Date.now(), day: today, last: today - 1, ...extra });
+/* A game with so many minutes of play left today. */
+const withTime = (minutes, extra) =>
+  played({ paid: [], ...extra, bedtime: { daily: 30, left: minutes * 6e4, from: Date.now(), ended: false } });
+const ownPath = { at: 'puzzle-1c-add', from: 'puzzle-1c-add', asked: true, check: null };
 
 const scenarios = {
   async 'first start: a parent picks the pet, and friends still come'() {
@@ -180,6 +184,187 @@ const scenarios = {
     await collect();
     S = await g.saved();
     assert.deepEqual([S.trail, S.pets, S.cur], [0, ['kumo', 'moko'], 'moko']);
+    return g;
+  },
+
+  async 'bedtime: the pet yawns, goes to bed, and a parent can wake it in seconds'() {
+    const g = await open(site, withTime(0.2, { trail: 0, tasks: [] }));
+    await g.shot('bedtime-near');
+    await g.act('moon');
+    await g.shot('bedtime-moon');
+    await g.page.locator('#sheet [data-a="close"]').click();
+    await g.page.waitForSelector('.inbed', { timeout: 20000 });
+    await g.page.waitForTimeout(2500);
+    await g.shot('bedtime-asleep');
+    assert.equal(await g.page.locator('#tabs').isVisible(), false);
+    assert.equal(await g.page.locator('[data-a="friends"]').count(), 0);
+    let S = await g.saved();
+    assert.equal(S.bedtime.left, 0);
+    await g.page.reload();
+    await g.ready();
+    assert.ok(await g.page.locator('.inbed').isVisible(), 'opening it again wakes nobody');
+
+    await g.act('pin');
+    await g.pin('4821');
+    await g.shot('bedtime-parent');
+    await g.act('more:10');
+    assert.equal(await g.page.locator('.inbed').count(), 0);
+    assert.ok(await g.page.locator('#tabs').isVisible());
+    S = await g.saved();
+    assert.ok(S.bedtime.left > 9.9 * 6e4 && S.bedtime.left <= 10 * 6e4);
+
+    await g.act('pin');
+    await g.pin('4821');
+    await g.act('tab:give');
+    await g.shot('bedtime-card');
+    await g.act('bedtime');
+    await g.act('daily:45');
+    assert.equal((await g.saved()).bedtime.daily, 45);
+    await g.shot('bedtime-settings');
+    await g.act('endplay');
+    assert.ok(await g.page.locator('.inbed').isVisible());
+    assert.equal(await g.page.locator('[data-a="trailroom"]').count(), 0, 'a parent said it is the end');
+
+    await g.act('pin');
+    await g.pin('4821');
+    await g.act('daily:0');
+    await g.act('more:0');
+    await g.page.waitForTimeout(1500);
+    assert.equal(await g.page.locator('.inbed').count(), 0);
+    assert.equal(await g.page.locator('[data-a="moon"]').count(), 0);
+    return g;
+  },
+
+  async 'bedtime waits for a puzzle room, and nothing new can start after it'() {
+    const g = await open(site, withTime(0.25, { trail: 2, last: today - 1, path: ownPath }));
+    await g.act('tab:desk');
+    await g.act('cave:puzzle-1c-add');
+    await g.act('room:puzzle-1c-add:1');
+    await g.page.waitForFunction(() => JSON.parse(localStorage.moko2).bedtime.left === 0);
+    await g.shot('bedtime-in-a-room');
+    await g.page.click('#serve');
+    for (let i = 0; i < 5; i++) await finishPuzzle(g);
+    await g.page.locator('[data-a="chest"]').click({ timeout: 15000 });
+    await g.shot('bedtime-chest');
+    const S = await g.saved();
+    assert.equal(S.path.today.rooms, 1);
+    assert.ok(S.pts > oldSave.pts, 'she is paid in full');
+    assert.equal(await g.page.locator('[data-a^="onward:puzzle"]').count(), 0);
+    await g.act('onward:home');
+    await g.page.waitForSelector('.inbed');
+    assert.equal((await g.saved()).trail, 3);
+    assert.equal(await g.page.locator('[data-a="trailroom"]').count(), 0);
+    return g;
+  },
+
+  async 'the trail can still be reached after bedtime, with one room'() {
+    const g = await open(site, withTime(0, { trail: 2, last: today - 1, path: ownPath }));
+    await g.act('trailroom');
+    await g.page.click('#serve');
+    await finishPuzzle(g);
+    await g.page.waitForFunction(() => JSON.parse(localStorage.moko2).path.now);
+    await g.page.click('#back');
+    await g.page.waitForSelector('.inbed');
+    assert.equal((await g.saved()).path.now.i, 1, 'half a room is kept');
+    await g.act('trailroom');
+    for (let i = 0; i < 4; i++) await finishPuzzle(g);
+    await g.page.locator('[data-a="chest"]').click({ timeout: 15000 });
+    await g.act('onward:home');
+    await g.page.waitForSelector('.inbed');
+    assert.equal((await g.saved()).trail, 3);
+    assert.equal(await g.page.locator('[data-a="trailroom"]').count(), 0);
+    return g;
+  },
+
+  async 'bedtime lets a market round end, and stops a care game that goes on and on'() {
+    const g = await open(
+      site,
+      withTime(0.25, { mkt: 'day', batch: { r: 'cookies', n: 5, cooked: true }, stall: null }),
+    );
+    await g.act('tab:market');
+    await g.act('stand');
+    if (await g.page.locator('[data-a="stall"]').count()) await g.act('stall');
+    await g.page.waitForFunction(() => JSON.parse(localStorage.moko2).bedtime.left === 0);
+    await g.page.waitForTimeout(2500);
+    assert.match(await g.page.evaluate(() => document.body.dataset.s), /^market/);
+    await g.page.click('#back');
+    await g.page.waitForSelector('.inbed');
+    assert.equal((await g.saved()).batch.n, 5, 'what she cooked is there tomorrow');
+
+    await g.reopenWith(withTime(1));
+    // Two minutes of play in a few seconds: each beat may count at most five seconds.
+    await g.page.evaluate(() => {
+      const real = performance.now.bind(performance);
+      const from = real();
+      performance.now = () => from + (real() - from) * 5;
+    });
+    await g.act('use:brush');
+    await g.page.waitForSelector('.inbed', { timeout: 60000 });
+    return g;
+  },
+
+  async 'bedtime counts only real play: not a phone left open, put away, or on the parent side'() {
+    const g = await open(site, withTime(20));
+    const left = () => g.saved().then((S) => S.bedtime.left / 6e4);
+    const speedUp = (by) =>
+      g.page.evaluate((times) => {
+        const real = performance.now.bind(performance);
+        const from = real();
+        performance.now = () => from + (real() - from) * times;
+      }, by);
+    const show = (hidden) =>
+      g.page.evaluate((value) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+    await show(true);
+    const before = await left();
+    await g.page.waitForTimeout(4000);
+    await show(false);
+    assert.ok(before - (await left()) < 0.05, 'put away');
+    await g.act('pin');
+    await g.pin('4821');
+    const parent = await left();
+    await g.page.waitForTimeout(3000);
+    assert.equal(await left(), parent, 'parent side');
+    await g.act('kid');
+    await speedUp(60);
+    await g.page.waitForTimeout(12000); // twelve minutes of nobody touching it
+    await show(true);
+    assert.ok(parent - (await left()) < 2.2, `left open: ${parent - (await left())}`);
+    return g;
+  },
+
+  async 'an update in the middle of the day keeps the time, and one after bedtime wakes nobody'() {
+    const g = await liveGame();
+    await g.page.evaluate(() => {
+      const S = JSON.parse(localStorage.moko2);
+      S.bedtime = { ...S.bedtime, left: 0, from: Date.now() };
+      localStorage.moko2 = JSON.stringify(S);
+      Storage.prototype.setItem = () => {};
+    });
+    await g.page.reload();
+    await g.ready();
+    assert.ok(await g.page.locator('.inbed').isVisible());
+    g.release(next);
+    await g.putAway();
+    await g.bringBack();
+    await g.runs('test-2');
+    assert.ok(await g.page.locator('.inbed').isVisible());
+    assert.equal((await g.saved()).bedtime.left, 0);
+    return g;
+  },
+
+  async 'the pet wakes in the morning, also when the game stayed open'() {
+    const g = await open(site, withTime(0));
+    assert.ok(await g.page.locator('.inbed').isVisible());
+    await g.page.evaluate(() => {
+      const real = Date.now;
+      Date.now = () => real() + 864e5;
+    });
+    await g.page.waitForSelector('.inbed', { state: 'detached', timeout: 5000 });
+    assert.ok(await g.page.locator('#tabs').isVisible());
+    assert.ok((await g.saved()).bedtime.left > 29 * 6e4);
     return g;
   },
 

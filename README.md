@@ -2,7 +2,7 @@
 
 A small virtual pet game for a child of about 6. Feed, bathe, play with and sing to a 3D pet, earn coins on a math
 adventure and for good habits, and run a little market stall. A parent side behind a PIN sets where she starts and
-what things cost.
+what things cost and how long she can play in a day.
 
 It is a web app that works without internet once opened: <https://piti118.github.io/pet-game/>. Everything is saved on
 the phone it is played on. Nothing is sent anywhere.
@@ -34,6 +34,7 @@ npm run preview  # the built game, with the offline copy
 | `site/src/journey.js`    | The math map: which cave comes next, what opens, stars and coins. Drawn by `adventure.js`, set up in `setup.js` |
 | `site/src/state.js`      | What a save looks like, and how old ones are upgraded                                                           |
 | `site/src/storage.js`    | Keeping the save on the phone, spare copies and backup codes                                                    |
+| `site/src/bedtime.js`    | How long she can play in a day, and when the pet goes to bed. A parent sets it                                  |
 | `site/src/catalog.js`    | Pets, items, prices and recipes                                                                                 |
 | `site/src/decor.js`      | What stands in the playroom, and what it costs in rooms of math. The toys are in `world/toys.js`                |
 | `site/exercises/`        | Lessons, as [exercise packs](site/exercises/README.md): data, separate from the game                            |
