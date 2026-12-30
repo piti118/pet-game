@@ -6,6 +6,7 @@ const pic = (name) => `<svg class="p" viewBox="0 0 32 32" aria-hidden="true">${i
 
 const FILES = [
   ...['flour', 'egg', 'butter', 'milk', 'cookies', 'pancakes', 'cupcakes', 'market'], // cooking
+  ...['leaf', 'bunny', 'chick', 'bear', 'frog', 'mouse'], // the play market
   ...['berry', 'rice', 'lemon', 'broc', 'blue', 'carrot'],
   ...['bow', 'specs', 'scarf', 'crown', 'horn', 'dress', 'tiara', 'rwings', 'sailor', 'wings', 'flower'], // clothes
   ...['tie', 'party', 'hearts2', 'ears', 'phones', 'cape'],

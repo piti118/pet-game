@@ -1280,6 +1280,103 @@ h1 {
   background: #bfe3b4;
   box-shadow: inset 0 0 0 3px #4f9d3f;
 }
+/* The play market is green, and its money is leaves, so it never looks like real coins. */
+.cash.leaf {
+  min-width: 50px;
+  height: 50px;
+  border-radius: 6px 60% 6px 60%;
+  background: linear-gradient(135deg, #a9e294, #7ccb68);
+  box-shadow: inset 0 0 0 3px #4f9d3f;
+}
+#acts [data-coin]:has(.leaf) {
+  box-shadow: none;
+}
+#math.pretend {
+  background: linear-gradient(#e6f7dc, #f6fcf1);
+}
+.pretend .coins .back {
+  background: #8fd67c;
+  box-shadow: inset 0 0 0 2px #4f9d3f;
+}
+.pretend #acts #serve,
+.go.leafy {
+  background: linear-gradient(#3f8f35, #2f7a2b);
+  box-shadow:
+    0 3px 0 #1f5a1d,
+    0 8px 16px #2f7a2b40;
+}
+.playmarket {
+  background: linear-gradient(#f0fbe8, #d8f2ca);
+}
+.pick.leafy button {
+  background: linear-gradient(#f0fbe8, #d8f2ca);
+}
+.stickers {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-style: normal;
+  font-size: 19px;
+  font-weight: 900;
+}
+.stickers svg {
+  width: 26px;
+  height: 26px;
+}
+.took .price {
+  font-size: 34px;
+}
+.took .price svg {
+  width: 48px;
+  height: 48px;
+}
+.album {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.album i {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: #f2e9ec;
+}
+.album svg:first-child {
+  width: 86%;
+  height: 86%;
+}
+.album svg + svg {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 46%;
+  height: 46%;
+}
+.album i:not(.mine) svg:first-child {
+  filter: brightness(0);
+  opacity: 0.13;
+}
+.album i:not(.mine) svg + svg {
+  opacity: 0.45;
+}
+.album .mine {
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 2px #bfe3b4,
+    0 3px 8px #4a203022;
+}
+.album .fresh {
+  animation: stick 0.6s 0.3s backwards cubic-bezier(0.3, 1.7, 0.5, 1);
+  box-shadow: inset 0 0 0 4px #ffc21f;
+}
+@keyframes stick {
+  from {
+    opacity: 0;
+    transform: scale(2) rotate(25deg);
+  }
+}
 .coins {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));

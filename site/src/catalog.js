@@ -56,6 +56,10 @@ export const COOK = {
     [2, 1, 1, 1],
     [1, 1, 2, 1],
   ];
+/* The market's customers. In the play market each one leaves a sticker for each treat it buys. */
+export const NEIGHBOURS = { bunny: 'Bunny', chick: 'Chick', bear: 'Bear', frog: 'Frog', mouse: 'Mouse' },
+  stickerOf = (who, r) => `${who}-${r}`,
+  STICKERS = Object.keys(COOK).flatMap((r) => Object.keys(NEIGHBOURS).map((who) => stickerOf(who, r)));
 export const PARTS = { flour: 'Flour', egg: 'Egg', butter: 'Butter', milk: 'Milk' },
   costOf = (r) => Object.values(COOK[r].need).reduce((a, b) => a + b, 0);
 export const UNIT = { soap: 'baths', rain: 'baths', power: 'days', bubbles: 'plays' },

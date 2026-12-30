@@ -10,14 +10,17 @@ import {
   GIFTS,
   ITEMS,
   KINDS,
+  NEIGHBOURS,
   PARTS,
   PETS,
+  STICKERS,
   UNIT,
   WANTS,
   costOf,
   lower,
   nameOf,
   slotOf,
+  stickerOf,
 } from './catalog.js';
 import { advance, dayOf, now } from './clock.js';
 import {
@@ -282,6 +285,7 @@ const use = (k) => {
 /* Hand the screen to a care game. World calls back when something is used or finished. */
 const play = (k, o) => {
   close();
+  pretending = !!o?.pretend;
   $('ui').className = 'off';
   World.pause(false);
   World.play(k, o);
@@ -313,6 +317,10 @@ World.on({
     render();
   },
   done(k) {
+    if (pretending) {
+      stall.cooked = true;
+      return;
+    }
     const n = GAIN[k];
     if (k === 'cook' && S.batch) {
       S.batch.cooked = true;
@@ -366,6 +374,7 @@ World.on({
     );
   },
   sold(x) {
+    if (pretending) return soldForLeaves(x);
     const z = S.stall,
       b = S.batch;
     S.pts += x.got;
@@ -381,16 +390,18 @@ World.on({
     save();
   },
   served(x) {
+    if (pretending) return;
     S.stall.served = x.served;
     save();
   },
   closed() {
-    closing();
+    pretending ? stallEmpty() : closing();
   },
   home() {
     if (trying) return tried();
     C = room = null;
     render();
+    if (pretending && stall.cooked) readyToSell();
   },
 });
 
@@ -748,7 +759,8 @@ const market = () => {
         return `<button class="job recipe" data-a="recipe:${k}" ${more > 0 ? 'disabled' : ''}>${ICON[k]}<span><b>${c.n}</b>${more > 0 ? `After ${more} more market ${more === 1 ? 'day' : 'days'}` : `Sells for about ${Money.text(c.fair)} each`}</span>${more > 0 ? '' : coins(costOf(k))}</button>`;
       })
       .join('')}`;
-  return `<div class="page">${h}</div>`;
+  // When the real market is shut, the one that never shuts comes first.
+  return `<div class="page">${soldOut() || waits() ? playCard() + h : h + playCard()}</div>`;
 };
 const recipe = (k) => {
   const c = costOf(k);
@@ -762,19 +774,91 @@ const recipe = (k) => {
       back,
   );
 };
+/* ---------- Play market: the same cooking and selling, as often as she likes, for leaves ----------
+   Nothing here touches her coins, her ingredients or the day's real market. All that stays is the stickers. */
+let pretending = false, // whether the game on screen is a pretend one
+  stall = null, // the pretend stall: { r, cooked, got, sold, helped, right, fresh }
+  turn = Math.floor(Math.random() * 15), // who comes, and what they want
+  skill = 0; // how hard the change is, from her level at the real market
+const playCard = () =>
+  `<button class="job playmarket" data-a="playmarket">${ICON.leaf}<span><b>Play market</b>Just for fun, always open</span><i class="stickers">${ICON.star}${S.stickers.length}</i></button>`;
+const album = (fresh = []) =>
+  `<div class="album" role="img" aria-label="${S.stickers.length} of ${STICKERS.length} stickers">${Object.keys(
+    COOK,
+  )
+    .flatMap((r) => Object.keys(NEIGHBOURS).map((who) => [who, r, stickerOf(who, r)]))
+    .map(
+      ([who, r, k]) =>
+        `<i class="${S.stickers.includes(k) ? 'mine' : ''} ${fresh.includes(k) ? 'fresh' : ''}">${ICON[who]}${ICON[r]}</i>`,
+    )
+    .join('')}</div>`;
+const playMarket = () =>
+  open(
+    `<h1>What shall we cook?</h1><div class="pick leafy">${Object.entries(COOK)
+      .map(([r, c]) => `<button data-a="playcook:${r}">${ICON[r]}${c.n}</button>`)
+      .join('')}</div>${album()}${back}`,
+  );
+const readyToSell = () =>
+  open(
+    `${mid(big(stall.r), `<h1>${COOK[stall.r].n} are ready!</h1>`)}<button class="go leafy" data-a="playstand">${ICON.leaf}Open my stall</button>${back}`,
+  );
+const openPlayStall = (price, fair) => {
+  stall.cooked = false; // sold or not, these treats are gone once the stall opens
+  const { r } = stall,
+    all = Object.keys(NEIGHBOURS),
+    first = turn % all.length;
+  play('market', {
+    pretend: true,
+    r,
+    left: BATCH,
+    price,
+    fair,
+    lv: (skill = skill || S.sell),
+    day: turn,
+    line: [...all.slice(first), ...all.slice(0, first)],
+    wants: WANTS[turn % WANTS.length],
+    served: 0,
+  });
+  turn++;
+};
+const soldForLeaves = (x) => {
+  stall.got += x.got;
+  stall.sold += x.n;
+  if (x.helped) stall.helped++;
+  if (x.right) stall.right++;
+  const sticker = stickerOf(x.who, stall.r);
+  if (S.stickers.includes(sticker)) return;
+  S.stickers.push(sticker);
+  stall.fresh.push(sticker);
+  save();
+};
+const stallEmpty = () => {
+  const { sold, got, fresh, helped, right } = stall;
+  skill = clamp(skill + (helped ? -1 : right ? 1 : 0), 1, 3);
+  tab = 'market';
+  render();
+  open(
+    `${mid(`<h1>${sold} sold!</h1>`, `<div class="took">${Money.leaves.html(got)}</div>`, fresh.length ? p(fresh.length === 1 ? 'A new sticker!' : `${fresh.length} new stickers!`) : '')}${album(fresh)}<button class="go leafy" data-a="playmarket">${ICON.leaf}Play again</button>${back}`,
+  );
+};
+
 let ask = 0;
+/* What she is about to sell, for coins or for leaves. */
+const goods = () => (stall?.cooked ? { r: stall.r, n: BATCH } : S.batch);
 const priceTag = () => {
-  const r = S.batch.r,
-    c = COOK[r];
+  const { r, n } = goods(),
+    c = COOK[r],
+    money = stall?.cooked ? Money.leaves : Money;
   open(
     mid(big(r), '<h1>What price for one?</h1>') +
-      `<div style="display:grid;justify-content:center">${step('tag', Money.face(ask))}</div><div class="buy"><div>${ICON.market}<span>If all ${S.batch.n} sell</span>${coins(ask * S.batch.n)}</div><div>${ICON.flour}<span>Ingredients cost</span>${coins(costOf(r))}</div></div><p class="note" style="text-align:center">${ask > c.fair ? 'Some neighbours may say it is too much.' : ask < c.fair ? 'Everyone will like that price.' : 'This is the usual price.'}</p><button class="go" data-a="stall">Open my stall</button>${back}`,
+      `<div style="display:grid;justify-content:center">${step('tag', money.face(ask))}</div><div class="buy"><div>${ICON.market}<span>If all ${n} sell</span>${money.html(ask * n)}</div>${stall?.cooked ? '' : `<div>${ICON.flour}<span>Ingredients cost</span>${coins(costOf(r))}</div>`}</div><p class="note" style="text-align:center">${ask > c.fair ? 'Some neighbours may say it is too much.' : ask < c.fair ? 'Everyone will like that price.' : 'This is the usual price.'}</p><button class="go ${stall?.cooked ? 'leafy' : ''}" data-a="${stall?.cooked ? 'playstall' : 'stall'}">Open my stall</button>${back}`,
   );
 };
 const sell = () => {
   const z = S.stall,
     b = S.batch;
   if (!z || !b || z.done) return;
+  const line = Object.keys(NEIGHBOURS);
   play('market', {
     r: b.r,
     left: b.n,
@@ -782,7 +866,7 @@ const sell = () => {
     fair: COOK[b.r].fair,
     lv: S.sell,
     day: z.day,
-    line: [...World.CUST.slice(z.day % 5), ...World.CUST.slice(0, z.day % 5)],
+    line: [...line.slice(z.day % 5), ...line.slice(0, z.day % 5)],
     wants: WANTS[z.day % 3],
     served: z.served,
   });
@@ -961,7 +1045,7 @@ const prices = () =>
     )
     .join(
       '',
-    )}</table>${decorPrices()}<p class="note">When food, soap or light runs out, she earns more before she can use it again. Math is always open, so she can always earn.</p><div class="f"><h2>Market</h2><div class="chips"><button data-a="mkt:day" aria-pressed="${S.mkt === 'day'}">Open every day</button><button data-a="mkt:after" aria-pressed="${S.mkt === 'after'}">After math</button><button data-a="mkt:off" aria-pressed="${S.mkt === 'off'}">Closed</button></div><p class="note">It opens once a day, for 4 customers. She practises giving change.</p></div><div class="f"><h2>Who sets the market price?</h2><div class="chips"><button data-a="ask:auto" aria-pressed="${S.ask === 'auto'}">She does, after 3 days</button><button data-a="ask:on" aria-pressed="${S.ask === 'on'}">She does now</button><button data-a="ask:off" aria-pressed="${S.ask === 'off'}">The game</button></div></div></div>`;
+    )}</table>${decorPrices()}<p class="note">When food, soap or light runs out, she earns more before she can use it again. Math is always open, so she can always earn.</p><div class="f"><h2>Market</h2><div class="chips"><button data-a="mkt:day" aria-pressed="${S.mkt === 'day'}">Open every day</button><button data-a="mkt:after" aria-pressed="${S.mkt === 'after'}">After math</button><button data-a="mkt:off" aria-pressed="${S.mkt === 'off'}">Closed</button></div><p class="note">It opens once a day, for 4 customers. She practises giving change. The play market next to it is always open and pays in leaves, not coins. Closed shuts both.</p></div><div class="f"><h2>Who sets the market price?</h2><div class="chips"><button data-a="ask:auto" aria-pressed="${S.ask === 'auto'}">She does, after 3 days</button><button data-a="ask:on" aria-pressed="${S.ask === 'on'}">She does now</button><button data-a="ask:off" aria-pressed="${S.ask === 'off'}">The game</button></div></div></div>`;
 /* ---------- This phone: which pet, backups and the app itself ---------- */
 const faces = (press, on) =>
   `<div class="pick">${KINDS.map((k) => `<button data-a="${press}:${k}" class="${on === k ? 'on' : ''}" aria-pressed="${on === k}"><img class="face" src="${World.FACE[k + 1]}" alt="">${PETS[k].n}<small>${PETS[k].t}</small></button>`).join('')}</div>`;
@@ -1535,11 +1619,12 @@ const A = {
   },
   stand() {
     if (soldOut() || waits() || !S.batch) return;
+    stall = null;
     ask = COOK[S.batch.r].fair;
     pricing() ? priceTag() : A.stall();
   },
   tag(d) {
-    ask = clamp(ask + +d, 1, COOK[S.batch.r].fair + 4);
+    ask = clamp(ask + +d, 1, COOK[goods().r].fair + 4);
     priceTag();
   },
   stall() {
@@ -1548,6 +1633,25 @@ const A = {
     sell();
   },
   sell,
+  playmarket() {
+    stall = null;
+    playMarket();
+  },
+  playcook(r) {
+    stall = { r, cooked: false, got: 0, sold: 0, helped: 0, right: 0, fresh: [] };
+    play('cook', { r, need: COOK[r].need, n: BATCH, pretend: true });
+  },
+  playstand() {
+    const { fair } = COOK[stall.r];
+    ask = fair;
+    if (pricing()) return priceTag();
+    // Without a price to choose, prices still change, so that the sums do.
+    const price = fair + (turn % 3);
+    openPlayStall(price, price);
+  },
+  playstall() {
+    openPlayStall(ask, COOK[stall.r].fair);
+  },
   welcome,
   here() {
     warned = true;
