@@ -51,6 +51,7 @@ import {
   canPlayRoom,
   finishRoom,
   isPractice,
+  landOf,
   isOpen,
   move,
   nextRoom,
@@ -64,8 +65,10 @@ import { QUEST_PAY, finishQuest, isReady, pick, questOn, unpick } from './quest.
 import { RIGHT_NEEDED, REST_MS, WRONG_ALLOWED, newPuzzle, restLeft } from './puzzle.js';
 import {
   caveBeside,
+  howItWorks,
   journeyView,
   mark,
+  mathNews,
   newAnswers,
   oldLessonsView,
   planFor,
@@ -108,7 +111,6 @@ let who = 'kid',
   moving = '', // while she arranges her room, what the tray shows: toys, paper or carpet
   sheet = false,
   B = null,
-  edit = false,
   pin = '',
   first = '',
   tt = 0,
@@ -157,6 +159,7 @@ const open = (h) => {
     $('sheet').innerHTML = '';
   };
 const back = '<button class="go alt" data-a="close">Back</button>',
+  done = '<button class="go" data-a="close">Done</button>',
   mid = (...h) => `<div class="mid" style="display:grid;gap:8px">${h.join('')}</div>`,
   p = (t) => `<p style="font-weight:500">${t}</p>`;
 const step = (a, v) =>
@@ -1011,7 +1014,7 @@ const turnState = () => {
   return left === Infinity ? 'She has no limit now.' : `She has ${minutes(left)} left.`;
 };
 const turnCard = () =>
-  `<section class="turn"><h1>Hand over the phone</h1><p class="note" role="status">${turnState()}</p><div class="ask"><b>Math after time is up?</b><div class="chips"><button data-a="freemath:1" aria-pressed="${S.turn.math}">Yes</button><button data-a="freemath:0" aria-pressed="${!S.turn.math}">No</button></div></div><div class="row">${TURNS.map((n) => `<button class="go" data-a="turn:${n}">${n ? `${n} min` : 'No limit'}</button>`).join('')}</div>${asleep() ? '' : '<button class="go alt" data-a="endturn">End her turn now</button>'}<p class="note">${S.turn.math ? 'Math uses no minutes.' : 'Math uses minutes too.'}</p></section>`;
+  `<section class="turn"><h2>Hand over the phone</h2><div class="ask"><p class="note" role="status">${turnState()}</p>${asleep() ? '' : '<button class="small" data-a="endturn">End it now</button>'}</div><button class="ask" role="switch" aria-checked="${S.turn.math}" data-a="freemath:${S.turn.math ? 0 : 1}"><span>Math has no time limit</span><i class="switch"></i></button><div class="row">${TURNS.map((n) => `<button class="go" data-a="turn:${n}">${n ? `${n} min` : 'No limit'}</button>`).join('')}</div></section>`;
 
 /* ---------- Parent side ---------- */
 const asking = () => S.pin && !resetting;
@@ -1082,15 +1085,33 @@ const answer = () => {
 const enter = () => {
   close();
   first = '';
-  edit = false;
   chest = null;
   who = 'grown';
   // Until her level is chosen or she has played, that is the first thing to do here.
-  tab = asleep() || S.path.asked || Object.keys(S.path.rooms).length ? 'give' : 'lessons';
+  tab = asleep() || S.path.asked || Object.keys(S.path.rooms).length ? 'front' : 'math';
   render();
 };
-const give = () =>
-  `<div class="page">${edit ? '' : turnCard()}<h1>${edit ? 'Change habits' : `Give ${Money.set.sign ? 'money' : 'coins'}`}</h1>${edit ? '' : S.paid.length ? `<div class="wait"><span>${coins(total())} waiting in ${pet()}'s room</span><button data-a="undo">Undo last</button></div>` : p('One tap when she does something good.')}<div class="habits">${S.habits.map((h) => `<button data-a="${edit ? 'habit' : 'give'}:${h.id}" class="${h.n && !edit ? 'got' : ''}">${ICON[h.ic]}${esc(h.name)}${coins(h.pts)}${h.n && !edit ? `<i aria-label="Given ${h.n} today">${h.n > 1 ? h.n : '✓'}</i>` : ''}</button>`).join('')}${edit ? `<button data-a="habit:0">${ICON.plus}Add your own</button>` : ''}</div><button class="go alt" data-a="edit">${edit ? 'Finished' : 'Change habits'}</button></div>`;
+/* The parent side is one page with what a parent does every day. Everything else is behind Her math and Settings. */
+const PARENT_PAGES = {
+  front: ['Grown-ups', ''],
+  habits: ['Habits', 'front'],
+  math: ['Her math', 'front'],
+  settings: ['Settings', 'front'],
+  prices: ['Money', 'settings'],
+};
+const row = (action, icon, title, note) =>
+  `<button data-a="${action}">${icon}<span><b>${title}</b>${note}</span><i aria-hidden="true">›</i></button>`;
+const habitFace = (h) => `${ICON[h.ic]}${esc(h.name)}${coins(h.pts)}`;
+const habitButton = (h) =>
+  `<button data-a="give:${h.id}" class="${h.n ? 'got' : ''}">${habitFace(h)}${h.n ? `<i aria-label="Given ${h.n} today">${h.n > 1 ? h.n : '✓'}</i>` : ''}</button>`;
+const notSaving = () =>
+  storage.working()
+    ? ''
+    : `<p class="warn">This phone isn't saving right now. Private browsing or a full phone can cause that.</p>`;
+const front = () =>
+  `<div class="page">${updateReady() ? newVersion() : ''}${notSaving()}${turnCard()}<div class="title"><h2>Good habits</h2><button class="small" data-a="tab:habits">Change</button></div>${S.paid.length ? `<div class="wait"><span>${coins(total())} waiting for her</span><button data-a="undo">Undo last</button></div>` : ''}<div class="habits">${S.habits.map(habitButton).join('')}</div><div class="rows">${row('tab:math', ICON.math, 'Her math', mathNews(S.path))}${row('tab:settings', ICON.gear, 'Settings', 'Pet, prices, backup and updates')}</div></div>`;
+const habits = () =>
+  `<div class="page"><p class="note">Tap one to change its name, picture or coins.</p><div class="habits">${S.habits.map((h) => `<button data-a="habit:${h.id}">${habitFace(h)}</button>`).join('')}<button data-a="habit:0">${ICON.plus}Add your own</button></div></div>`;
 const PICS = ['star', 'shirt', 'bath', 'teeth', 'help', 'tidy', 'write', 'read'];
 const habit = () =>
   open(
@@ -1105,11 +1126,23 @@ const skillSheet = (stop, number) => {
     `${mid(big('gift'), `<h1>${esc(getPack(stop).levels[number - 1].name)}</h1>`, p(isPicked ? (waits ? 'It becomes the daily quest once her map gets there.' : 'You picked this for the daily quest.') : `From ${esc(stopName(stop))}.`))}<button class="go" data-a="${isPicked ? 'unpick' : 'pick'}:${stop}:${number}">${isPicked ? 'Take it off' : 'Make it the daily quest'}</button><button class="go alt" data-a="try:${stop}:${number}">Try one yourself</button>${back}`,
   );
 };
-const lessons = () => {
+const math = () => {
   if (quiz) return questions(quiz);
   const quest = questOn(S.path, today());
-  return `<div class="page">${journeyView(S.path, Money.text)}${questView(S.path, quest, Money.text)}${oldLessonsView(S.tasks, S.path)}${skillsView(S.path, quest)}<h2>7-day trail: day ${S.trail}</h2><p class="note">One room adds the day. Did she do it on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}</div>`;
+  const trailDay = S.lost ? `Day ${S.trail}. She lost ${inDays(S.lost)}` : `Day ${S.trail}`;
+  return `<div class="page">${journeyView(S.path)}${questView(quest)}${oldLessonsView(S.tasks, S.path)}${skillsView(S.path, quest)}<div class="rows">${row('levels', ICON.map, 'Change her level', 'Move her on the map')}${row('trails', ICON.star, '7-day trail', trailDay)}</div>${howItWorks(Money.text)}</div>`;
 };
+const inDays = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+const levelSheet = () => {
+  const i = STOPS.indexOf(S.path.at);
+  open(
+    `<h1>Her level</h1><p>${esc(stopName(S.path.at))}, level ${landOf(S.path.at).stage}</p><div class="row"><button class="go alt" data-a="move:-1" ${i ? '' : 'disabled'}>Back a cave</button><button class="go alt" data-a="move:1" ${STOPS[i + 1] ? '' : 'disabled'}>Ahead a cave</button></div><button class="go alt" data-a="questions">Answer the 3 questions</button>${done}`,
+  );
+};
+const trailSheet = () =>
+  open(
+    `<h1>7-day trail: day ${S.trail}</h1><p class="note">One room of math adds the day. If she did it on another phone, add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>${stamped() ? 'Today is on it' : 'Add today'}</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost ${inDays(S.lost)}</button>` : ''}${done}`,
+  );
 /* Three bites, a bath and the light. */
 const dayCost = () => Math.round(S.price.berry + S.price.soap / 5 + S.price.power / 5);
 /* What the playroom costs, told in puzzles, because that is what a parent can judge. */
@@ -1120,28 +1153,35 @@ const inPuzzles = ({ id, name }) => {
   return `<tr><td>${name}</td><td style="text-align:right">${Math.min(...puzzles)} to ${Math.max(...puzzles)} puzzles</td></tr>`;
 };
 const decorPrices = () =>
-  `<div class="f"><h2>Toys, walls and floors</h2><div class="chips">${[
-    ['low', 'Cheaper'],
-    ['normal', 'Normal'],
-    ['high', 'Dearer'],
-  ]
-    .map(
-      ([k, name]) => `<button data-a="decorcost:${k}" aria-pressed="${S.decor.cost === k}">${name}</button>`,
-    )
-    .join(
-      '',
-    )}</div><table class="prices">${SHELVES.map(inPuzzles).join('')}</table><p class="note">If she paid with new rooms on the map only. Good habits and the market make it quicker.</p></div>`;
+  `<div class="f"><h2>Toys, walls and floors</h2>${chips('decorcost', { low: 'Cheaper', normal: 'Normal', high: 'Dearer' }, S.decor.cost)}<table class="prices">${SHELVES.map(inPuzzles).join('')}</table><p class="note">With coins from new rooms only. Habits and the market make it quicker.</p></div>`;
 const prices = () =>
-  `<div class="page"><h1>Money and prices</h1><button class="job" data-a="money" style="border-radius:18px">${ICON.money}<span><b>${esc(Money.set.name)}</b>Change the currency</span><span class="pts">›</span></button>${p(`A new room on the map pays ${Money.text(6)} to ${Money.text(10)}. A normal day costs about ${Money.text(dayCost())}.`)}<table class="prices">${Object.entries(
+  `<div class="page"><div class="rows">${row('money', ICON.money, esc(Money.set.name), 'Change the currency')}</div><p class="note">A new room on the map pays ${Money.text(6)} to ${Money.text(10)}. Food, soap and light for a normal day cost about ${Money.text(dayCost())}.</p>${decorPrices()}<details class="more" data-keep="prices"><summary>Price of each thing</summary><table class="prices">${Object.entries(
     ITEMS,
   )
     .map(
       ([k, [n, , , q]]) =>
         `<tr><td style="width:44px">${ICON[k]}</td><td>${n}${q ? `<br><span class="note">${q} ${UNIT[k] || 'in a bag'}</span>` : ''}</td><td>${step('cost:' + k, Money.face(S.price[k]))}</td></tr>`,
     )
-    .join(
-      '',
-    )}</table>${decorPrices()}<p class="note">When food, soap or light runs out, she earns more before she can use it again. Math is always open, so she can always earn.</p><div class="f"><h2>Market</h2><div class="chips"><button data-a="mkt:day" aria-pressed="${S.mkt === 'day'}">Open every day</button><button data-a="mkt:after" aria-pressed="${S.mkt === 'after'}">After math</button><button data-a="mkt:off" aria-pressed="${S.mkt === 'off'}">Closed</button></div><p class="note">It opens once a day, for 4 customers. She practises giving change. The play market next to it is always open and pays in leaves, not coins. Closed shuts both.</p></div><div class="f"><h2>Who sets the market price?</h2><div class="chips"><button data-a="ask:auto" aria-pressed="${S.ask === 'auto'}">She does, after 3 days</button><button data-a="ask:on" aria-pressed="${S.ask === 'on'}">She does now</button><button data-a="ask:off" aria-pressed="${S.ask === 'off'}">The game</button></div></div></div>`;
+    .join('')}</table></details></div>`;
+/* ---------- Settings: set once, then left alone ---------- */
+const MARKET = { day: 'Open every day', after: 'After math', off: 'Closed' };
+const PRICER = { auto: 'She does, after 3 days', on: 'She does now', off: 'The game' };
+const chips = (action, names, on) =>
+  `<div class="chips">${Object.entries(names)
+    .map(([k, name]) => `<button data-a="${action}:${k}" aria-pressed="${on === k}">${name}</button>`)
+    .join('')}</div>`;
+const marketSheet = () =>
+  open(
+    `<h1>Market</h1>${chips('mkt', MARKET, S.mkt)}<p class="note">It opens once a day, for 4 customers. The play market is always open and pays in leaves, not coins. Closed shuts both.</p><h2>Who sets the price?</h2>${chips('ask', PRICER, S.ask)}${done}`,
+  );
+const petSheet = () =>
+  open(
+    `<h1>Pet on this phone</h1>${faces('adopt', S.cur)}<p class="note">Each phone can have a different pet. She keeps everything she has.</p>${back}`,
+  );
+const safeSheet = () =>
+  open(
+    `<h1>Backup</h1><p class="note">Her progress is on this phone only. A backup code holds all of it, in case you change phones.</p>${notSaving()}<button class="go" data-a="backup">Copy a backup code</button><button class="go alt" data-a="restore">Use a backup code</button>${storage.copies().length ? '<button class="go alt" data-a="copies">Go back to an earlier day</button>' : ''}${back}`,
+  );
 /* ---------- This phone: which pet, backups and the app itself ---------- */
 const faces = (press, on) =>
   `<div class="pick">${KINDS.map((k) => `<button data-a="${press}:${k}" class="${on === k ? 'on' : ''}" aria-pressed="${on === k}"><img class="face" src="${World.FACE[k + 1]}" alt="">${PETS[k].n}<small>${PETS[k].t}</small></button>`).join('')}</div>`;
@@ -1152,9 +1192,11 @@ const UPDATE_NOTES = {
   unavailable: "This browser can't keep the app up to date. Reload the page instead.",
 };
 const newVersion = () =>
-  `<div class="page"><div class="wait"><span>A new version is ready</span><button data-a="tab:phone">Update</button></div></div>`;
-const phone = () =>
-  `<div class="page"><h1>This phone</h1><div class="f"><h2>The app</h2><p><b>Version ${versionName()}</b></p><button class="go ${updateReady() ? '' : 'alt'}" data-a="update" ${updating ? 'disabled' : ''}>${updating ? 'Looking for a new version...' : updateReady() ? 'Update now' : 'Check for updates'}</button><p class="note" role="status">${updateNote || (updateReady() ? 'A new version is ready.' : 'New versions also come by themselves when you open the app.')} Updating keeps her coins, pets and everything else.</p><p class="note">${isInstalled() ? 'On the Home Screen.' : "In the browser. The Home Screen app keeps its own progress, so what she earns here won't show there."} ${offlineReady() ? 'Works without internet.' : 'Not ready for offline yet. Keep it open for a moment with internet on.'}</p></div><div class="f"><h2>Pet on this phone</h2>${faces('adopt', S.cur)}<p class="note">Each phone can have a different pet. She keeps everything she has, and new friends still come after 7 days.</p></div><div class="f"><h2>Keep her progress safe</h2><p class="note">Everything is saved on this phone only, and app updates don't touch it. A backup code holds all of it, in case you change phones.</p>${storage.working() ? '' : `<p class="warn">This phone isn't saving right now. Private browsing or a full phone can cause that.</p>`}<button class="go alt" data-a="backup">Copy a backup code</button><button class="go alt" data-a="restore">Use a backup code</button>${storage.copies().length ? '<button class="go alt" data-a="copies">Go back to an earlier day</button>' : ''}</div><div class="f"><h2>For testing</h2><button class="go alt" data-a="nextday">Next day</button></div></div>`;
+  `<div class="wait"><span>A new version is ready</span><button data-a="update" ${updating ? 'disabled' : ''}>${updating ? 'Updating...' : 'Update'}</button></div>`;
+const appSection = () =>
+  `<section class="f"><h2>The app</h2><p class="note">Version ${versionName()}. ${offlineReady() ? 'Works without internet.' : 'Not ready for offline yet. Keep it open for a moment with internet on.'}${isInstalled() ? '' : " This is the browser. The Home Screen app keeps its own progress, so what she earns here won't show there."}</p><button class="go ${updateReady() ? '' : 'alt'}" data-a="update" ${updating ? 'disabled' : ''}>${updating ? 'Looking for a new version...' : updateReady() ? 'Update now' : 'Check for updates'}</button><p class="note" role="status">${updateNote || `${updateReady() ? 'A new version is ready. ' : ''}Updating keeps her coins, pets and everything else.`}</p></section>`;
+const settings = () =>
+  `<div class="page"><div class="rows">${row('petchoice', ICON['red-paw'], 'Pet on this phone', pet())}${row('tab:prices', ICON.price, 'Money and prices', esc(Money.set.name))}${row('selling', ICON.market, 'Market', MARKET[S.mkt])}${row('safe', ICON.home, 'Backup', 'Save or bring back her progress')}</div>${appSection()}<details class="more" data-keep="testing"><summary>For testing</summary><button class="go alt" data-a="nextday">Next day</button></details></div>`;
 const summary = (s) =>
   [
     Money.text(s.pts),
@@ -1261,10 +1303,15 @@ const VIEW = {
   desk,
   shop,
   market,
-  give,
-  lessons,
+  front,
+  habits,
+  math,
+  settings,
   prices,
-  phone,
+};
+const parentBar = () => {
+  const [title, up] = PARENT_PAGES[tab];
+  return `<div class="bar">${up ? `<button class="up" data-a="tab:${up}" aria-label="Back to ${PARENT_PAGES[up][0]}">‹</button>` : ''}<h1>${title}</h1><button class="pill" data-a="kid">Back to ${pet()}</button></div>`;
 };
 let shown = '',
   wall = '';
@@ -1336,10 +1383,11 @@ const render = () => {
     'head',
     kid
       ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div>${onMap() ? trailButton() : ''}<div style="display:flex;gap:8px">${see && !inbed ? `${glassButton()}<button class="pill round" data-a="friends" aria-label="Friends">${ICON['red-paw']}</button>` : ''}<button class="pill round" data-a="pin" aria-label="Grown-ups${updateReady() ? ', a new version is ready' : ''}">${ICON.gear}${updateReady() ? '<i class="dot"></i>' : ''}</button></div></div>`
-      : `<div class="bar"><b>Parent side</b><button class="pill" data-a="kid">Back to ${pet()}</button></div>`,
+      : parentBar(),
   );
-  v.innerHTML =
-    (kid || tab === 'phone' || !updateReady() ? '' : newVersion()) + (inbed ? inBed() : VIEW[tab]());
+  const unfolded = [...v.querySelectorAll('details[open]')].map((d) => d.dataset.keep);
+  v.innerHTML = inbed ? inBed() : VIEW[tab]();
+  if (shown === id) for (const d of v.querySelectorAll('details')) d.open = unfolded.includes(d.dataset.keep);
   v.scrollTop = shown === id ? keep : 0;
   if (slid) v.querySelector('.things')?.scrollTo(slid, 0);
   if (shown !== id && kid && tab === 'desk')
@@ -1347,30 +1395,24 @@ const render = () => {
   if (shown !== id) $('head').classList.remove('tucked');
   scrolled = v.scrollTop;
   shown = id;
-  $('tabs').hidden = over && !canExplore();
+  $('tabs').hidden = !kid || (over && !canExplore());
   const n = stamped() ? 0 : 1;
-  $('tabs').style.gridTemplateColumns = `repeat(${over ? 2 : kid && S.mkt === 'off' ? 3 : 4},1fr)`;
+  $('tabs').style.gridTemplateColumns = `repeat(${over ? 2 : S.mkt === 'off' ? 3 : 4},1fr)`;
   fill(
     'tabs',
-    (kid
+    kid
       ? [
           ['desk', 'Explore', n],
           ['home', 'Home', 0],
           ...(over ? [] : [['shop', 'Shop', 0]]),
           ...(over || S.mkt === 'off' ? [] : [['market', 'Market', 0]]),
         ]
-      : [
-          ['give', 'Give', 0],
-          ['lessons', 'Lessons', 0],
-          ['prices', 'Money', 0],
-          ['phone', 'Phone', updateReady() ? '1' : 0],
-        ]
-    )
-      .map(
-        ([k, l, b]) =>
-          `<button data-a="tab:${k}" ${tab === k ? 'aria-current="page"' : ''}>${ICON[{ give: 'star', desk: 'map', lessons: 'math', prices: 'price', phone: 'home' }[k] || k]}${l}${b ? `<i>${b}</i>` : ''}</button>`,
-      )
-      .join(''),
+          .map(
+            ([k, l, b]) =>
+              `<button data-a="tab:${k}" ${tab === k ? 'aria-current="page"' : ''}>${ICON[k === 'desk' ? 'map' : k]}${l}${b ? `<i>${b}</i>` : ''}</button>`,
+          )
+          .join('')
+      : '',
   );
   save();
 };
@@ -1389,7 +1431,6 @@ const A = {
     updateNote = '';
     close();
     quiz = cave = chest = null;
-    edit = false;
     tab = k;
     place = 'home';
     moving = '';
@@ -1519,7 +1560,6 @@ const A = {
     who = 'kid';
     tab = 'home';
     quiz = cave = null;
-    edit = false;
     render();
     present();
   },
@@ -1547,10 +1587,6 @@ const A = {
       h = x && hab(x.id);
     if (h && h.n) h.n--;
     $('toast').hidden = true;
-    render();
-  },
-  edit() {
-    edit = !edit;
     render();
   },
   habit(i) {
@@ -1583,7 +1619,13 @@ const A = {
     close();
     render();
   },
+  levels: levelSheet,
+  trails: trailSheet,
+  petchoice: petSheet,
+  selling: marketSheet,
+  safe: safeSheet,
   questions() {
+    close();
     quiz = newAnswers();
     render();
   },
@@ -1617,6 +1659,7 @@ const A = {
   move(by) {
     move(S.path, +by);
     render();
+    levelSheet();
   },
   about(stop, number) {
     skillSheet(stop, +number);
@@ -1647,12 +1690,14 @@ const A = {
     S.trail++;
     S.last = S.stampedDay = today();
     render();
+    trailSheet();
   },
   regain() {
     S.trail = Math.min(6, S.lost + S.trail);
     S.lost = 0;
     if (!stamped()) S.last = today() - 1;
     render();
+    trailSheet();
   },
   cost(k, d) {
     S.price[k] = clamp(S.price[k] + +d, 1, 99);
@@ -1695,10 +1740,12 @@ const A = {
   mkt(k) {
     S.mkt = k;
     render();
+    marketSheet();
   },
   ask(k) {
     S.ask = k;
     render();
+    marketSheet();
   },
   recipe,
   ingredients(k) {
@@ -1806,7 +1853,9 @@ const A = {
     if (found === 'updating') return; // The game restarts in a moment.
     updating = false;
     updateNote = UPDATE_NOTES[found];
-    if (who === 'grown' && tab === 'phone') render();
+    if (who !== 'grown') return;
+    render();
+    if (tab !== 'settings') toast(updateNote);
   },
   nextday() {
     S.shift++;
@@ -1869,7 +1918,8 @@ onInstallable(() => {
 });
 
 /** True when restarting for a new version wouldn't interrupt anything. */
-export const isIdle = () => !sheet && !quiz && !N && !edit && !moving && !$('ui').classList.contains('off');
+export const isIdle = () =>
+  !sheet && !quiz && !N && tab !== 'habits' && !moving && !$('ui').classList.contains('off');
 
 /** A new version is on the phone. Show the hint, unless something is going on: then the next screen shows it. */
 export const onUpdateReady = () => {

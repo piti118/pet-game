@@ -115,14 +115,41 @@ export const caveBeside = (stop, by) => {
   return caves[caves.indexOf(stop) + by] || stop;
 };
 
-const slips = ({ puzzles, first }) =>
-  puzzles === first ? 'All right the first time' : `${puzzles - first} needed another try`;
-export const journeyView = (path, pay) => {
-  const { at, today } = path;
-  const i = STOPS.indexOf(at);
-  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  return `<h1>Her math map</h1><div class="job plan ${landOf(at).id}"><i></i><span>She is at<b>${esc(stopName(at))}</b>${doneIn(path, at)} of ${count(roomsOf(path, at).length, 'room')}, level ${landOf(at).stage}</span></div><p class="note">Today: ${today.puzzles ? `${count(today.puzzles, 'puzzle')} in ${count(today.rooms, 'finished room')}. ${slips(today)}.` : 'no puzzles yet.'}</p><div class="row"><button class="go alt" data-a="move:-1" ${i ? '' : 'disabled'}>Back a cave</button><button class="go alt" data-a="move:1" ${STOPS[i + 1] ? '' : 'disabled'}>Ahead a cave</button></div><p class="note">She finishes a cave to open the next one, and can play as much as she likes. A room has ${PUZZLES_IN_ROOM} puzzles. A new room pays ${pay(6)} to ${pay(10)}, one she has done before pays ${pay(REPLAY_PAY)}, and ${pay(STAR_PAY)} more for each new star. Rooms from long before her start pay ${pay(REPLAY_PAY)}.</p><p class="note">Help gives a clue, and after a real try it shows how to solve another one like it. It never fills in the answer. After three wrong tries she gets an easier puzzle. Only puzzles right the first time count for stars.</p><p class="note">After a room with mistakes, a practice room comes next. When every puzzle is right the first time she can skip it. Old puzzles come back after a day, 3 days, a week, 3 weeks and 2 months.</p><button class="go alt" data-a="questions">${path.asked ? 'Answer the questions again' : 'Answer 3 questions to set her start'}</button>`;
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const wereRight = ({ puzzles, first }) =>
+  puzzles === first ? 'All right the first time' : `${first} right the first time`;
+const placeOf = (path) => `${doneIn(path, path.at)} of ${count(roomsOf(path, path.at).length, 'room')}`;
+/* The caves she has been in, the newest first. */
+const cavesSeen = (path) =>
+  LANDS.flatMap((land) => land.stops)
+    .filter((stop) => !isGate(stop) && isOpen(path, stop) && (stop === path.at || doneIn(path, stop)))
+    .reverse();
+/** One line for the front page of the parent side: what she needs help with, or what she did today. */
+export const mathNews = (path) => {
+  for (const stop of cavesSeen(path)) {
+    const stuck = getPack(stop).levels.find((_, i) => knows(path, stop, i + 1) === 'help');
+    if (stuck) return `<em>Needs help: ${esc(stuck.name)}</em>`;
+  }
+  const { puzzles, first } = path.today;
+  return puzzles
+    ? `${count(puzzles, 'puzzle')} today, ${first} right the first time`
+    : 'No puzzles yet today';
 };
+export const journeyView = (path) => {
+  const { at, today, asked } = path;
+  return `${asked ? '' : '<button class="go" data-a="questions">Answer 3 questions to set her start</button>'}<div class="job plan ${landOf(at).id}"><i></i><span>She is at<b>${esc(stopName(at))}</b>${placeOf(path)}, level ${landOf(at).stage}</span></div><p class="note">Today: ${today.puzzles ? `${count(today.puzzles, 'puzzle')}. ${wereRight(today)}.` : 'no puzzles yet.'}</p>`;
+};
+/** The rules of the map, folded away for a parent who wonders. */
+export const howItWorks = (pay) =>
+  `<details class="more" data-keep="how"><summary>How it works</summary>${[
+    `A room has ${PUZZLES_IN_ROOM} puzzles, and finishing a cave opens the next one. A new room pays ${pay(6)} to ${pay(10)}. One she has done before pays ${pay(REPLAY_PAY)}, and ${pay(STAR_PAY)} more for each new star. Rooms from long before her start pay ${pay(REPLAY_PAY)}.`,
+    `The daily quest pays ${pay(QUEST_PAY)} extra. Missing it costs nothing.`,
+    'Help gives a clue, and after a real try it shows how to solve another one like it. It never fills in the answer. After three wrong tries she gets an easier puzzle. Only puzzles right the first time count for stars.',
+    'After a room with mistakes, a practice room comes next. When every puzzle is right the first time she can skip it. Old puzzles come back after a day, 3 days, a week, 3 weeks and 2 months.',
+    '"Remembers it" means she was right the first time on three later days.',
+  ]
+    .map((text) => `<p class="note">${text}</p>`)
+    .join('')}</details>`;
 
 const KNOWS = {
   new: 'New',
@@ -141,9 +168,9 @@ const WHY = {
 const roomName = (stop, room) =>
   room ? getPack(stop).levels[taughtIn(room) - 1].name : `${stopName(stop)}, all mixed`;
 /** Today's quest, for a parent. */
-export const questView = (path, quest, pay) =>
+export const questView = (quest) =>
   quest
-    ? `<h2>Daily quest</h2><div class="job ${quest.done ? 'done' : ''}">${ICON.gift}<span><b>${esc(roomName(quest.stop, quest.room))}</b>${quest.done ? 'Done today' : WHY[quest.why]}</span></div><p class="note">One room a day has a present on her map. It pays ${pay(QUEST_PAY)} extra. Missing it costs nothing. The game picks it, or tap a skill below to pick it yourself.</p>`
+    ? `<h2>Daily quest</h2><div class="job ${quest.done ? 'done' : ''}">${ICON.gift}<span><b>${esc(roomName(quest.stop, quest.room))}</b>${quest.done ? 'Done today' : WHY[quest.why]}</span></div>`
     : '';
 /* What became of a lesson from before the daily quest. */
 const nowIs = ({ pack, lv, rep, done }, path) => {
@@ -166,9 +193,6 @@ export const oldLessonsView = (lessons, path) =>
     : '';
 /** What she knows, cave by cave, for a parent. The cave she is at is open. */
 export const skillsView = (path, quest) => {
-  const caves = LANDS.flatMap((land) => land.stops).filter(
-    (stop) => !isGate(stop) && isOpen(path, stop) && (stop === path.at || doneIn(path, stop)),
-  );
   const cave = (stop) => {
     const skills = getPack(stop).levels.map(({ name }, i) => ({
       name,
@@ -180,7 +204,7 @@ export const skillsView = (path, quest) => {
     }));
     const sure = skills.filter(({ how }) => how === 'knows' || how === 'remembers').length;
     const stuck = skills.filter(({ how }) => how === 'help').slice(0, TOGETHER);
-    return `<details class="skills" ${stop === path.at ? 'open' : ''}><summary><b>${esc(stopName(stop))}</b>${sure} of ${skills.length} known</summary><ul>${skills.map(({ name, how, room, isQuest }) => `<li><button data-a="about:${stop}:${room}"><span>${esc(name)}${isQuest ? ICON.gift : ''}</span><em class="${how}">${KNOWS[how]}</em></button></li>`).join('')}</ul>${stuck.map(({ name }) => `<p class="note">Try "${esc(name)}" together once. She has missed it more than once.</p>`).join('')}</details>`;
+    return `<details class="skills" data-keep="${stop}" ${stop === path.at ? 'open' : ''}><summary><b>${esc(stopName(stop))}</b>${sure} of ${skills.length} known</summary><ul>${skills.map(({ name, how, room, isQuest }) => `<li><button data-a="about:${stop}:${room}"><span>${esc(name)}${isQuest ? ICON.gift : ''}</span><em class="${how}">${KNOWS[how]}</em></button></li>`).join('')}</ul>${stuck.map(({ name }) => `<p class="note">Try "${esc(name)}" together once. She has missed it more than once.</p>`).join('')}</details>`;
   };
-  return `<h2>What she knows</h2><p class="note">"Remembers it" means she was right the first time on three later days.</p>${caves.reverse().map(cave).join('') || '<p class="note">Nothing yet. It fills up as she plays.</p>'}`;
+  return `<h2>What she knows</h2><p class="note">Tap a skill to try it, or to make it the daily quest.</p>${cavesSeen(path).map(cave).join('') || '<p class="note">Nothing yet. It fills up as she plays.</p>'}`;
 };
