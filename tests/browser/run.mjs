@@ -979,6 +979,7 @@ const scenarios = {
     await g.pin('4821');
     await g.act('tab:math');
     await g.shot('journey-later');
+    await g.act('levels');
     await g.act('move:-1');
     assert.equal((await g.saved()).path.at, 'puzzle-2a-mix');
     return g;
