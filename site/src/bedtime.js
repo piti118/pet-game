@@ -1,6 +1,7 @@
 /* How long she can play in a day. Playing makes the pet sleepy; when its time is used up it goes to bed until morning.
-   Only the morning or a parent wakes it, never coins. The needs in clock.js have nothing to do with this: the bed at
-   home is for naps, and electricity is something she buys. */
+   Only the morning or a parent wakes it for play, never coins. The needs in clock.js don't tire it: the bed at home is
+   for naps, and electricity is something she buys. Hunger is the one need that counts here: a hungry pet wakes for math
+   and a meal, and nothing else. */
 const MINUTE = 6e4;
 const MORNING = 5; // o'clock where the phone is. Staying up past midnight doesn't start a new day.
 const MOST = 240; // minutes that can ever be left
@@ -44,6 +45,9 @@ export const wakeUp = (bed, t) => {
 };
 
 export const isAsleep = (bed) => bed.ended || (bed.daily > 0 && bed.left <= 0);
+const HUNGRY = 40; // of 100. A full pet gets here after about 20 hours, so a good meal keeps it asleep.
+/** Has hunger woken the pet after bedtime? Not when a parent ended the day. */
+export const isHungry = (bed, food) => isAsleep(bed) && !bed.ended && food < HUNGRY;
 /** Minutes of play left, or Infinity without a limit. */
 export const minutesLeft = (bed) => {
   if (isAsleep(bed)) return 0;

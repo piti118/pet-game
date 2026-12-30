@@ -1179,16 +1179,18 @@ M.sleep = {
   hint: () => (asleep ? null : [lineX(song) * W, H * 0.72]),
 };
 /* Bedtime: the day's play is over. Nothing here answers a tap, so there is nothing to stay for. */
-let drowsy = 0; // from 0 to 1 as bedtime comes near
+let drowsy = 0, // from 0 to 1 as bedtime comes near
+  hungry = false; // awake in bed, waiting for a meal
 M.bed = {
   go() {
-    asleep = true;
+    asleep = !hungry;
     zz = 1;
     $('back').hidden = $('top').hidden = true;
     dots([], 0);
   },
   tick(dt) {
-    if ((zz -= dt) > 0) return;
+    asleep = !hungry;
+    if (hungry || (zz -= dt) > 0) return;
     zz = 2.4;
     spark('z', 0.6, 1.5, 0.9, { vx: 0.2, vy: 0.4, l: 2.4, s: 0.3 });
   },
@@ -2831,8 +2833,9 @@ export const World = {
   home() {
     if (mode !== 'home') go('home');
   },
-  /** The pet is in bed until morning. */
-  bed() {
+  /** The pet is in bed until morning, asleep or lying awake because it is hungry. */
+  bed(awake) {
+    hungry = awake;
     if (mode !== 'bed') go('bed');
   },
   /** How near bedtime is, from 0 to 1. */

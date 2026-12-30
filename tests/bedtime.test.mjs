@@ -5,6 +5,7 @@ import {
   freshBedtime,
   giveMore,
   isAsleep,
+  isHungry,
   isMorning,
   mendBedtime,
   minutesLeft,
@@ -152,4 +153,20 @@ test('the trail survives a day a parent ended early, but not other missed days',
   advance(other, at(2, 12));
   advance(other, at(3, 12));
   assert.equal(other.trail, 0);
+});
+
+test('hunger wakes the pet only after bedtime, and a fed pet sleeps through the night', () => {
+  const S = fresh();
+  advance(S, at(1, 19));
+  S.need.eat = 20;
+  assert.equal(isHungry(S.bedtime, S.need.eat), false, 'there is still time to play');
+  spend(S.bedtime, 30 * MIN);
+  assert.equal(isHungry(S.bedtime, S.need.eat), true);
+  S.need.eat = 100;
+  advance(S, at(2, 4, 59));
+  assert.equal(isAsleep(S.bedtime), true);
+  assert.equal(isHungry(S.bedtime, S.need.eat), false);
+  S.need.eat = 20;
+  endPlay(S.bedtime);
+  assert.equal(isHungry(S.bedtime, S.need.eat), false, 'a parent said it is the end');
 });
