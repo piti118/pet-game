@@ -50,9 +50,7 @@ const basket = {
   help: cardHelp,
   tell: (q, on) => {
     const now = picked(q, on);
-    return now < q.total
-      ? `That is ${now}. ${q.total - now} more!`
-      : `That is ${now}. ${now - q.total} too many!`;
+    return `That is ${now}. We want ${q.total}`;
   },
 };
 
@@ -122,8 +120,7 @@ const mystery = {
   tell: (q, on) => {
     const gone = on.findIndex((x, i) => x && !q.answer[i]);
     if (gone >= 0) return `${q.cards[gone]} fits every clue. Bring it back`;
-    const i = on.findIndex((x, j) => !x && q.answer[j]);
-    return `${q.cards[i]} does not fit. Which clue says so?`;
+    return 'Another number does not fit. Try each clue';
   },
 };
 
@@ -343,12 +340,7 @@ const hops = {
     while (same < way.length && way[same] === q.answer[same]) same++;
     return q.answer.slice(0, same + 1);
   },
-  tell: (q, way) => {
-    const far = q.target - reach(q, way);
-    return far > 0
-      ? `You are at ${reach(q, way)}. ${far} more to go`
-      : `You are at ${reach(q, way)}. ${-far} too far`;
-  },
+  tell: (q, way) => `You are at ${reach(q, way)}. We want ${q.target}`,
 };
 
 /* ---------- Clock ---------- */
@@ -472,4 +464,4 @@ const spot = {
 };
 
 export const BOARDS = { basket, mystery, path, blocks, hops, clock, ribbon, spot };
-export { worth as blocksWorth, reach as hopsReach, picked as basketTotal };
+export { reach as hopsReach };

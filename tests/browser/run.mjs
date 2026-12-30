@@ -572,7 +572,7 @@ const scenarios = {
     return g;
   },
 
-  async 'a puzzle: tiles can be dragged, and wrong answers bring help until it is right'() {
+  async 'a puzzle: tiles can be dragged, and a wrong answer waits for a change'() {
     const g = await open(site, played());
     await startPuzzle(g, 'puzzle-1c-add', 3);
     const q = await puzzleOnScreen(g);
@@ -595,14 +595,92 @@ const scenarios = {
     await g.page.click('#serve');
     assert.match(await g.page.textContent('#say'), /is \d+, not \d+/);
     await g.shot('puzzle-wrong');
-    for (let i = 0; i < 6 && (await board()).join() !== q.answer.join(); i++) {
-      if (await g.page.locator('#serve:enabled').count()) await g.page.click('#serve');
-      await g.page.waitForFunction(() => !document.querySelector('#hint').disabled);
-      await g.page.click('#hint');
-    }
+    await puzzleOnScreen(g);
+    assert.equal(await g.page.locator('#serve:enabled').count(), 0, 'the same answer cannot be rung twice');
+    // Help tells her how to think, once. Her tiles stay where she put them.
+    const mine = await board();
+    await g.page.click('#hint');
+    await g.shot('help-clue');
+    assert.deepEqual(await board(), mine);
+    assert.equal(await g.page.locator('#hint:enabled').count(), 0, 'help waits for a try');
+    for (let i = q.answer.length - 1; i >= 0; i--) await g.page.click(`[data-from="${i}"]`);
+    await enter(g, q);
     await g.page.click('#serve');
     await g.page.waitForFunction(() => document.body.dataset.s.endsWith('order1'));
     assert.match(await g.page.textContent('#say'), /You fixed it/);
+    return g;
+  },
+
+  async 'help never solves a puzzle, and a stuck child gets an example and then an easier one'() {
+    const g = await open(site, played());
+    const peek = () =>
+      g.page.evaluate(async () => {
+        const { q, state, demo } = (await import('/src/world/board.js')).Board.peek();
+        return { q, state, demo };
+      });
+    const missOnce = async (q) => {
+      await g.page.evaluate(async () => {
+        globalThis.missed = (await import('/src/world/board.js')).Board.peek().q;
+      });
+      await enter(g, wrongFor(q));
+      await g.page.click('#serve');
+    };
+    const newQuestion = () => g.page.waitForFunction(() => Board.peek().q !== globalThis.missed);
+    const demoOver = async () => {
+      await g.page.waitForSelector('#again:enabled', { timeout: 30000 });
+      const { q } = await peek();
+      await g.shot('help-example');
+      await g.page.click('#serve');
+      return q;
+    };
+    await startPuzzle(g, 'puzzle-1c-add', 3);
+    const q = await puzzleOnScreen(g);
+    // Pressing Help over and over does nothing: no tile moves and no torch is lit.
+    for (let i = 0; i < 12; i++) await g.page.locator('#hint').click({ force: true });
+    assert.deepEqual(
+      (await peek()).state,
+      q.answer.map(() => null),
+    );
+    assert.match(await g.page.textContent('#hint'), /You try/);
+    await missOnce(q);
+    await puzzleOnScreen(g);
+    // After a try, Help shows a different puzzle being solved. Then her own is back as she left it.
+    const mine = (await peek()).state;
+    await g.page.click('#hint');
+    assert.notDeepEqual(await demoOver(), q);
+    const back = await peek();
+    assert.deepEqual([back.q, back.state], [q, mine]);
+    for (let i = q.answer.length - 1; i >= 0; i--) await g.page.click(`[data-from="${i}"]`);
+    // The second miss brings an example by itself, the third an easier puzzle.
+    await missOnce(q);
+    await demoOver();
+    assert.deepEqual((await peek()).q, q);
+    for (let i = q.answer.length - 1; i >= 0; i--) await g.page.click(`[data-from="${i}"]`);
+    await missOnce(q);
+    await newQuestion();
+    if ((await peek()).demo) await demoOver();
+    const easier = await puzzleOnScreen(g);
+    await enter(g, easier);
+    await g.page.click('#serve');
+    await g.page.waitForFunction(() => document.body.dataset.s.endsWith('order1'));
+    assert.match(await g.page.textContent('#say'), /You fixed it/);
+
+    // With only a few answers to pick from, a wrong one brings another question.
+    await startPuzzle(g, 'puzzle-1a-count', 1);
+    const first = await puzzleOnScreen(g);
+    assert.ok(first.options, 'a question with answers to pick from');
+    await g.shot('help-count');
+    if (await g.page.locator('[data-mark]').count()) {
+      await g.page.locator('[data-mark]').first().click();
+      assert.deepEqual(
+        await g.page.evaluate(async () => (await import('/src/world/board.js')).Board.peek().marks),
+        [0],
+      );
+      await g.shot('help-marks');
+    }
+    await missOnce(first);
+    await g.shot('help-missed');
+    await newQuestion();
     return g;
   },
 
@@ -898,12 +976,18 @@ const startPuzzle = async (g, pack, lv) => {
   await g.page.click('#serve');
 };
 const puzzleOnScreen = async (g) => {
-  await g.page.waitForFunction(async () => {
-    const { Board } = await import('/src/world/board.js');
-    return Board.peek() && !Board.peek().lock;
+  // Waiting works only on something the page can answer at once, so the board is fetched first.
+  await g.page.evaluate(async () => {
+    globalThis.Board = (await import('/src/world/board.js')).Board;
   });
-  return g.page.evaluate(async () => (await import('/src/world/board.js')).Board.peek().q);
+  await g.page.waitForFunction(() => Board.peek() && !Board.peek().lock);
+  return g.page.evaluate(() => Board.peek().q);
 };
+/* The same question with a wrong answer in place of the right one. */
+const wrongFor = (q) => ({
+  ...q,
+  answer: q.options ? (q.answer + 1) % q.options.length : [q.answer.at(-1), ...q.answer.slice(0, -1)],
+});
 /* Puts the answer on the board with the same taps she would use. */
 const enter = async (g, q) => {
   const { page } = g;
