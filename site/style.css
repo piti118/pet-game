@@ -3171,11 +3171,27 @@ img.big {
   text-align: center;
 }
 /* Readable on a night sky and on a bright one. */
-.inbed > div:first-child {
+.inbed > h1 {
   align-self: center;
   padding: 10px 20px 12px;
   border-radius: 22px;
   background: #2b2a63cc;
+}
+/* For a child who can't read yet, the picture says it. */
+.giveback {
+  display: grid;
+  justify-items: center;
+  align-self: center;
+  margin-top: auto;
+  padding: 0 22px 14px;
+  border-radius: 28px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--puff);
+}
+.giveback svg {
+  width: 150px;
+  height: 120px;
 }
 .inbed h1 {
   font-size: 30px;

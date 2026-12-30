@@ -1267,6 +1267,32 @@ export const MODELS = {
       p.tube(VIOLET, [0.045, 0.045, 0.5], [0, -0.18, 0.16]);
     });
   }, FLAT),
+  // A small hand gives a phone to a big one.
+  give: is((g) => {
+    const hand = (sleeve, side, s, at, tilt) => {
+      const h = new T.Group();
+      h.position.set(...at);
+      h.rotation.z = tilt;
+      h.scale.set(side * s, s, s);
+      g.add(h);
+      made(h, 'cloth', (p) => {
+        p.tube(sleeve, [0.3, 0.38, 0.62], [-0.72, 0, 0], [0, 0, PI / 2]);
+        p.tube(WHITE, [0.33, 0.33, 0.14], [-0.4, 0, 0], [0, 0, PI / 2]);
+      });
+      made(h, 'toy', (p) => {
+        p.ball(0xffd9bd, [0.36, 0.27, 0.27], [-0.06, 0, 0]);
+        for (let i = 0; i < 3; i++) p.ball(0xffd9bd, [0.2, 0.09, 0.1], [0.24, 0.14 - i * 0.14, 0.2]);
+        p.ball(0xffd9bd, [0.1, 0.22, 0.12], [0.02, 0.26, 0.2], [0, 0, -0.5]);
+      });
+    };
+    made(g, 'gloss', (p) => {
+      p.box(VIOLET, [0.74, 1.3, 0.16], [0, 0.22, 0], [0, 0, -0.12], 0.07);
+      p.box(0xd8f1ff, [0.6, 1.06, 0.06], [0, 0.22, 0.07], [0, 0, -0.12], 0.025);
+      p.star(GOLD, 0.9, [0.02, 0.3, 0.1], [0, 0, -0.12]);
+    });
+    hand(PINK, 1, 0.72, [-0.52, -0.22, 0.1], 0.25);
+    hand(BLUE, -1, 1.1, [0.66, 0.02, 0.05], -0.2);
+  }, FLAT),
   coin: is((g) => {
     made(g, 'gloss', (p) => {
       p.tube(0xf0a51a, [0.84, 0.84, 0.24], [0, 0, 0], [PI / 2, 0, 0]);

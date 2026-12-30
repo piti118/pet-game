@@ -2863,6 +2863,15 @@ export const World = {
   bed() {
     if (mode !== 'bed') go('bed');
   },
+  /** Her turn is nearly over. */
+  yawn() {
+    tone(430, 0.9, 0.12, 'triangle', 620);
+    tone(620, 1.1, 0.12, 'triangle', 200, 0.7);
+  },
+  /** Her turn is over. A few falling notes, the same each time, so that she learns what they mean. */
+  goodnight() {
+    [784, 659, 523, 392].forEach((note, i) => tone(note, 1.4, 0.13, 'sine', note, i * 0.45));
+  },
   /** Minutes of play left, or Infinity. The clock on the wall shows them. */
   turn(minutes) {
     house.turn(minutes);

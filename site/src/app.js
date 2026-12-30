@@ -79,7 +79,7 @@ import {
 } from './setup.js';
 import { reviewed, skillOf } from './review.js';
 import { KEY, createStorage, fromCode, toCode } from './storage.js';
-import { TURNS, endTurn, isOver, minutesLeft, spend, startTurn } from './turn.js';
+import { TURNS, canAdd, endTurn, isMathOpen, isOver, lookIn, minutesLeft, spend, startTurn } from './turn.js';
 import { justUpdated, offlineReady, updateNow, updateReady } from './updates.js';
 import { versionName } from './version.js';
 import { paintClock } from './world/clockface.js';
@@ -122,6 +122,7 @@ let who = 'kid',
   chest = null, // treasure she hasn't put away yet
   quiz = null, // a parent's answers about her level
   resetting = false,
+  isSetup = false, // choosing the first PIN, right after the pet moved in
   updating = false,
   updateNote = ''; // what the last check for updates found
 const has = (k) => S.own.includes(k) || S.decor.own.includes(k),
@@ -925,7 +926,7 @@ const IDLE_MS = 12e4; // a phone that lies there untouched for this long isn't b
 const WIND_DOWN_MS = 12e4; // how long a care game without an end may go on after her turn
 const CARE = ['feed', 'bath', 'pet', 'sleep', 'play', 'wand'];
 const asleep = () => isOver(S.turn),
-  canExplore = () => !asleep() || S.turn.math,
+  canExplore = () => isMathOpen(S.turn),
   nearEnd = () => minutesLeft(S.turn) <= NEAR,
   inGame = () => $('ui').classList.contains('off'),
   showsTime = () => !!($('dial') || $('playleft')), // the big clock or the hourglass is open
@@ -934,7 +935,7 @@ let lastRoom = false; // the one room she may still do for her trail when math i
 /* Once the pet is asleep only math may start, and what she had begun may go on. */
 const mayStart = (k, o) => {
   const begun = lastRoom || k === 'meet' || (k === 'market' && !!o?.pretend);
-  const may = who !== 'kid' || !asleep() || begun || (k === 'math' && S.turn.math);
+  const may = who !== 'kid' || !asleep() || begun || (k === 'math' && canExplore());
   lastRoom = false;
   return may;
 };
@@ -947,7 +948,7 @@ const trailRoom = () => {
   lastRoom = false;
 };
 const inBed = () =>
-  `<div class="inbed"><div><h1>${pet()} is asleep</h1><p>${S.turn.math ? 'You can still explore!' : 'See you next time!'}</p></div>${stamped() || S.turn.math ? '' : `<button class="go alt" data-a="trailroom">${ICON.map}One room for your trail</button>`}</div>`;
+  `<div class="inbed"><h1>${pet()} is asleep</h1><div class="giveback">${ICON.give}<b>${canExplore() ? 'Explore, or give the phone back' : 'Give the phone back'}</b></div>${stamped() || canExplore() || S.turn.closed ? '' : `<button class="go alt" data-a="trailroom">${ICON.map}One room for your trail</button>`}</div>`;
 /* An hourglass with a ring that empties during her turn. She can tap it to see how long is left. It is not a moon,
    because the moon in the window means that it is night. */
 const glassButton = () => {
@@ -972,7 +973,9 @@ const warn = (before) => {
   const after = minutesLeft(S.turn);
   const passed = (n) => before > n && after <= n;
   const busy = inGame() || (sheet && !showsTime());
-  if (after ? passed(NEAR) || passed(1) : before && busy)
+  const isNear = passed(NEAR) || passed(1);
+  if (after && isNear) World.yawn();
+  if (after ? isNear : before && busy)
     toast(
       after
         ? `${pet()} is getting sleepy. ${after} more minute${after === 1 ? '' : 's'}`
@@ -1005,6 +1008,7 @@ const beat = () => {
     ms = Math.min(5e3, t - beatAt); // a phone that was put away skips beats, which isn't play
   beatAt = t;
   if (document.hidden || stale) return;
+  lookIn(S.turn, Date.now());
   tellTime();
   if (who !== 'kid' || !S.picked) return;
   if (asleep()) return goToBed(ms);
@@ -1015,11 +1019,11 @@ const beat = () => {
 /* Handing over the phone, first thing after the PIN: math or not, then a tap on the minutes goes to her side. */
 const turnState = () => {
   const left = minutesLeft(S.turn);
-  if (!left) return `Her turn is over. ${pet()} is asleep.`;
+  if (!left) return `Her turn is over. ${canExplore() ? 'Math is still open.' : `${pet()} is asleep.`}`;
   return left === Infinity ? 'She has no limit now.' : `She has ${minutes(left)} left.`;
 };
 const turnCard = () =>
-  `<section class="turn"><h2>Hand over the phone</h2><div class="ask"><p class="note" role="status">${turnState()}</p>${asleep() ? '' : '<button class="small" data-a="endturn">End it now</button>'}</div><button class="ask" role="switch" aria-checked="${S.turn.math}" data-a="freemath:${S.turn.math ? 0 : 1}"><span>Math has no time limit</span><i class="switch"></i></button><div class="row">${TURNS.map((n) => `<button class="go" data-a="turn:${n}">${n ? `${n} min` : 'No limit'}</button>`).join('')}</div></section>`;
+  `<section class="turn"><h2>Hand over the phone</h2><div class="ask"><p class="note" role="status">${turnState()}</p>${!canExplore() ? '' : '<button class="small" data-a="endturn">End it now</button>'}</div><button class="ask" role="switch" aria-checked="${S.turn.math}" data-a="freemath:${S.turn.math ? 0 : 1}"><span>Math has no time limit</span><i class="switch"></i></button><div class="row">${TURNS.map((n) => `<button class="go" data-a="turn:${n}">${n ? `${canAdd(S.turn) ? '+' : ''}${n} min` : 'No limit'}</button>`).join('')}</div></section>`;
 
 /* ---------- Parent side ---------- */
 const asking = () => S.pin && !resetting;
@@ -1027,7 +1031,7 @@ const keys = (press, rub) =>
   `<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-a="${press}:${n}">${n}</button>`).join('')}<span></span><button data-a="${press}:0">0</button><button data-a="${rub}" aria-label="Delete">←</button></div>`;
 const pad = () =>
   open(
-    `<div class="mid"><h1>${asking() ? 'For grown-ups' : first ? 'Same numbers again' : resetting ? 'Choose 4 new numbers' : 'Choose 4 numbers'}</h1></div>${asking() ? '' : p('Only grown-ups should know them.')}<div class="pin" aria-label="${pin.length} of 4">${[0, 1, 2, 3].map((i) => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>${keys('key', 'rub')}${asking() ? '<button class="go alt" data-a="forgot">Forgot the PIN?</button>' : ''}${back}`,
+    `<div class="mid"><h1>${asking() ? 'For grown-ups' : first ? 'Same numbers again' : resetting ? 'Choose 4 new numbers' : isSetup ? 'Grown-ups: choose 4 numbers' : 'Choose 4 numbers'}</h1></div>${asking() ? '' : p(isSetup ? 'They open the parent side, where you set her play time.' : 'Only grown-ups should know them.')}<div class="pin" aria-label="${pin.length} of 4">${[0, 1, 2, 3].map((i) => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>${keys('key', 'rub')}${asking() ? '<button class="go alt" data-a="forgot">Forgot the PIN?</button>' : ''}${back}`,
   );
 const key = (n) => {
   if (pin.length > 3) return;
@@ -1232,11 +1236,13 @@ const earlier = () =>
       )
       .join('')}${back}`,
   );
-/* Asked once, on a new phone. Until it is answered she starts in the middle, and Grown-ups opens on it. */
-const askLevel = () =>
-  open(
-    `${mid(big('map'), '<h1>Grown-ups: where should she start?</h1>', p('Three quick questions set her math level. You can change it later.'))}<button class="go" data-a="pin">Answer 3 questions</button><button class="go alt" data-a="close">Later</button>`,
-  );
+/* On a new phone the PIN comes before she plays, or she would be the first to tap the gear and choose it. It opens
+   the parent side, which begins with her level. */
+const askPin = () => {
+  pin = first = '';
+  isSetup = true;
+  pad();
+};
 const moveIn = (k) => {
   const isNew = !S.picked;
   if (!S.picked) S.pets = [k];
@@ -1247,7 +1253,7 @@ const moveIn = (k) => {
   navigator.storage?.persist?.().catch(() => {});
   close();
   render();
-  if (isNew && !S.path.asked) askLevel();
+  if (isNew && !S.pin) askPin();
   toast(`${pet()} lives here now`);
 };
 /* ---------- First time on a phone ---------- */
@@ -1319,6 +1325,7 @@ const parentBar = () => {
   return `<div class="bar">${up ? `<button class="up" data-a="tab:${up}" aria-label="Back to ${PARENT_PAGES[up][0]}">‹</button>` : ''}<h1>${title}</h1><button class="pill" data-a="kid">Back to ${pet()}</button></div>`;
 };
 let shown = '',
+  wasAwake = false, // a short tune plays when the pet falls asleep, once for each turn
   wall = '';
 /* On the map the top row slides away as she scrolls on, and comes back as soon as she scrolls up. */
 let scrolled = 0;
@@ -1400,6 +1407,8 @@ const render = () => {
   if (shown !== id) $('head').classList.remove('tucked');
   scrolled = v.scrollTop;
   shown = id;
+  if (inbed && wasAwake) World.goodnight();
+  if (inbed || !over) wasAwake = !inbed;
   $('tabs').hidden = !kid || (over && !canExplore());
   const n = stamped() ? 0 : 1;
   $('tabs').style.gridTemplateColumns = `repeat(${over ? 2 : S.mkt === 'off' ? 3 : 4},1fr)`;
@@ -1521,6 +1530,7 @@ const A = {
   },
   freemath(on) {
     S.turn.math = on === '1';
+    if (S.turn.math) S.turn.closed = false;
     render();
   },
   map() {
@@ -1539,6 +1549,7 @@ const A = {
   chest: showTreasure,
   onward,
   pin() {
+    isSetup = false;
     pin = first = '';
     resetting = false;
     pad();
@@ -1885,6 +1896,7 @@ document.body.addEventListener('input', (e) => {
   if (N) for (const k of ['name', 'sign', 'worth', 'coins']) if (t.id === 'm' + k) N[k] = t.value;
 });
 const wake = () => {
+  lookIn(S.turn, Date.now());
   clock();
   if (!$('ui').classList.contains('off')) {
     render();
@@ -1894,8 +1906,25 @@ const wake = () => {
     }
   }
 };
+/* A phone that is put away on the parent side comes back on hers, so nobody finds that side open. A code to copy or a
+   form to fill in may need another app for a moment, so those wait a few minutes. */
+const FORM_MS = 3e5;
+let hidAt = 0;
+const leaveParentSide = () => {
+  if (who !== 'grown') return;
+  if (trying) World.leave();
+  N = null;
+  A.kid();
+};
 document.addEventListener('visibilitychange', () => {
-  document.hidden ? save() : wake();
+  if (document.hidden) {
+    hidAt = Date.now();
+    if (!N && !$('code')) leaveParentSide();
+    save();
+    return;
+  }
+  if (Date.now() - hidAt > FORM_MS) leaveParentSide();
+  wake();
 });
 setInterval(() => {
   if (
@@ -1932,6 +1961,7 @@ export const onUpdateReady = () => {
 };
 
 Money.use(S.money, S.ownMoney);
+lookIn(S.turn, Date.now());
 clock();
 render();
 if (!S.picked) welcome();
