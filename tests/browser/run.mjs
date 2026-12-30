@@ -365,6 +365,32 @@ const scenarios = {
     return g;
   },
 
+  async 'turn: a warning fits its bubble, and a sheet that shows the time goes away with the time'() {
+    const g = await open(site, withTime(0.5));
+    await g.act('pin');
+    const rows = await g.page
+      .locator('.keys button')
+      .evaluateAll((keys) => new Set(keys.map((key) => key.getBoundingClientRect().top)).size);
+    assert.equal(rows, 4, 'the PIN keys stand in rows of three');
+    await g.shot('pin-keys');
+    await g.page.locator('#sheet [data-a="close"]').click();
+    await g.act('use:brush');
+    await g.page.waitForFunction(() =>
+      /Finish this first/.test(document.getElementById('toast').textContent),
+    );
+    await g.shot('turn-warning');
+    const fits = await g.page.evaluate(() => {
+      const bubble = document.getElementById('toast');
+      return bubble.scrollHeight <= bubble.clientHeight && parseFloat(getComputedStyle(bubble).fontSize) < 24;
+    });
+    assert.ok(fits, 'the words stay inside the bubble');
+
+    await g.reopenWith(withTime(0.3));
+    await g.act('glass');
+    await g.page.waitForSelector('.inbed', { timeout: 40000 });
+    assert.equal(await g.page.locator('#sheet').isVisible(), false);
+    return g;
+  },
   async 'turn: math uses no minutes, and goes on earning coins when they are gone'() {
     const g = await open(site, withTime(0.25, { trail: 3, last: today - 1, path: ownPath }));
     await g.act('tab:desk');
