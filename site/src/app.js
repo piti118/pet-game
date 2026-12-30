@@ -948,7 +948,7 @@ const trailRoom = () => {
   lastRoom = false;
 };
 const inBed = () =>
-  `<div class="inbed"><div><h1>${pet()} is asleep</h1><p>${canExplore() ? 'You can still explore!' : 'See you next time!'}</p></div>${stamped() || canExplore() || S.turn.closed ? '' : `<button class="go alt" data-a="trailroom">${ICON.map}One room for your trail</button>`}</div>`;
+  `<div class="inbed"><h1>${pet()} is asleep</h1><div class="giveback">${ICON.give}<b>${canExplore() ? 'Explore, or give the phone back' : 'Give the phone back'}</b></div>${stamped() || canExplore() || S.turn.closed ? '' : `<button class="go alt" data-a="trailroom">${ICON.map}One room for your trail</button>`}</div>`;
 /* An hourglass with a ring that empties during her turn. She can tap it to see how long is left. It is not a moon,
    because the moon in the window means that it is night. */
 const glassButton = () => {
@@ -973,7 +973,9 @@ const warn = (before) => {
   const after = minutesLeft(S.turn);
   const passed = (n) => before > n && after <= n;
   const busy = inGame() || (sheet && !showsTime());
-  if (after ? passed(NEAR) || passed(1) : before && busy)
+  const isNear = passed(NEAR) || passed(1);
+  if (after && isNear) World.yawn();
+  if (after ? isNear : before && busy)
     toast(
       after
         ? `${pet()} is getting sleepy. ${after} more minute${after === 1 ? '' : 's'}`
@@ -1323,6 +1325,7 @@ const parentBar = () => {
   return `<div class="bar">${up ? `<button class="up" data-a="tab:${up}" aria-label="Back to ${PARENT_PAGES[up][0]}">‹</button>` : ''}<h1>${title}</h1><button class="pill" data-a="kid">Back to ${pet()}</button></div>`;
 };
 let shown = '',
+  wasAwake = false, // a short tune plays when the pet falls asleep, once for each turn
   wall = '';
 /* On the map the top row slides away as she scrolls on, and comes back as soon as she scrolls up. */
 let scrolled = 0;
@@ -1404,6 +1407,8 @@ const render = () => {
   if (shown !== id) $('head').classList.remove('tucked');
   scrolled = v.scrollTop;
   shown = id;
+  if (inbed && wasAwake) World.goodnight();
+  if (inbed || !over) wasAwake = !inbed;
   $('tabs').hidden = !kid || (over && !canExplore());
   const n = stamped() ? 0 : 1;
   $('tabs').style.gridTemplateColumns = `repeat(${over ? 2 : S.mkt === 'off' ? 3 : 4},1fr)`;

@@ -391,6 +391,62 @@ const scenarios = {
     assert.equal(await g.page.locator('#sheet').isVisible(), false);
     return g;
   },
+  async 'turn: a parent adds minutes, ends it for good, and nobody finds the parent side open'() {
+    const g = await open(site, withTime(8, { stampedDay: today, last: today }));
+    const isOnHerSide = () => g.page.locator('[data-a="pin"]').isVisible();
+    const show = (hidden) =>
+      g.page.evaluate((value) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+    const parent = async () => {
+      await g.act('pin');
+      await g.pin('4821');
+    };
+    await parent();
+    await g.shot('turn-add');
+    assert.equal(await g.page.textContent('[data-a="turn:10"]'), '+10 min');
+    await g.act('turn:10');
+    const { turn } = await g.saved();
+    assert.ok(turn.left > 17 * 6e4 && turn.given === 18, `${turn.left / 6e4} of ${turn.given} minutes`);
+
+    await parent();
+    await show(true);
+    await show(false);
+    assert.ok(await isOnHerSide(), 'the phone was locked on the parent side');
+    await parent();
+    await g.act('tab:settings');
+    await g.act('safe');
+    await g.act('backup');
+    await show(true);
+    await show(false);
+    assert.ok(await g.page.locator('#code').isVisible(), 'time to paste the code somewhere');
+    await g.page.locator('#sheet [data-a="close"]').click();
+
+    await g.act('tab:front');
+    await g.act('endturn');
+    await g.page.waitForSelector('.giveback');
+    await g.page.waitForTimeout(1500);
+    await g.shot('turn-ended');
+    assert.equal(await g.page.locator('#tabs').isVisible(), false, 'math is closed too');
+    await g.page.reload();
+    await g.ready();
+    assert.equal(await g.page.locator('#tabs').isVisible(), false, 'nor does it come back');
+
+    await parent();
+    await g.act('turn:0');
+    await g.page.waitForTimeout(1500);
+    assert.equal(await g.page.locator('.inbed').count(), 0);
+    await show(true);
+    await g.page.evaluate(() => {
+      const real = Date.now;
+      Date.now = () => real() + 61 * 6e4;
+    });
+    await show(false);
+    await g.page.waitForSelector('.inbed');
+    assert.ok(await g.page.locator('[data-a="tab:desk"]').isVisible(), 'math is as the parent chose');
+    return g;
+  },
   async 'turn: math uses no minutes, and goes on earning coins when they are gone'() {
     const g = await open(site, withTime(0.25, { trail: 3, last: today - 1, path: ownPath }));
     await g.act('tab:desk');
