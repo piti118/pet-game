@@ -392,7 +392,7 @@ const scenarios = {
     return g;
   },
   async 'turn: a parent adds minutes, ends it for good, and nobody finds the parent side open'() {
-    const g = await open(site, withTime(8, { stampedDay: today, last: today }));
+    const g = await open(site, withTime(8, { stampedDay: today, last: today, path: ownPath }));
     const isOnHerSide = () => g.page.locator('[data-a="pin"]').isVisible();
     const show = (hidden) =>
       g.page.evaluate((value) => {
@@ -408,7 +408,7 @@ const scenarios = {
     assert.equal(await g.page.textContent('[data-a="turn:10"]'), '+10 min');
     await g.act('turn:10');
     const { turn } = await g.saved();
-    assert.ok(turn.left > 17 * 6e4 && turn.given === 18, `${turn.left / 6e4} of ${turn.given} minutes`);
+    assert.ok(turn.left > 17 * 6e4 && turn.given === 30, `${turn.left / 6e4} of ${turn.given} minutes`);
 
     await parent();
     await show(true);
