@@ -138,16 +138,10 @@ export const loadPacks = async () => {
 };
 export const allPacks = () => [...packs.values()];
 export const getPack = (id) => packs.get(id);
-/** The packs without a stage are the first steps. */
-export const stages = () => [...new Set(allPacks().map((pack) => pack.stage))];
 
 /* A lesson is { pack, lv, ... }. Level 0 means the game picks the level that fits her. */
 export const canPlay = (lesson) =>
   !!packs.get(lesson.pack) && lesson.lv <= packs.get(lesson.pack).levels.length;
-export const levelName = (id, lv) => {
-  if (!lv) return packs.get(id)?.mix ? 'All kinds, mixed' : 'Fits her level';
-  return packs.get(id)?.levels[lv - 1]?.name;
-};
 
 /* ---------- Questions ---------- */
 const pickPlates = (plates, random) => {

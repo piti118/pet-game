@@ -7,12 +7,13 @@ const AGAIN = 2;
 const PER_DAY = 2;
 
 export const skillOf = (stop, room) => `${stop}/${room}`;
+export const isSkill = (text) => typeof text === 'string' && /^[a-z0-9-]{1,60}\/\d{1,2}$/.test(text);
 const isCount = (n) => Number.isInteger(n) && n >= 0;
 /** Each skill is { step: how often it was right in a row, due: the day it comes back, misses: in a row }. */
 export const mendReview = (saved) => {
   const review = {};
   for (const [skill, one] of Object.entries(saved || {}).slice(0, 1000))
-    if (/^[a-z0-9-]{1,60}\/\d{1,2}$/.test(skill) && one && [one.step, one.due, one.misses].every(isCount))
+    if (isSkill(skill) && one && [one.step, one.due, one.misses].every(isCount))
       review[skill] = { step: Math.min(one.step, WAIT.length), due: one.due, misses: one.misses };
   return review;
 };

@@ -38,15 +38,13 @@ test('a cared-for pet is fine after a night, asks for a meal and a game after a 
   assert.deepEqual(low(24 * 6), ['eat', 'play']);
 });
 
-test('a new day resets daily lessons and habits, and leaves coins and belongings alone', () => {
-  const lesson = { id: 1, pack: BASIC, lv: 0, n: 3, pts: 10, rep: true, done: false, i: 0, stars: 0 };
-  const S = start({ pts: 44, own: ['bow'], tasks: [lesson] });
+test('a new day resets habits, and leaves coins and belongings alone', () => {
+  const S = start({ pts: 44, own: ['bow'] });
   S.path.rooms['puzzle-1c-add'] = [0, 3];
   S.path.today.rooms = 1;
-  S.tasks[0].done = true;
   S.habits[0].n = 2;
   assert.equal(advance(S, noon(2)), 'A new day');
-  assert.deepEqual([S.tasks[0].done, S.habits[0].n, S.pts, S.own], [false, 0, 44, ['bow']]);
+  assert.deepEqual([S.habits[0].n, S.pts, S.own], [0, 44, ['bow']]);
   assert.deepEqual([S.path.today.rooms, S.path.rooms['puzzle-1c-add']], [0, [0, 3]]);
 });
 

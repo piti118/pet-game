@@ -42,40 +42,39 @@ import {
 } from './decor.js';
 import { hourName, partOfDay, timeInWords } from './daytime.js';
 import { $, clamp, esc } from './dom.js';
-import { BASIC, allPacks, canPlay, getPack, levelName, stages } from './exercises.js';
+import { getPack } from './exercises.js';
 import { install, isInstalled, isPhone, onInstallable } from './install.js';
 import {
   PUZZLES_IN_ROOM,
   REPLAY_PAY,
   STOPS,
-  besideHer,
   canPlayRoom,
   finishRoom,
   isPractice,
   isOpen,
-  landOf,
   move,
   nextRoom,
   oldPuzzles,
-  practice,
-  reached,
   roomsOf,
   taughtIn,
   startAt,
 } from './journey.js';
 import { Money } from './money.js';
+import { QUEST_PAY, finishQuest, isReady, pick, questOn, unpick } from './quest.js';
 import { RIGHT_NEEDED, REST_MS, WRONG_ALLOWED, newPuzzle, restLeft } from './puzzle.js';
 import {
   caveBeside,
   journeyView,
   mark,
   newAnswers,
+  oldLessonsView,
   planFor,
+  questView,
   questions,
   skillsView,
   stopName,
 } from './setup.js';
-import { reviewed } from './review.js';
+import { reviewed, skillOf } from './review.js';
 import { KEY, createStorage, fromCode, toCode } from './storage.js';
 import { TURNS, endTurn, isOver, minutesLeft, spend, startTurn } from './turn.js';
 import { justUpdated, offlineReady, updateNow, updateReady } from './updates.js';
@@ -108,7 +107,6 @@ let who = 'kid',
   place = 'home', // what the Home tab shows: home itself, or one of PLACES
   moving = '', // while she arranges her room, what the tray shows: toys, paper or carpet
   sheet = false,
-  D = null,
   B = null,
   edit = false,
   pin = '',
@@ -124,15 +122,6 @@ let who = 'kid',
   resetting = false,
   updating = false,
   updateNote = ''; // what the last check for updates found
-/* A lesson that moves along with her on the map. It is saved as the first pack at "the level that fits her", which is
-   what lessons from before the map are, so those follow her too. */
-const FOLLOW = { pack: BASIC, lv: 0 };
-const follows = (t) => t.pack === BASIC && !t.lv,
-  herStage = () => landOf(S.path.at).stage;
-const levelIn = (pack) => Math.max(S.levels[pack] || 1, reached(S.path, pack)),
-  titleOf = (t) => (follows(t) ? 'Practice' : packTitle(t)),
-  packTitle = (t) => esc((t.lv ? levelName(t.pack, t.lv) : getPack(t.pack)?.title) || 'Lesson'),
-  stageOf = (t) => (follows(t) ? herStage() : getPack(t.pack)?.stage);
 const has = (k) => S.own.includes(k) || S.decor.own.includes(k),
   isDecor = (k) => Object.hasOwn(DECOR, k),
   titled = (k) => (isDecor(k) ? DECOR[k].name : nameOf(k)),
@@ -397,12 +386,6 @@ World.on({
       const old = before + (x.old && !x.right ? 1 : 0);
       S.path.now = { ...room, i: x.i, stars: x.stars, old };
     }
-    const t = S.tasks.find((t) => t.id === C);
-    if (t && !t.done) {
-      t.i = x.i;
-      t.stars = x.stars;
-    }
-    if (t && !t.lv && x.lv) S.levels[t.pack] = x.lv;
     save();
   },
   met(look) {
@@ -411,27 +394,8 @@ World.on({
     save();
   },
   lesson(x) {
-    if (trying) return tried();
-    if (room) return treasure(x);
-    const t = S.tasks.find((t) => t.id === C);
-    C = null;
-    tab = 'desk';
-    render();
-    if (!t) return;
-    const extra = !t.done && x.stars >= t.n ? 2 : 0;
-    const pay = t.done ? REPLAY_PAY : t.pts;
-    t.done = true;
-    S.pts += pay + extra;
-    save();
-    render();
-    bump();
-    open(
-      mid(
-        ICON.star.replace('class="p"', 'class="big"'),
-        `<h1>You earned ${coins(pay)}</h1>`,
-        p(extra ? `And ${coins(2)} extra: every one right the first time.` : 'You kept going to the end.'),
-      ) + '<button class="go" data-a="earned">Great!</button>',
-    );
+    if (trying) tried();
+    else treasure(x);
   },
   sold(x) {
     if (pretending) return soldForLeaves(x);
@@ -494,38 +458,30 @@ const trail = () =>
     `${mid(`<h1>Day ${S.trail} of 7</h1>`)}<div class="trail" aria-hidden="true">${days()}</div>${mid(p(stamped() ? 'Today is done!' : 'Finish a room to add today.'))}${back}`,
   );
 const face = () => World.FACE[S.cur + 1];
-/* Lessons a parent added wait in the corner of the map. */
-const extrasButton = () => {
-  if (!S.tasks.length) return '';
-  const left = S.tasks.filter((t) => !t.done && canPlay(t)).length;
-  return `<button class="extras" data-a="extras" aria-label="Extra lessons, ${left} to do">${ICON.math}${left ? `<i>${left}</i>` : ''}</button>`;
+/* Today's quest waits in the corner of the map until it is done. */
+const questLeft = () => {
+  const quest = questOn(S.path, today());
+  return quest?.done ? null : quest;
 };
+const questButton = () =>
+  questLeft()
+    ? `<button class="quest" data-a="quest" aria-label="Daily quest, ${Money.text(QUEST_PAY)} extra">${ICON.gift}<span>+${coins(QUEST_PAY)}</span></button>`
+    : '';
 const onMap = () => who === 'kid' && tab === 'desk' && !cave;
-const desk = () => (cave ? caveView(S.path, cave, face()) : mapView(S.path, face()) + extrasButton());
-const extras = () =>
-  open(
-    `<h1>Extra lessons</h1>${S.tasks.map((t) => `<button class="job ${t.done ? 'done' : ''}" data-a="lesson:${t.id}" ${canPlay(t) ? '' : 'disabled'}>${ICON.math}<span><b>${titleOf(t)}</b>${!canPlay(t) ? 'Not on this phone' : t.done ? 'Done! Play it again' : t.i ? `${t.n - t.i} more to do` : `${t.n} ${stageOf(t) ? `puzzles, ${esc(stageOf(t))}` : 'treats to make'}`}</span>${coins(t.done ? REPLAY_PAY : t.pts)}</button>`).join('')}${back}`,
-  );
+const desk = () =>
+  cave ? caveView(S.path, cave, face(), questLeft()) : mapView(S.path, face(), questLeft()) + questButton();
 const startMath = (t, more) =>
   play('math', {
     n: t.n,
     i: t.i,
     stars: t.stars,
     lv: t.lv,
-    auto: levelIn(t.pack),
-    levels: follows(t) ? practice(S.path) : getPack(t.pack).levels,
-    mix: follows(t) || getPack(t.pack).mix,
-    aloud: getPack(follows(t) ? S.path.at : t.pack).aloud,
+    levels: getPack(t.pack).levels,
+    mix: getPack(t.pack).mix,
+    aloud: getPack(t.pack).aloud,
     met: [...S.met],
     ...more,
   });
-const lesson = (id) => {
-  const t = S.tasks.find((t) => t.id === id);
-  if (!t || !canPlay(t)) return;
-  close();
-  C = id;
-  startMath(t.done ? { ...t, i: 0, stars: 0 } : t, { friend: guest(), fill: S.trail / 7 });
-};
 /* One room of the map. Room 0 mixes everything its cave has. */
 const enterRoom = (stop, number) => {
   if (!STOPS.includes(stop) || !canPlayRoom(S.path, stop, number)) return;
@@ -558,22 +514,23 @@ const treasure = ({ stars }) => {
   room = null;
   const before = S.path.at;
   const prize = finishRoom(S.path, stop, number, stars, { day: today(), old: S.path.now?.old });
+  const bonus = finishQuest(S.path, stop, number);
   if (prize.moved) cave = null;
   render();
-  S.pts += prize.pay;
+  S.pts += prize.pay + bonus;
   save();
-  chest = { ...prize, stop, number, news: S.path.at === before ? '' : NEWS[prize.moved] || '' };
+  chest = { ...prize, bonus, stop, number, news: S.path.at === before ? '' : NEWS[prize.moved] || '' };
   open(shutChest(prize.stars));
 };
 const showTreasure = () => {
   if (!chest) return;
-  const { stars, pay, stop, number, news } = chest;
+  const { stars, pay, bonus, stop, number, news } = chest;
   const next = news ? null : nextRoom(S.path, stop);
   render();
   bump();
   World.coin();
   open(
-    `${openChest(stars, `+${coins(pay)}`, news)}${!canExplore() ? '<button class="go" data-a="onward:home">Good night</button>' : `<button class="go" data-a="${next === null || next === undefined ? 'onward' : `onward:${stop}:${next}`}">${next === null || next === undefined ? 'To the map' : 'Next room'}</button><div class="row"><button class="go alt" data-a="onward:${stop}:${number}">Play again</button><button class="go alt" data-a="onward:home">Go home</button></div>`}`,
+    `${openChest(stars, `+${coins(pay + bonus)}`, [bonus ? `Daily quest: ${coins(bonus)} extra!` : '', news].filter(Boolean).join('<br>'))}${!canExplore() ? '<button class="go" data-a="onward:home">Good night</button>' : `<button class="go" data-a="${next === null || next === undefined ? 'onward' : `onward:${stop}:${next}`}">${next === null || next === undefined ? 'To the map' : 'Next room'}</button><div class="row"><button class="go alt" data-a="onward:${stop}:${number}">Play again</button><button class="go alt" data-a="onward:home">Go home</button></div>`}`,
   );
 };
 /* The first room of a day also moves the trail, which may bring a present to look at first. */
@@ -586,11 +543,12 @@ const onward = (stop, number) => {
   else render();
   if (number !== undefined && !sheet && !$('ui').classList.contains('off')) enterRoom(stop, +number);
 };
-/* A parent tries one question of the lesson they are choosing. It earns nothing and saves nothing. */
+/* A parent tries one question from her skill list. It earns nothing and saves nothing. */
 let trying = false;
-const tryOut = () => {
+const tryOut = (stop, number) => {
+  close();
   trying = true;
-  startMath({ ...D, n: 1, i: 0, stars: 0 }, { met: [] });
+  startMath({ pack: stop, lv: number, n: 1, i: 0, stars: 0 }, { met: [] });
 };
 const tried = () => {
   trying = false;
@@ -598,7 +556,7 @@ const tried = () => {
 };
 /* Any math finished today is one more day on the trail, however little. */
 const stamp = () => {
-  if (stamped() || !(S.path.today.rooms || S.tasks.some((t) => t.done))) return false;
+  if (stamped() || !S.path.today.rooms) return false;
   S.trail++;
   S.last = S.stampedDay = today();
   S.lost = 0;
@@ -1125,7 +1083,6 @@ const enter = () => {
   close();
   first = '';
   edit = false;
-  D = null;
   chest = null;
   who = 'grown';
   // Until her level is chosen or she has played, that is the first thing to do here.
@@ -1139,55 +1096,19 @@ const habit = () =>
   open(
     `<h1>${B.id ? 'Edit habit' : 'New habit'}</h1><div class="f"><label for="hname">What did she do?</label><input id="hname" maxlength="30" value="${esc(B.name)}" placeholder="Fed the cat" autocomplete="off"></div><div class="chips ic">${PICS.map((k) => `<button data-a="hic:${k}" aria-label="${k} picture" aria-pressed="${B.ic === k}">${ICON[k]}</button>`).join('')}</div><div style="display:grid;justify-content:center">${step('hp', Money.face(B.pts))}</div><button class="go" data-a="hsave">Save</button><div class="row">${B.id ? '<button class="go alt" data-a="hdel">Remove</button>' : ''}${back}</div>`,
   );
-const lessonName = (t) => {
-  if (follows(t)) return `Follows her map, ${herStage()} now`;
-  const pack = getPack(t.pack);
-  if (!pack) return 'Not on this phone';
-  return esc(
-    pack.stage ? `${pack.stage} ${t.lv ? levelName(t.pack, t.lv) : pack.title}` : levelName(t.pack, t.lv),
+/* A skill from the list: make it the quest, or see for yourself what it is. */
+const skillSheet = (stop, number) => {
+  const skill = skillOf(stop, number);
+  const isPicked = S.path.picks.includes(skill);
+  const waits = isPicked && !isReady(S.path, skill);
+  open(
+    `${mid(big('gift'), `<h1>${esc(getPack(stop).levels[number - 1].name)}</h1>`, p(isPicked ? (waits ? 'It becomes the daily quest once her map gets there.' : 'You picked this for the daily quest.') : `From ${esc(stopName(stop))}.`))}<button class="go" data-a="${isPicked ? 'unpick' : 'pick'}:${stop}:${number}">${isPicked ? 'Take it off' : 'Make it the daily quest'}</button><button class="go alt" data-a="try:${stop}:${number}">Try one yourself</button>${back}`,
   );
-};
-/* What a level is about, for a parent. Each grade has four, A to D. */
-const STAGE_NOTE = {
-  '': 'Counting, adding and sharing up to 16.',
-  '1A': 'Before or at the start of grade 1. Counting, shapes and comparing, with nothing to read.',
-  '1B': 'First half of grade 1. Adding and taking away up to 10, and sorting.',
-  '1C': 'Second half of grade 1. Numbers to 100.',
-  '1D': 'End of grade 1. Past 100, measuring, clocks and logic.',
-  '2A': 'Start of grade 2. Place value, the number line and bigger sums.',
-  '2B': 'Towards the middle of grade 2. Taking away, secret numbers and harder logic.',
-};
-/* A lesson a parent fixed stays as it is. They are told when she is somewhere else by now. */
-const misfit = (t) => {
-  const beside = follows(t) || !canPlay(t) ? 0 : besideHer(S.path, stageOf(t));
-  return beside ? `<em>${beside < 0 ? 'Easier' : 'Harder'} than where she is now, ${herStage()}</em>` : '';
 };
 const lessons = () => {
   if (quiz) return questions(quiz);
-  if (D) return draft();
-  return `<div class="page">${journeyView(S.path, Money.text)}${skillsView(S.path)}<h2>7-day trail: day ${S.trail}</h2><p class="note">One room or lesson adds the day. Did she do it on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}<h2>Extra lessons</h2><p class="note">For anything you want her to practise besides the map. They wait behind the button in the corner of her map.</p>${S.tasks.map((t) => `<div class="job ${t.done ? 'done' : ''}">${ICON.math}<span><b>${lessonName(t)}</b>${t.n} questions, ${t.rep ? 'every day' : 'today only'}${t.done ? '. Done' : ''}${misfit(t)}</span>${coins(t.pts)}<div class="row"><button class="go alt" data-a="draft:${t.id}" ${canPlay(t) ? '' : 'disabled'}>Edit</button><button class="go alt" data-a="del:${t.id}">Remove</button></div>${misfit(t) ? `<div class="row"><button class="go alt" data-a="follow:${t.id}">Make it follow her map</button></div>` : ''}</div>`).join('')}<button class="go alt" data-a="draft:0">Add an extra lesson</button></div>`;
-};
-const draft = () => {
-  const d = D;
-  const pack = getPack(d.pack);
-  const chip = (action, on, text) => `<button data-a="${action}" aria-pressed="${on}">${esc(text)}</button>`;
-  const topics = allPacks().filter((p) => p.stage === pack.stage);
-  const follow = follows(d);
-  const kinds =
-    pack === getPack(BASIC) ? pack.levels.map((_, i) => i + 1) : [0, ...pack.levels.map((_, i) => i + 1)];
-  return `<div class="page"><h1>${d.id ? 'Edit extra lesson' : 'Add an extra lesson'}</h1><div class="f"><h2>Level</h2><div class="chips">${chip('fit', follow, 'Follow her map')}${stages()
-    .map((s) => chip(`stage:${s}`, !follow && s === pack.stage, s || 'First steps'))
-    .join(
-      '',
-    )}</div><p class="note">${follow ? `Puzzles like her latest rooms. She is at ${herStage()} now, and it moves along with her.` : `${STAGE_NOTE[pack.stage] || ''}${pack.stage === herStage() ? ' She is here now.' : ''}`}</p></div>${
-    topics.length > 1
-      ? `<div class="f"><h2>Topic</h2><div class="chips">${topics.map((p) => chip(`lv:${p.id}:0`, p === pack, p.title)).join('')}</div><p class="note">${esc(pack.about)}</p></div>`
-      : ''
-  }${
-    follow || pack.mix
-      ? ''
-      : `<div class="f"><h2>Which kind?</h2><div class="chips">${kinds.map((i) => chip(`lv:${pack.id}:${i}`, d.lv === i, levelName(pack.id, i))).join('')}</div><p class="note">${d.lv ? 'The game makes new questions each time and checks the answers.' : `Gets harder or easier by itself. She is at: ${esc(levelName(d.pack, levelIn(d.pack)).toLowerCase())}.`}</p></div>`
-  }<button class="go alt" data-a="try">Try one yourself</button><div class="f"><h2>How many questions?</h2><div class="chips">${[3, 5, 10].map((n) => `<button data-a="num:${n}" aria-pressed="${d.n === n}">${n}</button>`).join('')}</div></div><div class="f"><h2>She earns</h2>${step('pts', Money.face(d.pts))}<p class="note">A normal day of food, soap and light costs about ${Money.text(dayCost())}.</p></div><div class="f"><h2>When?</h2><div class="chips"><button data-a="rep:0" aria-pressed="${!d.rep}">Today only</button><button data-a="rep:1" aria-pressed="${d.rep}">Every day</button></div></div><button class="go" data-a="save">${d.id ? 'Save' : 'Add it'}</button><button class="go alt" data-a="drop">Back</button></div>`;
+  const quest = questOn(S.path, today());
+  return `<div class="page">${journeyView(S.path, Money.text)}${questView(S.path, quest, Money.text)}${oldLessonsView(S.tasks, S.path)}${skillsView(S.path, quest)}<h2>7-day trail: day ${S.trail}</h2><p class="note">One room adds the day. Did she do it on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}</div>`;
 };
 /* Three bites, a bath and the light. */
 const dayCost = () => Math.round(S.price.berry + S.price.soap / 5 + S.price.power / 5);
@@ -1377,7 +1298,7 @@ const render = () => {
     inside = see && place !== 'home',
     v = $('view'),
     keep = v.scrollTop,
-    id = inbed ? 'bed' : [who, tab, aisle, !!D, cave, quiz?.step].join(),
+    id = inbed ? 'bed' : [who, tab, aisle, cave, quiz?.step].join(),
     slid = v.querySelector('.things')?.scrollLeft;
   document.body.className = [
     kid ? '' : 'grown',
@@ -1454,8 +1375,7 @@ const render = () => {
   save();
 };
 let worn = '';
-const task = (i) => S.tasks.find((t) => t.id === +i),
-  hab = (i) => S.habits.find((h) => h.id === +i);
+const hab = (i) => S.habits.find((h) => h.id === +i);
 const A = {
   close,
   use,
@@ -1468,7 +1388,7 @@ const A = {
   tab(k) {
     updateNote = '';
     close();
-    D = quiz = cave = chest = null;
+    quiz = cave = chest = null;
     edit = false;
     tab = k;
     place = 'home';
@@ -1537,10 +1457,10 @@ const A = {
     friends();
     render();
   },
-  lesson(i) {
-    lesson(+i);
+  quest() {
+    const quest = questLeft();
+    if (quest) enterRoom(quest.stop, quest.room);
   },
-  extras,
   trail,
   trailroom: trailRoom,
   glass,
@@ -1572,10 +1492,6 @@ const A = {
   },
   chest: showTreasure,
   onward,
-  earned() {
-    close();
-    cheer();
-  },
   pin() {
     pin = first = '';
     resetting = false;
@@ -1602,7 +1518,7 @@ const A = {
     close();
     who = 'kid';
     tab = 'home';
-    D = quiz = cave = null;
+    quiz = cave = null;
     edit = false;
     render();
     present();
@@ -1702,62 +1618,29 @@ const A = {
     move(S.path, +by);
     render();
   },
-  del(i) {
-    S.tasks = S.tasks.filter((t) => t.id !== +i);
+  about(stop, number) {
+    skillSheet(stop, +number);
+  },
+  pick(stop, number) {
+    const skill = skillOf(stop, number);
+    const isLater = questOn(S.path, today())?.done;
+    pick(S.path, skill);
+    close();
+    render();
+    if (!isReady(S.path, skill)) toast('It waits until her map gets there');
+    else toast(isLater ? "It is tomorrow's quest" : "It is today's quest");
+  },
+  unpick(stop, number) {
+    unpick(S.path, skillOf(stop, number));
+    close();
     render();
   },
-  draft(i) {
-    D = {
-      ...(task(i) || { id: 0, ...FOLLOW, n: 5, pts: 10, rep: true, done: false, i: 0, stars: 0 }),
-    };
+  try(stop, number) {
+    tryOut(stop, +number);
+  },
+  readlessons() {
+    S.tasks = [];
     render();
-  },
-  drop() {
-    D = null;
-    render();
-  },
-  lv(pack, i) {
-    D.pack = pack;
-    D.lv = +i;
-    D.i = D.stars = 0;
-    render();
-  },
-  stage(s) {
-    if (!follows(D) && getPack(D.pack).stage === s) return;
-    const { id } = allPacks().find((pack) => pack.stage === s);
-    A.lv(id, id === BASIC ? 1 : 0);
-  },
-  fit() {
-    A.lv(FOLLOW.pack, FOLLOW.lv);
-  },
-  follow(i) {
-    const t = task(i);
-    if (!t) return;
-    Object.assign(t, FOLLOW, t.done ? {} : { i: 0, stars: 0 });
-    render();
-    toast('It follows her map now');
-  },
-  try: tryOut,
-  num(n) {
-    D.n = +n;
-    D.i = D.stars = 0;
-    render();
-  },
-  pts(d) {
-    D.pts = clamp(D.pts + +d, 1, 50);
-    render();
-  },
-  rep(b) {
-    D.rep = b === '1';
-    render();
-  },
-  save() {
-    const i = S.tasks.findIndex((t) => t.id === D.id);
-    if (i >= 0) S.tasks[i] = D;
-    else S.tasks.push({ ...D, id: S.nid++ });
-    D = null;
-    render();
-    toast('It waits on her map');
   },
   addday() {
     if (stamped() || S.trail >= 6) return;
@@ -1986,8 +1869,7 @@ onInstallable(() => {
 });
 
 /** True when restarting for a new version wouldn't interrupt anything. */
-export const isIdle = () =>
-  !sheet && !D && !quiz && !N && !edit && !moving && !$('ui').classList.contains('off');
+export const isIdle = () => !sheet && !quiz && !N && !edit && !moving && !$('ui').classList.contains('off');
 
 /** A new version is on the phone. Show the hint, unless something is going on: then the next screen shows it. */
 export const onUpdateReady = () => {

@@ -1,4 +1,5 @@
 /* The parent's side of the math map: three questions, a suggested start, and moving her along. */
+import { ICON } from './art.js';
 import { esc } from './dom.js';
 import { getPack } from './exercises.js';
 import {
@@ -15,7 +16,10 @@ import {
   landOf,
   roomsOf,
   suggest,
+  taughtIn,
 } from './journey.js';
+import { QUEST_PAY, isReady } from './quest.js';
+import { skillOf } from './review.js';
 
 const STAGES = {
   '1A': 'Learning to count, no reading needed',
@@ -128,16 +132,55 @@ const KNOWS = {
   help: 'Needs help',
 };
 const TOGETHER = 1;
+const WHY = {
+  pick: 'You picked this',
+  help: 'She has missed it more than once',
+  old: "She hasn't seen it for a while",
+  new: 'The next room on her map',
+};
+const roomName = (stop, room) =>
+  room ? getPack(stop).levels[taughtIn(room) - 1].name : `${stopName(stop)}, all mixed`;
+/** Today's quest, for a parent. */
+export const questView = (path, quest, pay) =>
+  quest
+    ? `<h2>Daily quest</h2><div class="job ${quest.done ? 'done' : ''}">${ICON.gift}<span><b>${esc(roomName(quest.stop, quest.room))}</b>${quest.done ? 'Done today' : WHY[quest.why]}</span></div><p class="note">One room a day has a present on her map. It pays ${pay(QUEST_PAY)} extra. Missing it costs nothing. The game picks it, or tap a skill below to pick it yourself.</p>`
+    : '';
+/* What became of a lesson from before the daily quest. */
+const nowIs = ({ pack, lv, rep, done }, path) => {
+  if (done && !rep) return 'Done';
+  if (!STOPS.includes(pack)) return lv ? 'Not in the game any more' : 'The daily quest does this now';
+  if (!path.picks.includes(skillOf(pack, isGate(pack) ? 0 : lv))) return 'She has had it as a daily quest';
+  return isReady(path, skillOf(pack, isGate(pack) ? 0 : lv))
+    ? 'Comes up as a daily quest'
+    : 'Comes up once her map gets there';
+};
+export const oldLessonsView = (lessons, path) =>
+  lessons.length
+    ? `<h2>Your extra lessons</h2><p class="note">The daily quest takes their place. She keeps every coin she earned.</p>${lessons
+        .map((lesson) => {
+          const pack = getPack(lesson.pack);
+          const name = pack?.levels[lesson.lv - 1]?.name || (pack?.stage ? pack.title : 'Practice');
+          return `<div class="job">${ICON.math}<span><b>${esc(name)}</b>${nowIs(lesson, path)}</span></div>`;
+        })
+        .join('')}<button class="go alt" data-a="readlessons">Got it</button>`
+    : '';
 /** What she knows, cave by cave, for a parent. The cave she is at is open. */
-export const skillsView = (path) => {
+export const skillsView = (path, quest) => {
   const caves = LANDS.flatMap((land) => land.stops).filter(
     (stop) => !isGate(stop) && isOpen(path, stop) && (stop === path.at || doneIn(path, stop)),
   );
   const cave = (stop) => {
-    const skills = getPack(stop).levels.map(({ name }, i) => ({ name, how: knows(path, stop, i + 1) }));
+    const skills = getPack(stop).levels.map(({ name }, i) => ({
+      name,
+      how: knows(path, stop, i + 1),
+      room: i + 1,
+      isQuest:
+        path.picks.includes(skillOf(stop, i + 1)) ||
+        (quest && !quest.done && quest.skill === skillOf(stop, i + 1)),
+    }));
     const sure = skills.filter(({ how }) => how === 'knows' || how === 'remembers').length;
     const stuck = skills.filter(({ how }) => how === 'help').slice(0, TOGETHER);
-    return `<details class="skills" ${stop === path.at ? 'open' : ''}><summary><b>${esc(stopName(stop))}</b>${sure} of ${skills.length} known</summary><ul>${skills.map(({ name, how }) => `<li>${esc(name)}<em class="${how}">${KNOWS[how]}</em></li>`).join('')}</ul>${stuck.map(({ name }) => `<p class="note">Try "${esc(name)}" together once. She has missed it more than once.</p>`).join('')}</details>`;
+    return `<details class="skills" ${stop === path.at ? 'open' : ''}><summary><b>${esc(stopName(stop))}</b>${sure} of ${skills.length} known</summary><ul>${skills.map(({ name, how, room, isQuest }) => `<li><button data-a="about:${stop}:${room}"><span>${esc(name)}${isQuest ? ICON.gift : ''}</span><em class="${how}">${KNOWS[how]}</em></button></li>`).join('')}</ul>${stuck.map(({ name }) => `<p class="note">Try "${esc(name)}" together once. She has missed it more than once.</p>`).join('')}</details>`;
   };
   return `<h2>What she knows</h2><p class="note">"Remembers it" means she was right the first time on three later days.</p>${caves.reverse().map(cave).join('') || '<p class="note">Nothing yet. It fills up as she plays.</p>'}`;
 };

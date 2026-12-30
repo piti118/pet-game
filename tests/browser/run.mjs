@@ -191,7 +191,6 @@ const scenarios = {
   },
 
   async 'the day 3 present and day 7 friend work without Moko'() {
-    const lesson = { id: 1, pack: 'basic-math', lv: 1, n: 1, pts: 10, rep: true, done: true, i: 1, stars: 1 };
     const save = (trail) =>
       played({
         pets: ['kumo'],
@@ -201,7 +200,7 @@ const scenarios = {
         wear: {},
         room: 'plain',
         trail,
-        tasks: [lesson],
+        path: { ...ownPath, today: { rooms: 1, puzzles: 5, first: 5 } },
       });
     const g = await open(site, save(2));
     const collect = async () => {
@@ -560,12 +559,12 @@ const scenarios = {
     await g.page.click('#back');
     await g.page.waitForSelector('.bar .dot');
     await g.shot('update-hint');
-    const before = await g.saved();
     await g.act('pin');
     await g.pin('4821');
     await g.shot('update-banner');
     await g.page.click('.wait [data-a="tab:phone"]');
     await g.shot('update-ready');
+    const before = await g.saved();
     await g.act('update');
     await g.runs('test-2');
     assert.match(await g.page.textContent('#toast'), /Updated to version test-2/);
@@ -608,95 +607,74 @@ const scenarios = {
     return g;
   },
 
-  async 'a parent finds a puzzle by level and topic, tries it, and she earns for it'() {
-    const g = await open(site, played({ stampedDay: today }));
-    const before = await g.saved();
-    await g.act('pin');
-    await g.pin('4821');
-    await g.act('tab:lessons');
-    // A lesson from before the map, and any new one, follows where she is on the map.
-    assert.match(await g.page.textContent('#ui'), /Follows her map, 1C now/);
-    await g.act('draft:0');
-    await g.shot('lesson-follows');
-    assert.equal(await g.page.locator('[data-a="fit"][aria-pressed="true"]').count(), 1);
-    await g.act('stage:');
-    await g.shot('lesson-first-steps');
-    await g.act('stage:2A');
-    await g.act('lv:puzzle-2a-compare:0');
-    await g.shot('lesson-2a');
-    await g.act('lv:puzzle-2a-compare:3');
-    await g.act('try');
-    await finishPuzzle(g);
-    await g.page.waitForSelector('#ui:not(.off)');
-    let S = await g.saved();
-    for (const key of ['pts', 'tasks', 'levels', 'trail', 'met'])
-      assert.deepEqual(S[key], before[key] ?? [], key);
-    assert.equal(await g.page.locator('[data-a="lv:puzzle-2a-compare:3"][aria-pressed="true"]').count(), 1);
-    await g.act('num:3');
-    await g.act('save');
-    await g.shot('lessons-list');
-    // One a parent picked on purpose stays, with a word about the difference.
-    assert.match(await g.page.textContent('#ui'), /Harder than where she is now, 1C/);
-    S = await g.saved();
-    assert.deepEqual(
-      S.tasks.slice(0, -1),
-      before.tasks.map((t) => ({ ...t, pack: 'basic-math' })),
-      'her lessons stay',
-    );
-    const { id, pts } = S.tasks.at(-1);
-    await g.act('kid');
-    await g.page.evaluate(() => document.querySelector('[data-a="collect"]')?.click());
-    const start = (await g.saved()).pts;
+  async 'the daily quest: one tap from the map, a little extra, and none left after it'() {
+    const path = { ...ownPath, rooms: { 'puzzle-1c-add': [0, 3, 3] } };
+    const g = await open(site, played({ path, money: 'gold', stampedDay: today, last: today, paid: [] }));
+    const { pts } = await g.saved();
     await g.act('tab:desk');
-    await g.act('extras');
-    await g.shot('extra-lessons');
-    await g.act(`lesson:${id}`);
-    for (let i = 0; i < 3; i++) await finishPuzzle(g);
-    await g.page.waitForSelector('[data-a="earned"]');
-    S = await g.saved();
-    assert.equal(S.pts, start + pts + 2, 'coins, and 2 for every one right the first time');
-    assert.deepEqual(S.met, ['spot-half']);
+    await g.page.waitForTimeout(400);
+    await g.shot('quest-map');
+    assert.equal(await g.page.locator('.stop .present').count(), 1);
+    await g.act('cave:puzzle-1c-add');
+    assert.equal(await g.page.locator('.door.next .present').count(), 1);
+    await g.shot('quest-cave');
+    await g.act('map');
+    await g.act('quest');
+    for (let i = 0; i < 5; i++) await finishPuzzle(g);
+    await g.act('chest');
+    await g.shot('quest-treasure');
+    assert.match(await g.page.textContent('#sheet'), /\+15.*Daily quest: 5 extra!/s);
+    const S = await g.saved();
+    assert.deepEqual([S.pts, S.path.quest.done], [pts + 15, true]);
+    await g.act('onward:home');
+    await g.act('tab:desk');
+    assert.equal(await g.page.locator('.quest, .present').count(), 0, 'nothing more until tomorrow');
+    assert.equal(await g.page.locator('.stop.here').count(), 1);
     return g;
   },
 
-  async 'extra lessons follow her on the map, and one a parent fixed can be made to follow'() {
-    const old = JSON.parse(readFileSync(join(root, 'tests/saves/v2-adventure.json'), 'utf8'));
-    const g = await open(site, played({ ...old, day: today, last: today, stampedDay: today, paid: [] }));
+  async 'the daily quest: a parent picks a skill, tries it, and reads what became of extra lessons'() {
+    const old = JSON.parse(readFileSync(join(root, 'tests/saves/v3-turn.json'), 'utf8'));
+    const path = { ...ownPath, rooms: { 'puzzle-1c-add': [0, 3, 3] } };
+    const g = await open(
+      site,
+      played({ ...old, path, day: today, last: today, stampedDay: today, paid: [] }),
+    );
     await g.act('pin');
     await g.pin(old.pin);
     await g.act('tab:lessons');
-    const stage = (await g.page.textContent('#ui')).match(/Follows her map, (\w+) now/)[1];
-    const fixed = (await g.saved()).tasks;
-    assert.ok(await g.page.locator('[data-a^="follow:"]').count(), 'one of them is for another level');
-    await g.page.locator('[data-a^="follow:"]').first().scrollIntoViewIfNeeded();
-    await g.shot('lessons-other-level');
-    const id = +(await g.page.locator('[data-a^="follow:"]').first().getAttribute('data-a')).split(':')[1];
-    await g.act(`follow:${id}`);
-    const now = (await g.saved()).tasks;
-    assert.deepEqual(
-      now.map((t) => t.id),
-      fixed.map((t) => t.id),
-      'no lesson is lost',
-    );
-    const [was, is] = [fixed, now].map((list) => list.find((t) => t.id === id));
-    assert.deepEqual([is.pack, is.lv, is.n, is.pts, is.rep], ['basic-math', 0, was.n, was.pts, was.rep]);
-    // She moves on, and the lesson with her.
-    for (let i = 0; i < 4; i++) await g.act('move:1');
-    const later = (await g.page.textContent('#ui')).match(/Follows her map, (\w+) now/)[1];
-    assert.notEqual(later, stage);
+    const text = () => g.page.textContent('#ui');
+    assert.match(await text(), /Your extra lessons.*Comes up as a daily quest.*once her map gets there/s);
+    await g.page.locator('[data-a="readlessons"]').scrollIntoViewIfNeeded();
+    await g.shot('quest-old-lessons');
+    await g.act('readlessons');
+    let S = await g.saved();
+    assert.deepEqual([S.tasks, S.path.picks.length, S.pts], [[], 3, old.pts]);
+    await g.act('about:puzzle-1c-add:1');
+    await g.shot('quest-skill');
+    await g.act('try:puzzle-1c-add:1');
+    await finishPuzzle(g);
+    await g.page.waitForSelector('#ui:not(.off)');
+    const after = await g.saved();
+    for (const key of ['pts', 'path', 'trail', 'met']) assert.deepEqual(after[key], S[key], key);
+    await g.act('about:puzzle-1c-add:1');
+    await g.act('pick:puzzle-1c-add:1');
+    S = await g.saved();
+    assert.deepEqual([S.path.quest.room, S.path.quest.why], [21, 'pick']);
+    await g.page.locator('.skills').first().scrollIntoViewIfNeeded();
+    await g.page.waitForTimeout(2800);
+    await g.shot('quest-parent');
+    await g.act('about:puzzle-1c-add:1');
+    await g.act('unpick:puzzle-1c-add:1');
+    assert.equal((await g.saved()).path.picks.length, 3);
     await g.act('kid');
     await g.act('tab:desk');
-    await g.act('extras');
-    assert.match(await g.page.textContent('#sheet'), new RegExp(`Practice.*, ${later}`));
-    await g.act('lesson:1');
-    await finishPuzzle(g);
-    await g.shot('lesson-practice');
+    assert.equal(await g.page.locator('.quest').count(), 1);
     return g;
   },
 
   async 'the math map: a parent sets her start, she plays rooms without a limit, and caves open'() {
-    const tasks = oldSave.tasks.map((t) => ({ ...t, done: false }));
-    const g = await open(site, played({ tasks, trail: 1 }));
+    const g = await open(site, played({ trail: 1 }));
     const before = await g.saved();
     const visible = (selector) => g.page.locator(selector).first().waitFor();
     await g.act('tab:desk');
@@ -742,7 +720,11 @@ const scenarios = {
     await visible('[data-a="chest"]');
     await g.shot('chest');
     S = await g.saved();
-    assert.equal(S.pts, coins + 10, 'the coins are hers before she opens the chest');
+    assert.equal(
+      S.pts,
+      coins + 15,
+      'the coins, 5 of them for the quest, are hers before she opens the chest',
+    );
     assert.deepEqual([S.path.rooms['puzzle-1c-add'], S.path.now], [[0, 3], null]);
     await g.act('chest');
     await g.page.waitForTimeout(400);
@@ -760,12 +742,11 @@ const scenarios = {
   },
 
   async 'the map stays clear: one row that slides away, and nothing for grown-ups but the gear'() {
-    const tasks = [{ ...oldSave.tasks[0], done: false }];
     for (const [width, money] of [
       [320, 'yen'],
       [390, 'gold'],
     ]) {
-      const g = await open(site, played({ tasks, trail: 2, money, pts: 1234 }));
+      const g = await open(site, played({ trail: 2, money, pts: 1234 }));
       await g.page.setViewportSize({ width, height: 700 });
       await g.act('tab:desk');
       await g.shot(`map-clear-${width}`);
@@ -792,9 +773,7 @@ const scenarios = {
       assert.match(await g.page.textContent('#sheet h1'), /Day 2 of 7/);
       await g.shot(`trail-${width}`);
       await g.act('close');
-      await g.act('extras');
-      assert.equal(await g.page.locator('#sheet [data-a^="lesson:"]').count(), 1);
-      await g.act('close');
+      assert.equal(await g.page.locator('.quest').count(), 1);
       await g.act('tab:shop');
       assert.equal(await g.page.locator('#head.tucked').count(), 0);
       if (width === 390) return g;
@@ -845,7 +824,7 @@ const scenarios = {
     const S = await g.saved();
     assert.deepEqual(
       [S.path.at, S.path.rooms['puzzle-1a-count'], S.pts - pts],
-      ['puzzle-1a-count', [0, 3], 10],
+      ['puzzle-1a-count', [0, 3], 15], // 5 of them for the daily quest
     );
     const said = await g.page.evaluate(() => window.said);
     assert.ok(said.filter((text) => text.startsWith('How many berries?')).length >= 5, said.join());
@@ -854,9 +833,18 @@ const scenarios = {
 
   async 'rooms pay a little the second time, and finished caves and gates move her along'() {
     const [ADD, COMPARE, PATTERNS, GATE] = ['add', 'compare', 'patterns', 'mix'].map((x) => `puzzle-1c-${x}`);
-    // Each room is one puzzle from its end.
+    // Each room is one puzzle from its end, and today's quest is done.
+    const quest = { day: today, stop: ADD, room: 1, skill: `${ADD}/1`, why: 'new', done: true };
     const almost = (at, stop, room, extra) => ({
-      path: { at, asked: true, easy: [COMPARE], check: null, now: { stop, room, i: 4, stars: 4 }, ...extra },
+      path: {
+        at,
+        quest,
+        asked: true,
+        easy: [COMPARE],
+        check: null,
+        now: { stop, room, i: 4, stars: 4 },
+        ...extra,
+      },
     });
     const g = await open(site, played({ stampedDay: today, last: today, ...almost(ADD, ADD, 1) }));
     const finish = async (stop, room, name) => {
@@ -1457,7 +1445,7 @@ async function playThrough(from, to) {
     ['sleep', ['use:bed']],
     ['play', ['use:chest', 'stars']],
     ['wand', ['use:chest', 'bubbles']],
-    ['math', ['tab:desk', 'extras', 'lesson:1']],
+    ['math', ['tab:desk', 'quest']],
     ['cook', ['tab:market', 'cook'], { batch: { r: 'pancakes', n: 0, cooked: false }, stall: null }],
     ['market', ['tab:market', 'stand', 'stall'], { mkt: 'day', stall: null }],
   ];
