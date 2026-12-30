@@ -17,13 +17,19 @@ import {
 } from './journey.js';
 import { stopName } from './setup.js';
 
+/* Shapes are drawn, because every phone has its own size for the letters that look like them. */
+const drawn = (width, shapes) =>
+  `<svg class="sign" viewBox="0 0 ${width} 24" style="width:${width}px" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${shapes}</svg>`;
+const ring = (x) => `<circle cx="${x}" cy="12" r="9"/>`;
+const dot = (x) => `<circle cx="${x}" cy="12" r="7" fill="#fff" stroke="none"/>`;
+const triangle = (x) => `<path d="M${x} 3l10 18h-20z"/>`;
 const SIGN = {
   'puzzle-1a-count': '1 2 3',
-  'puzzle-1a-shapes': '○ △',
-  'puzzle-1a-compare': '●●&gt;●',
+  'puzzle-1a-shapes': drawn(54, ring(12) + triangle(40)),
+  'puzzle-1a-compare': drawn(70, dot(8) + dot(25) + '<path d="m38 6 9 6-9 6"/>' + dot(62)),
   'puzzle-1b-add': '2+1',
   'puzzle-1b-take': '3−1',
-  'puzzle-1b-sort': '○○△',
+  'puzzle-1b-sort': drawn(76, ring(11) + ring(36) + triangle(63)),
   'puzzle-1c-add': '+ −',
   'puzzle-1c-compare': '&lt; &gt;',
   'puzzle-1c-patterns': '2 4 6',

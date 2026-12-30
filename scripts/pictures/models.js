@@ -1238,6 +1238,18 @@ export const MODELS = {
 
   // Used in the games.
   'red-paw': PAW(RED, RED),
+  gear: is(
+    (g) => {
+      made(g, 'gloss', (p) => {
+        p.ring(VIOLET, [0.56, 0.24], [0, 0, 0]);
+        for (let i = 0; i < 8; i++) {
+          const a = (i * PI) / 4;
+          p.box(VIOLET, [0.34, 0.34, 0.36], [cos(a) * 0.86, sin(a) * 0.86, 0], [0, 0, a], 0.1);
+        }
+      });
+    },
+    [-0.25, 0.12],
+  ),
   coin: is((g) => {
     made(g, 'gloss', (p) => {
       p.tube(0xf0a51a, [0.84, 0.84, 0.24], [0, 0, 0], [PI / 2, 0, 0]);

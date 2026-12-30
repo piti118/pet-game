@@ -575,28 +575,6 @@ h2 {
   color: #fff;
   font-style: normal;
 }
-.habits.kid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.habits.kid button {
-  border: 0;
-  font-size: 14px;
-  padding: 10px 4px;
-  background: var(--blush);
-  box-shadow: var(--puff);
-}
-.habits.kid button > svg {
-  width: 44px;
-  height: 44px;
-}
-.habits.kid i {
-  top: 4px;
-  right: 4px;
-  min-width: 24px;
-  height: 24px;
-  line-height: 24px;
-}
 .wait {
   display: flex;
   align-items: center;
@@ -609,13 +587,6 @@ h2 {
   flex: 1;
 }
 .wait button,
-.link {
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 99px;
-  background: var(--card);
-  border: 2px solid #d8c5cd;
-}
 /* parent */
 .grown {
   --pink: #f3f0f6;
@@ -2372,28 +2343,85 @@ textarea {
   --deep: #3d2a58;
   --cave: #9a5bb8;
 }
-.camp {
+/* The map fills the screen. The row on top floats over it. */
+.map #head {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  background: linear-gradient(#ffffff80, #fff0);
+  pointer-events: none;
+}
+.map .bar {
+  transition: transform 0.3s ease-out;
+}
+.map .bar > * {
+  pointer-events: auto;
+}
+.map .bar > :last-child {
+  flex: none;
+}
+.map .tucked .bar {
+  transform: translateY(-110%);
+}
+.map .tucked .bar > * {
+  pointer-events: none;
+}
+.map #view {
+  padding-top: calc(max(12px, env(safe-area-inset-top)) + 48px);
+  background: #e9f6b8;
+}
+.trail.small {
+  flex: 0 1 200px;
+  min-height: 44px;
+  padding: 4px 5px 4px 10px;
+}
+.trail.small i {
+  flex: 0 1 20px;
+  height: auto;
+  aspect-ratio: 1;
+}
+.trail.small i.now {
+  outline-width: 2px;
+}
+.trail.small i:last-child {
+  flex: none;
+  width: 36px;
+}
+.trail.small img {
+  width: 40px;
+}
+.trail.small svg {
+  width: 80%;
+  height: 80%;
+}
+.extras {
   position: sticky;
-  top: 0;
+  bottom: 14px;
   z-index: 2;
   display: grid;
-  gap: 8px;
-  padding: 0 14px 10px;
-  background: linear-gradient(var(--pink) 88%, #ffc9d200);
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin: -74px 14px 14px auto;
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: var(--puff);
 }
-.camp .trail {
-  padding: 6px 10px;
+.extras svg {
+  width: 40px;
+  height: 40px;
 }
-.camp .row {
-  min-height: 0;
-  flex-wrap: nowrap;
-}
-.camp .pill {
-  justify-content: center;
-}
-.camp .link {
-  min-height: 44px;
-  text-decoration: underline;
+.extras i {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  min-width: 24px;
+  border-radius: 12px;
+  background: var(--red);
+  color: #fff;
+  font-style: normal;
+  font-size: 14px;
+  line-height: 24px;
 }
 .land {
   position: relative;
@@ -2425,6 +2453,11 @@ textarea {
 .hill1 {
   fill: var(--cave);
   opacity: 0.16;
+}
+/* The first land also shows behind the row on top. */
+.land:first-child,
+.land:first-child > svg {
+  overflow: visible;
 }
 .castle .hill0 {
   opacity: 0.08;
@@ -2502,6 +2535,9 @@ textarea {
 .door button svg {
   width: 30px;
   height: 34px;
+}
+.stop button .sign {
+  height: 24px;
 }
 .stop.gate button:not(.shut) svg {
   width: 98px;
