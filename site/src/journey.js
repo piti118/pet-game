@@ -70,7 +70,7 @@ const CHECK_ROOMS = 3;
 export const freshPath = () => ({
   at: START, // the cave she is at
   from: START, // the first cave that is new to her: rooms before it are too easy to pay in full
-  asked: false, // has a parent answered the questions?
+  asked: false, // has a parent chosen her level?
   easy: [], // caves with only one quick room
   rooms: {}, // best stars for each cave: [mix, room 1, room 2, ...]
   check: [], // stars of her first new rooms, or null once the check is over
@@ -192,5 +192,5 @@ export const move = (path, by) => {
   const i = STOPS.indexOf(path.at) + by;
   if (!STOPS[i]) return;
   reachBack(path, STOPS[i]);
-  Object.assign(path, { at: STOPS[i], check: null });
+  Object.assign(path, { at: STOPS[i], asked: true, check: null });
 };

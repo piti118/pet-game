@@ -106,9 +106,13 @@ const scenarios = {
     let S = await g.saved();
     assert.deepEqual([S.pets, S.cur, S.picked], [['kumo'], 'kumo', true]);
     assert.notEqual(S.friend, 'kumo');
-    await g.shot('home');
-    await g.act('pin');
+    await g.shot('ask-level');
+    await g.page.click('#sheet [data-a="pin"]');
     await g.pin('12341234');
+    assert.ok(
+      await g.page.locator('[data-a="questions"]').isVisible(),
+      'her level is the first thing to choose',
+    );
     await g.act('tab:phone');
     await g.shot('phone-page');
     await g.act('adopt:mint');
@@ -472,6 +476,51 @@ const scenarios = {
     }
     assert.notEqual((await g.saved()).trail, before.trail);
     return g;
+  },
+
+  async 'the map stays clear: one row that slides away, and nothing for grown-ups but the gear'() {
+    const tasks = [{ ...oldSave.tasks[0], done: false }];
+    for (const [width, money] of [
+      [320, 'yen'],
+      [390, 'gold'],
+    ]) {
+      const g = await open(site, played({ tasks, trail: 2, money, pts: 1234 }));
+      await g.page.setViewportSize({ width, height: 700 });
+      await g.act('tab:desk');
+      await g.shot(`map-clear-${width}`);
+      const boxes = await g.page.locator('#head .bar > *').evaluateAll((all) =>
+        all.map((el) => {
+          const { left, right, height } = el.getBoundingClientRect();
+          return { left, right, height };
+        }),
+      );
+      assert.equal(boxes.length, 3);
+      boxes.forEach(({ left, right, height }, i) => {
+        assert.ok(left >= (boxes[i - 1]?.right ?? 0) && right <= width - 12 && height < 60, `${width}: ${i}`);
+      });
+      assert.equal(await g.page.locator('#head .tucked, #head.tucked').count(), 0);
+      const scroll = (by) => g.page.evaluate((y) => document.querySelector('#view').scrollBy(0, y), by);
+      await scroll(300);
+      await g.page.waitForSelector('#head.tucked');
+      await g.page.waitForTimeout(400);
+      await g.shot(`map-tucked-${width}`);
+      await scroll(-60);
+      await g.page.waitForSelector('#head:not(.tucked)');
+      await g.page.waitForTimeout(400);
+      await g.act('trail');
+      assert.match(await g.page.textContent('#sheet h1'), /Day 2 of 7/);
+      await g.shot(`trail-${width}`);
+      await g.act('close');
+      await g.act('extras');
+      assert.equal(await g.page.locator('#sheet [data-a^="lesson:"]').count(), 1);
+      await g.act('close');
+      await g.act('tab:shop');
+      assert.equal(await g.page.locator('#head.tucked').count(), 0);
+      if (width === 390) return g;
+      assert.deepEqual(g.errors, []);
+      await g.context.close();
+      g.server.close();
+    }
   },
 
   async 'a child who is just starting: the first land, and every question is said out loud'() {

@@ -401,22 +401,39 @@ const presentFor = (g) =>
   [FRIEND_GIFT[g], ...S.pets.map((k) => FRIEND_GIFT[k])]
     .slice(0, g === 'moko' ? undefined : 1)
     .find((k) => k && !has(k));
-const trail = () => {
+/* The seven days. The small one at the top of the map has no numbers and opens the big one. */
+const days = (small) => {
   const g = guest();
-  return `<div class="trail" role="img" aria-label="${S.trail} of 7 days">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<i class="${n <= S.trail ? 'ok' : n === S.trail + 1 && !stamped() ? 'now' : ''}">${n === 7 ? (g ? `<img src="${World.FACE[g + 0]}" alt="">` : ICON.gift) : n <= S.trail ? ICON.paw : n === 3 && g ? ICON.gift : n}</i>`).join('')}</div>`;
+  const mark = (n) => {
+    if (n === 7) return g ? `<img src="${World.FACE[g + 0]}" alt="">` : ICON.gift;
+    if (n <= S.trail) return ICON.paw;
+    return n === 3 && g ? ICON.gift : small ? '' : n;
+  };
+  return [1, 2, 3, 4, 5, 6, 7]
+    .map((n) => {
+      const look = n <= S.trail ? 'ok' : n === S.trail + 1 && !stamped() ? 'now' : '';
+      return `<i class="${look}">${mark(n)}</i>`;
+    })
+    .join('');
 };
+const trailButton = () =>
+  `<button class="trail small" data-a="trail" aria-label="Day ${S.trail} of 7">${days(true)}</button>`;
+const trail = () =>
+  open(
+    `${mid(`<h1>Day ${S.trail} of 7</h1>`)}<div class="trail" aria-hidden="true">${days()}</div>${mid(p(stamped() ? 'Today is done!' : 'Finish a room to add today.'))}${back}`,
+  );
 const face = () => World.FACE[S.cur + 1];
-const desk = () =>
-  cave
-    ? caveView(S.path, cave, face())
-    : `<div class="camp">${trail()}<div class="row"><button class="pill" data-a="habits">${ICON.star}Good habits</button>${S.tasks.length ? `<button class="pill" data-a="extras">${ICON.math}Extra lessons</button>` : ''}</div>${S.path.asked ? '' : '<button class="link" data-a="pin">Grown-ups: choose where she starts</button>'}</div>${mapView(S.path, face())}`;
+/* Lessons a parent added wait in the corner of the map. */
+const extrasButton = () => {
+  if (!S.tasks.length) return '';
+  const left = S.tasks.filter((t) => !t.done && canPlay(t)).length;
+  return `<button class="extras" data-a="extras" aria-label="Extra lessons, ${left} to do">${ICON.math}${left ? `<i>${left}</i>` : ''}</button>`;
+};
+const onMap = () => who === 'kid' && tab === 'desk' && !cave;
+const desk = () => (cave ? caveView(S.path, cave, face()) : mapView(S.path, face()) + extrasButton());
 const extras = () =>
   open(
     `<h1>Extra lessons</h1>${S.tasks.map((t) => `<button class="job ${t.done ? 'done' : ''}" data-a="lesson:${t.id}" ${canPlay(t) ? '' : 'disabled'}>${ICON.math}<span><b>${titleOf(t)}</b>${!canPlay(t) ? 'Not on this phone' : t.done ? 'Done! Play it again' : t.i ? `${t.n - t.i} more to do` : `${t.n} ${isPuzzles(t) ? `puzzles, ${esc(getPack(t.pack).stage)}` : 'treats to make'}`}</span>${coins(t.done ? REPLAY_PAY : t.pts)}</button>`).join('')}${back}`,
-  );
-const habits = () =>
-  open(
-    `<h1>Did one of these?</h1>${p('Tell a grown-up.')}<div class="habits kid">${S.habits.map((h) => `<button data-a="tell:${h.id}">${ICON[h.ic]}${esc(h.name)}${coins(h.pts)}${h.n ? '<i>✓</i>' : ''}</button>`).join('')}</div>${back}`,
   );
 const startMath = (t, more) =>
   play('math', {
@@ -863,7 +880,8 @@ const enter = () => {
   D = null;
   chest = null;
   who = 'grown';
-  tab = S.path.asked ? 'give' : 'lessons';
+  // Until her level is chosen or she has played, that is the first thing to do here.
+  tab = S.path.asked || Object.keys(S.path.rooms).length ? 'give' : 'lessons';
   render();
 };
 const give = () =>
@@ -893,7 +911,7 @@ const STAGE_NOTE = {
 const lessons = () => {
   if (quiz) return questions(quiz);
   if (D) return draft();
-  return `<div class="page">${journeyView(S.path, Money.text)}<h2>7-day trail: day ${S.trail}</h2><p class="note">One room or lesson adds the day. Did she do it on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}<h2>Extra lessons</h2><p class="note">For anything you want her to practise besides the map. They wait under Extra lessons, above her map.</p>${S.tasks.map((t) => `<div class="job ${t.done ? 'done' : ''}">${ICON.math}<span><b>${lessonName(t)}</b>${t.n} questions, ${t.rep ? 'every day' : 'today only'}${t.done ? '. Done' : ''}</span>${coins(t.pts)}<div class="row"><button class="go alt" data-a="draft:${t.id}" ${canPlay(t) ? '' : 'disabled'}>Edit</button><button class="go alt" data-a="del:${t.id}">Remove</button></div></div>`).join('')}<button class="go alt" data-a="draft:0">Add an extra lesson</button></div>`;
+  return `<div class="page">${journeyView(S.path, Money.text)}<h2>7-day trail: day ${S.trail}</h2><p class="note">One room or lesson adds the day. Did she do it on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}<h2>Extra lessons</h2><p class="note">For anything you want her to practise besides the map. They wait behind the button in the corner of her map.</p>${S.tasks.map((t) => `<div class="job ${t.done ? 'done' : ''}">${ICON.math}<span><b>${lessonName(t)}</b>${t.n} questions, ${t.rep ? 'every day' : 'today only'}${t.done ? '. Done' : ''}</span>${coins(t.pts)}<div class="row"><button class="go alt" data-a="draft:${t.id}" ${canPlay(t) ? '' : 'disabled'}>Edit</button><button class="go alt" data-a="del:${t.id}">Remove</button></div></div>`).join('')}<button class="go alt" data-a="draft:0">Add an extra lesson</button></div>`;
 };
 const draft = () => {
   const d = D;
@@ -987,7 +1005,13 @@ const earlier = () =>
       )
       .join('')}${back}`,
   );
+/* Asked once, on a new phone. Until it is answered she starts in the middle, and Grown-ups opens on it. */
+const askLevel = () =>
+  open(
+    `${mid(big('map'), '<h1>Grown-ups: where should she start?</h1>', p('Three quick questions set her math level. You can change it later.'))}<button class="go" data-a="pin">Answer 3 questions</button><button class="go alt" data-a="close">Later</button>`,
+  );
 const moveIn = (k) => {
+  const isNew = !S.picked;
   if (!S.picked) S.pets = [k];
   else if (!S.pets.includes(k)) S.pets.push(k);
   S.cur = k;
@@ -996,6 +1020,7 @@ const moveIn = (k) => {
   navigator.storage?.persist?.().catch(() => {});
   close();
   render();
+  if (isNew && !S.path.asked) askLevel();
   toast(`${pet()} lives here now`);
 };
 /* ---------- First time on a phone ---------- */
@@ -1008,7 +1033,7 @@ const welcome = () => {
     return;
   }
   open(
-    `<h1>Grown-ups: who lives on this phone?</h1>${faces('adopt', '')}<p class="note">The others can come as friends later. You can change this in Grown-ups.</p><button class="go alt" data-a="restore">I have a backup code</button>`,
+    `<h1>Grown-ups: who lives on this phone?</h1>${faces('adopt', '')}<p class="note">The others can come as friends later. You can change this later: tap the gear at the top.</p><button class="go alt" data-a="restore">I have a backup code</button>`,
   );
 };
 let N = null;
@@ -1063,6 +1088,18 @@ const VIEW = {
 };
 let shown = '',
   wall = '';
+/* On the map the top row slides away as she scrolls on, and comes back as soon as she scrolls up. */
+let scrolled = 0;
+$('view').addEventListener(
+  'scroll',
+  ({ target: v }) => {
+    const y = clamp(v.scrollTop, 0, v.scrollHeight - v.clientHeight); // an iPhone bounces past both ends
+    if (Math.abs(y - scrolled) < 8) return;
+    $('head').classList.toggle('tucked', onMap() && y > scrolled && y > 60);
+    scrolled = y;
+  },
+  { passive: true },
+);
 /* Leaves a part of the page alone when nothing in it changed, so that its pictures do not blink. */
 const filled = {};
 const fill = (id, html) => {
@@ -1083,7 +1120,7 @@ const render = () => {
   ]
     .join(' ')
     .trim();
-  $('ui').className = see ? 'see' : '';
+  $('ui').className = see ? 'see' : onMap() ? 'map' : '';
   if (inside)
     World.room({
       place,
@@ -1108,7 +1145,7 @@ const render = () => {
   fill(
     'head',
     kid
-      ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div><div style="display:flex;gap:8px"><button class="pill round" data-a="friends" aria-label="Friends">${ICON['red-paw']}</button><button class="pill" data-a="pin" style="padding-left:14px" ${updateReady() ? 'aria-label="Grown-ups, a new version is ready"' : ''}>Grown-ups${updateReady() ? '<i class="dot"></i>' : ''}</button></div></div>`
+      ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div>${onMap() ? trailButton() : ''}<div style="display:flex;gap:8px">${see ? `<button class="pill round" data-a="friends" aria-label="Friends">${ICON['red-paw']}</button>` : ''}<button class="pill round" data-a="pin" aria-label="Grown-ups${updateReady() ? ', a new version is ready' : ''}">${ICON.gear}${updateReady() ? '<i class="dot"></i>' : ''}</button></div></div>`
       : `<div class="bar"><b>Parent side</b><button class="pill" data-a="kid">Back to ${pet()}</button></div>`,
   );
   v.innerHTML = (kid || tab === 'phone' || !updateReady() ? '' : newVersion()) + VIEW[tab]();
@@ -1116,6 +1153,8 @@ const render = () => {
   if (slid) v.querySelector('.things')?.scrollTo(slid, 0);
   if (shown !== id && kid && tab === 'desk')
     v.querySelector('.here, .next')?.scrollIntoView({ block: 'center' });
+  if (shown !== id) $('head').classList.remove('tucked');
+  scrolled = v.scrollTop;
   shown = id;
   const n = stamped() ? 0 : 1;
   $('tabs').style.gridTemplateColumns = `repeat(${kid && S.mkt === 'off' ? 3 : 4},1fr)`;
@@ -1231,7 +1270,7 @@ const A = {
     lesson(+i);
   },
   extras,
-  habits,
+  trail,
   map() {
     cave = null;
     render();
@@ -1250,18 +1289,6 @@ const A = {
   earned() {
     close();
     cheer();
-  },
-  tell(i) {
-    const h = hab(i);
-    if (h)
-      open(
-        mid(
-          big(h.ic),
-          `<h1>${esc(h.name)}</h1>`,
-          coins(h.pts),
-          p('Show a grown-up. They can give it to you.'),
-        ) + `<button class="go" data-a="pin">I'm a grown-up</button>${back}`,
-      );
   },
   pin() {
     pin = first = '';
@@ -1432,7 +1459,7 @@ const A = {
     else S.tasks.push({ ...D, id: S.nid++ });
     D = null;
     render();
-    toast('It waits above her map');
+    toast('It waits on her map');
   },
   addday() {
     if (stamped() || S.trail >= 6) return;
@@ -1533,7 +1560,7 @@ const A = {
     if (!Object.hasOwn(PETS, k)) return;
     if (!S.picked || S.pets.includes(k)) return moveIn(k);
     open(
-      `<div class="mid"><img class="face" src="${World.FACE[k + 1]}" alt=""><h1>${PETS[k].n} moves in?</h1></div>${p(`${pet()} stays too. She can switch between them with the paw button.`)}<button class="go" data-a="movein:${k}">Yes</button>${back}`,
+      `<div class="mid"><img class="face" src="${World.FACE[k + 1]}" alt=""><h1>${PETS[k].n} moves in?</h1></div>${p(`${pet()} stays too. She can switch between them with the paw button at home.`)}<button class="go" data-a="movein:${k}">Yes</button>${back}`,
     );
   },
   movein(k) {
