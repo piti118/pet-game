@@ -122,6 +122,7 @@ let who = 'kid',
   chest = null, // treasure she hasn't put away yet
   quiz = null, // a parent's answers about her level
   resetting = false,
+  isSetup = false, // choosing the first PIN, right after the pet moved in
   updating = false,
   updateNote = ''; // what the last check for updates found
 const has = (k) => S.own.includes(k) || S.decor.own.includes(k),
@@ -1028,7 +1029,7 @@ const keys = (press, rub) =>
   `<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-a="${press}:${n}">${n}</button>`).join('')}<span></span><button data-a="${press}:0">0</button><button data-a="${rub}" aria-label="Delete">←</button></div>`;
 const pad = () =>
   open(
-    `<div class="mid"><h1>${asking() ? 'For grown-ups' : first ? 'Same numbers again' : resetting ? 'Choose 4 new numbers' : 'Choose 4 numbers'}</h1></div>${asking() ? '' : p('Only grown-ups should know them.')}<div class="pin" aria-label="${pin.length} of 4">${[0, 1, 2, 3].map((i) => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>${keys('key', 'rub')}${asking() ? '<button class="go alt" data-a="forgot">Forgot the PIN?</button>' : ''}${back}`,
+    `<div class="mid"><h1>${asking() ? 'For grown-ups' : first ? 'Same numbers again' : resetting ? 'Choose 4 new numbers' : isSetup ? 'Grown-ups: choose 4 numbers' : 'Choose 4 numbers'}</h1></div>${asking() ? '' : p(isSetup ? 'They open the parent side, where you set her play time.' : 'Only grown-ups should know them.')}<div class="pin" aria-label="${pin.length} of 4">${[0, 1, 2, 3].map((i) => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>${keys('key', 'rub')}${asking() ? '<button class="go alt" data-a="forgot">Forgot the PIN?</button>' : ''}${back}`,
   );
 const key = (n) => {
   if (pin.length > 3) return;
@@ -1233,11 +1234,13 @@ const earlier = () =>
       )
       .join('')}${back}`,
   );
-/* Asked once, on a new phone. Until it is answered she starts in the middle, and Grown-ups opens on it. */
-const askLevel = () =>
-  open(
-    `${mid(big('map'), '<h1>Grown-ups: where should she start?</h1>', p('Three quick questions set her math level. You can change it later.'))}<button class="go" data-a="pin">Answer 3 questions</button><button class="go alt" data-a="close">Later</button>`,
-  );
+/* On a new phone the PIN comes before she plays, or she would be the first to tap the gear and choose it. It opens
+   the parent side, which begins with her level. */
+const askPin = () => {
+  pin = first = '';
+  isSetup = true;
+  pad();
+};
 const moveIn = (k) => {
   const isNew = !S.picked;
   if (!S.picked) S.pets = [k];
@@ -1248,7 +1251,7 @@ const moveIn = (k) => {
   navigator.storage?.persist?.().catch(() => {});
   close();
   render();
-  if (isNew && !S.path.asked) askLevel();
+  if (isNew && !S.pin) askPin();
   toast(`${pet()} lives here now`);
 };
 /* ---------- First time on a phone ---------- */
@@ -1541,6 +1544,7 @@ const A = {
   chest: showTreasure,
   onward,
   pin() {
+    isSetup = false;
     pin = first = '';
     resetting = false;
     pad();

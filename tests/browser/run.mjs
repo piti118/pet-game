@@ -118,8 +118,8 @@ const scenarios = {
     let S = await g.saved();
     assert.deepEqual([S.pets, S.cur, S.picked], [['kumo'], 'kumo', true]);
     assert.notEqual(S.friend, 'kumo');
-    await g.shot('ask-level');
-    await g.page.click('#sheet [data-a="pin"]');
+    assert.match(await g.page.textContent('#sheet'), /Grown-ups: choose 4 numbers/);
+    await g.shot('first-pin');
     await g.pin('12341234');
     assert.ok(
       await g.page.locator('[data-a="questions"]').isVisible(),
