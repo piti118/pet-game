@@ -86,4 +86,31 @@ const TREATS = {
   },
 };
 
-export { MIX, SHINY, TOPS, TREATS };
+/* The pretend money of the play market, and the hat of who pays with it. */
+const LEAF = (p) => {
+  const s = new T.Shape();
+  s.moveTo(0, -0.8);
+  s.bezierCurveTo(-0.85, -0.45, -0.8, 0.45, 0, 1);
+  s.bezierCurveTo(0.8, 0.45, 0.85, -0.45, 0, -0.8);
+  p.solid(0x6cc25a, s, 0.2, [0, 0, -0.1]);
+  const vein = (points, r) => p.pipe(0xd5f2b4, points, r);
+  const stem = [
+    [0.12, -1.12, 0],
+    [0, -0.78, 0.1],
+    [0, 0, 0.13],
+    [0, 0.72, 0.1],
+  ];
+  vein(stem, 0.055);
+  for (const y of [-0.4, 0.02])
+    for (const side of [-1, 1])
+      vein(
+        [
+          [0, y, 0.12],
+          [side * 0.2, y + 0.16, 0.13],
+          [side * 0.36, y + 0.36, 0.11],
+        ],
+        0.04,
+      );
+};
+
+export { LEAF, MIX, SHINY, TOPS, TREATS };
