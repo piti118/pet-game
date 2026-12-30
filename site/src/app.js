@@ -47,11 +47,15 @@ import {
   PUZZLES_IN_ROOM,
   REPLAY_PAY,
   STOPS,
+  besideHer,
   canPlayRoom,
   finishRoom,
   isOpen,
+  landOf,
   move,
   nextRoom,
+  practice,
+  reached,
   startAt,
 } from './journey.js';
 import { Money } from './money.js';
@@ -103,9 +107,15 @@ let who = 'kid',
   resetting = false,
   updating = false,
   updateNote = ''; // what the last check for updates found
-const levelIn = (pack) => S.levels[pack] || 1,
-  titleOf = (t) => esc((t.lv ? levelName(t.pack, t.lv) : getPack(t.pack)?.title) || 'Lesson'),
-  isPuzzles = (t) => !!getPack(t.pack)?.stage;
+/* A lesson that moves along with her on the map. It is saved as the first pack at "the level that fits her", which is
+   what lessons from before the map are, so those follow her too. */
+const FOLLOW = { pack: BASIC, lv: 0 };
+const follows = (t) => t.pack === BASIC && !t.lv,
+  herStage = () => landOf(S.path.at).stage;
+const levelIn = (pack) => Math.max(S.levels[pack] || 1, reached(S.path, pack)),
+  titleOf = (t) => (follows(t) ? 'Practice' : packTitle(t)),
+  packTitle = (t) => esc((t.lv ? levelName(t.pack, t.lv) : getPack(t.pack)?.title) || 'Lesson'),
+  stageOf = (t) => (follows(t) ? herStage() : getPack(t.pack)?.stage);
 const has = (k) => S.own.includes(k) || S.decor.own.includes(k),
   isDecor = (k) => Object.hasOwn(DECOR, k),
   titled = (k) => (isDecor(k) ? DECOR[k].name : nameOf(k)),
@@ -444,7 +454,7 @@ const onMap = () => who === 'kid' && tab === 'desk' && !cave;
 const desk = () => (cave ? caveView(S.path, cave, face()) : mapView(S.path, face()) + extrasButton());
 const extras = () =>
   open(
-    `<h1>Extra lessons</h1>${S.tasks.map((t) => `<button class="job ${t.done ? 'done' : ''}" data-a="lesson:${t.id}" ${canPlay(t) ? '' : 'disabled'}>${ICON.math}<span><b>${titleOf(t)}</b>${!canPlay(t) ? 'Not on this phone' : t.done ? 'Done! Play it again' : t.i ? `${t.n - t.i} more to do` : `${t.n} ${isPuzzles(t) ? `puzzles, ${esc(getPack(t.pack).stage)}` : 'treats to make'}`}</span>${coins(t.done ? REPLAY_PAY : t.pts)}</button>`).join('')}${back}`,
+    `<h1>Extra lessons</h1>${S.tasks.map((t) => `<button class="job ${t.done ? 'done' : ''}" data-a="lesson:${t.id}" ${canPlay(t) ? '' : 'disabled'}>${ICON.math}<span><b>${titleOf(t)}</b>${!canPlay(t) ? 'Not on this phone' : t.done ? 'Done! Play it again' : t.i ? `${t.n - t.i} more to do` : `${t.n} ${stageOf(t) ? `puzzles, ${esc(stageOf(t))}` : 'treats to make'}`}</span>${coins(t.done ? REPLAY_PAY : t.pts)}</button>`).join('')}${back}`,
   );
 const startMath = (t, more) =>
   play('math', {
@@ -453,9 +463,9 @@ const startMath = (t, more) =>
     stars: t.stars,
     lv: t.lv,
     auto: levelIn(t.pack),
-    levels: getPack(t.pack).levels,
-    mix: getPack(t.pack).mix,
-    aloud: getPack(t.pack).aloud,
+    levels: follows(t) ? practice(S.path) : getPack(t.pack).levels,
+    mix: follows(t) || getPack(t.pack).mix,
+    aloud: getPack(follows(t) ? S.path.at : t.pack).aloud,
     met: [...S.met],
     ...more,
   });
@@ -976,6 +986,7 @@ const habit = () =>
     `<h1>${B.id ? 'Edit habit' : 'New habit'}</h1><div class="f"><label for="hname">What did she do?</label><input id="hname" maxlength="30" value="${esc(B.name)}" placeholder="Fed the cat" autocomplete="off"></div><div class="chips ic">${PICS.map((k) => `<button data-a="hic:${k}" aria-label="${k} picture" aria-pressed="${B.ic === k}">${ICON[k]}</button>`).join('')}</div><div style="display:grid;justify-content:center">${step('hp', Money.face(B.pts))}</div><button class="go" data-a="hsave">Save</button><div class="row">${B.id ? '<button class="go alt" data-a="hdel">Remove</button>' : ''}${back}</div>`,
   );
 const lessonName = (t) => {
+  if (follows(t)) return `Follows her map, ${herStage()} now`;
   const pack = getPack(t.pack);
   if (!pack) return 'Not on this phone';
   return esc(
@@ -992,26 +1003,36 @@ const STAGE_NOTE = {
   '2A': 'Start of grade 2. Place value, the number line and bigger sums.',
   '2B': 'Towards the middle of grade 2. Taking away, secret numbers and harder logic.',
 };
+/* A lesson a parent fixed stays as it is. They are told when she is somewhere else by now. */
+const misfit = (t) => {
+  const beside = follows(t) || !canPlay(t) ? 0 : besideHer(S.path, stageOf(t));
+  return beside ? `<em>${beside < 0 ? 'Easier' : 'Harder'} than where she is now, ${herStage()}</em>` : '';
+};
 const lessons = () => {
   if (quiz) return questions(quiz);
   if (D) return draft();
-  return `<div class="page">${journeyView(S.path, Money.text)}<h2>7-day trail: day ${S.trail}</h2><p class="note">One room or lesson adds the day. Did she do it on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}<h2>Extra lessons</h2><p class="note">For anything you want her to practise besides the map. They wait behind the button in the corner of her map.</p>${S.tasks.map((t) => `<div class="job ${t.done ? 'done' : ''}">${ICON.math}<span><b>${lessonName(t)}</b>${t.n} questions, ${t.rep ? 'every day' : 'today only'}${t.done ? '. Done' : ''}</span>${coins(t.pts)}<div class="row"><button class="go alt" data-a="draft:${t.id}" ${canPlay(t) ? '' : 'disabled'}>Edit</button><button class="go alt" data-a="del:${t.id}">Remove</button></div></div>`).join('')}<button class="go alt" data-a="draft:0">Add an extra lesson</button></div>`;
+  return `<div class="page">${journeyView(S.path, Money.text)}<h2>7-day trail: day ${S.trail}</h2><p class="note">One room or lesson adds the day. Did she do it on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}<h2>Extra lessons</h2><p class="note">For anything you want her to practise besides the map. They wait behind the button in the corner of her map.</p>${S.tasks.map((t) => `<div class="job ${t.done ? 'done' : ''}">${ICON.math}<span><b>${lessonName(t)}</b>${t.n} questions, ${t.rep ? 'every day' : 'today only'}${t.done ? '. Done' : ''}${misfit(t)}</span>${coins(t.pts)}<div class="row"><button class="go alt" data-a="draft:${t.id}" ${canPlay(t) ? '' : 'disabled'}>Edit</button><button class="go alt" data-a="del:${t.id}">Remove</button></div>${misfit(t) ? `<div class="row"><button class="go alt" data-a="follow:${t.id}">Make it follow her map</button></div>` : ''}</div>`).join('')}<button class="go alt" data-a="draft:0">Add an extra lesson</button></div>`;
 };
 const draft = () => {
   const d = D;
   const pack = getPack(d.pack);
   const chip = (action, on, text) => `<button data-a="${action}" aria-pressed="${on}">${esc(text)}</button>`;
   const topics = allPacks().filter((p) => p.stage === pack.stage);
-  return `<div class="page"><h1>${d.id ? 'Edit extra lesson' : 'Add an extra lesson'}</h1><div class="f"><h2>Level</h2><div class="chips">${stages()
-    .map((s) => chip(`stage:${s}`, s === pack.stage, s || 'First steps'))
-    .join('')}</div><p class="note">${STAGE_NOTE[pack.stage] || ''}</p></div>${
+  const follow = follows(d);
+  const kinds =
+    pack === getPack(BASIC) ? pack.levels.map((_, i) => i + 1) : [0, ...pack.levels.map((_, i) => i + 1)];
+  return `<div class="page"><h1>${d.id ? 'Edit extra lesson' : 'Add an extra lesson'}</h1><div class="f"><h2>Level</h2><div class="chips">${chip('fit', follow, 'Follow her map')}${stages()
+    .map((s) => chip(`stage:${s}`, !follow && s === pack.stage, s || 'First steps'))
+    .join(
+      '',
+    )}</div><p class="note">${follow ? `Puzzles like her latest rooms. She is at ${herStage()} now, and it moves along with her.` : `${STAGE_NOTE[pack.stage] || ''}${pack.stage === herStage() ? ' She is here now.' : ''}`}</p></div>${
     topics.length > 1
       ? `<div class="f"><h2>Topic</h2><div class="chips">${topics.map((p) => chip(`lv:${p.id}:0`, p === pack, p.title)).join('')}</div><p class="note">${esc(pack.about)}</p></div>`
       : ''
   }${
-    pack.mix
+    follow || pack.mix
       ? ''
-      : `<div class="f"><h2>Which kind?</h2><div class="chips">${[{}, ...pack.levels].map((_, i) => chip(`lv:${pack.id}:${i}`, d.lv === i, levelName(pack.id, i))).join('')}</div><p class="note">${d.lv ? 'The game makes new questions each time and checks the answers.' : `Gets harder or easier by itself. She is at: ${esc(levelName(d.pack, levelIn(d.pack)).toLowerCase())}.`}</p></div>`
+      : `<div class="f"><h2>Which kind?</h2><div class="chips">${kinds.map((i) => chip(`lv:${pack.id}:${i}`, d.lv === i, levelName(pack.id, i))).join('')}</div><p class="note">${d.lv ? 'The game makes new questions each time and checks the answers.' : `Gets harder or easier by itself. She is at: ${esc(levelName(d.pack, levelIn(d.pack)).toLowerCase())}.`}</p></div>`
   }<button class="go alt" data-a="try">Try one yourself</button><div class="f"><h2>How many questions?</h2><div class="chips">${[3, 5, 10].map((n) => `<button data-a="num:${n}" aria-pressed="${d.n === n}">${n}</button>`).join('')}</div></div><div class="f"><h2>She earns</h2>${step('pts', Money.face(d.pts))}<p class="note">A normal day of food, soap and light costs about ${Money.text(dayCost())}.</p></div><div class="f"><h2>When?</h2><div class="chips"><button data-a="rep:0" aria-pressed="${!d.rep}">Today only</button><button data-a="rep:1" aria-pressed="${d.rep}">Every day</button></div></div><button class="go" data-a="save">${d.id ? 'Save' : 'Add it'}</button><button class="go alt" data-a="drop">Back</button></div>`;
 };
 /* Three bites, a bath and the light. */
@@ -1505,7 +1526,7 @@ const A = {
   },
   draft(i) {
     D = {
-      ...(task(i) || { id: 0, pack: BASIC, lv: 0, n: 5, pts: 10, rep: true, done: false, i: 0, stars: 0 }),
+      ...(task(i) || { id: 0, ...FOLLOW, n: 5, pts: 10, rep: true, done: false, i: 0, stars: 0 }),
     };
     render();
   },
@@ -1520,8 +1541,19 @@ const A = {
     render();
   },
   stage(s) {
-    if (getPack(D.pack).stage === s) return;
-    A.lv(allPacks().find((pack) => pack.stage === s).id, 0);
+    if (!follows(D) && getPack(D.pack).stage === s) return;
+    const { id } = allPacks().find((pack) => pack.stage === s);
+    A.lv(id, id === BASIC ? 1 : 0);
+  },
+  fit() {
+    A.lv(FOLLOW.pack, FOLLOW.lv);
+  },
+  follow(i) {
+    const t = task(i);
+    if (!t) return;
+    Object.assign(t, FOLLOW, t.done ? {} : { i: 0, stars: 0 });
+    render();
+    toast('It follows her map now');
   },
   try: tryOut,
   num(n) {

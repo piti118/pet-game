@@ -113,6 +113,31 @@ const isDone = (path, stop) => roomsOf(path, stop).every((room) => starsOf(path,
 export const doneIn = (path, stop) => roomsOf(path, stop).filter((room) => starsOf(path, stop, room)).length;
 /** The door that is next for her, or undefined when every room of the cave is done. */
 export const nextRoom = (path, stop) => roomsOf(path, stop).find((room) => !starsOf(path, stop, room));
+const PRACTICE = 6;
+const FIRST_ROOMS = 3;
+/** Levels to practise that fit where she is: her latest rooms and the next one, all from the land she is in.
+    In a new cave that is its first rooms. */
+export const practice = (path) => {
+  const { stops } = landOf(path.at);
+  const behind = stops.slice(0, stops.indexOf(path.at)).filter((stop) => !path.easy.includes(stop));
+  const { levels } = getPack(path.at);
+  if (isGate(path.at))
+    return (behind.length ? behind.flatMap((stop) => getPack(stop).levels) : levels).slice(-PRACTICE);
+  const next = nextRoom(path, path.at) || levels.length;
+  const here = levels.slice(0, Math.max(next, FIRST_ROOMS));
+  return [...behind.flatMap((stop) => getPack(stop).levels), ...here].slice(-PRACTICE);
+};
+/** The level a topic starts at: the hardest room of it that she did well. */
+export const reached = (path, stop) =>
+  Math.max(
+    1,
+    starsIn(path, stop).findLastIndex((n, room) => room && n > 1),
+  );
+/** Is a pack easier (below 0) or harder (above 0) than the land she is in? First steps count as the first land. */
+export const besideHer = (path, stage) => {
+  const at = LANDS.findIndex((land) => land.stage === stage);
+  return Math.sign(Math.max(0, at) - LANDS.indexOf(landOf(path.at)));
+};
 /** One path: everything up to where she is, and any cave she has been in before. */
 export const isOpen = (path, stop) =>
   STOPS.indexOf(stop) <= STOPS.indexOf(path.at) || starsIn(path, stop).some(Boolean);
