@@ -25,6 +25,19 @@ sun.shadow.mapSize.set(384, 384);
 sun.shadow.normalBias = 0.05;
 Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4.5, bottom: -4.5, near: 1, far: 18 });
 S.add(hemi, sun);
+/** Draw something in plain daylight, whatever the time is: a picture for the shop is kept. */
+const inDaylight = (draw) => {
+  const kept = [hemi, sun].map((l) => [l, l.color.clone(), l.intensity]);
+  hemi.color.set(0xffffff);
+  sun.color.set(0xffeed6);
+  hemi.intensity = LIGHT.sky;
+  sun.intensity = LIGHT.sun;
+  draw();
+  for (const [l, color, intensity] of kept) {
+    l.color.copy(color);
+    l.intensity = intensity;
+  }
+};
 const lin = (c) => new T.Color(c).convertSRGBToLinear(),
   mat = (c, { look, ...o } = {}) => {
     const m = new T.MeshStandardMaterial({ color: lin(c), roughness: 0.8, ...o });
@@ -84,4 +97,5 @@ export {
   LIGHT,
   hemi,
   sun,
+  inDaylight,
 };

@@ -52,6 +52,7 @@ import {
   stow,
   whereIs,
 } from './decor.js';
+import { hourName, partOfDay, timeInWords } from './daytime.js';
 import { $, clamp, esc } from './dom.js';
 import { BASIC, allPacks, canPlay, getPack, levelName, stages } from './exercises.js';
 import { install, isInstalled, isPhone, onInstallable } from './install.js';
@@ -77,6 +78,7 @@ import { caveBeside, journeyView, mark, newAnswers, planFor, questions, stopName
 import { KEY, createStorage, fromCode, toCode } from './storage.js';
 import { justUpdated, offlineReady, updateNow, updateReady } from './updates.js';
 import { versionName } from './version.js';
+import { paintClock } from './world/clockface.js';
 import { World } from './world/index.js';
 
 /* ---------- The save ---------- */
@@ -194,7 +196,27 @@ const home = () =>
   `<button class="obj" data-spot="lamp" data-a="use:lamp" aria-label="Electricity, ${S.stock.power} days left"><span class="tag">Light<em class="${S.stock.power ? '' : 'zero'}">${S.stock.power}</em></span></button>
 <button class="obj" data-spot="play" data-a="place:play" aria-label="Playroom"><span class="tag">Playroom</span></button>
 ${obj('brush', 'Scratch', S.need.brush, null)}${obj('fridge', 'Food', S.need.eat, meals())}${obj('chest', 'Toys', S.need.play, null)}
+<button class="obj" data-spot="clock" data-a="clock" aria-label="Clock"></button>
 <div id="say2">${talk()}</div>${obj('tub', 'Bath', S.need.wash, S.stock.soap + S.stock.rain)}${obj('bed', 'Nap', S.need.sleep, null)}`;
+/* The clock from the wall, big, with the minutes around it and the time in words. */
+let told = -1; // the minute it shows
+const tellTime = () => {
+  const dial = $('dial'),
+    date = new Date();
+  if (!dial || told === date.getMinutes()) return;
+  told = date.getMinutes();
+  paintClock(dial, date, { minutes: true });
+  $('told').innerHTML =
+    `<div class="told" aria-hidden="true"><b>${hourName(date)}</b>:<b>${String(told).padStart(2, '0')}</b></div><h1>${timeInWords(date)}</h1>${p(partOfDay(date))}`;
+};
+const wallClock = () => {
+  World.tap();
+  open(
+    `${mid('<canvas id="dial" width="640" height="640" aria-hidden="true"></canvas>', '<div id="told" role="status"></div>')}${back}`,
+  );
+  told = -1;
+  tellTime();
+};
 /* ---------- Playroom: the 3D room is World's, the buttons over it are here ---------- */
 const PAPERS = () => ['plain', ...HOME_PAPERS.filter((k) => S.own.includes(k)), ...ownDecor('paper')],
   CARPETS = () => ['plain', ...ownDecor('carpet')],
@@ -947,17 +969,18 @@ const trailRoom = () => {
 };
 const inBed = () =>
   `<div class="inbed"><div><h1>${pet()} is asleep</h1><p>See you in the morning!</p></div>${stamped() || S.bedtime.ended ? '' : `<button class="go alt" data-a="trailroom">${ICON.map}One room for your trail</button>`}</div>`;
-/* A moon that empties during the day. She can tap it to see how long is left. */
+/* An hourglass with a ring that empties during the day. She can tap it to see how long is left. It is not a moon,
+   because the moon in the window means that it is night. */
 const moonButton = () => {
   const left = minutesLeft(S.bedtime);
   if (left === Infinity) return '';
   const part = Math.min(100, Math.round((left / S.bedtime.daily) * 100));
-  return `<button class="pill round moon ${nearBed() ? 'near' : ''}" data-a="moon" style="--v:${part}%" aria-label="Bedtime in ${minutes(left)}">${ICON.moon}</button>`;
+  return `<button class="pill round moon ${nearBed() ? 'near' : ''}" data-a="moon" style="--v:${part}%" aria-label="${minutes(left)} of play left">${ICON.hourglass}</button>`;
 };
 const moon = () => {
   const left = minutesLeft(S.bedtime);
   open(
-    `${mid(big('moon'), `<h1>${minutes(left)} until bedtime</h1>`, p(`Then ${pet()} sleeps until morning. Math uses only half as much.`))}${back}`,
+    `${mid(big('hourglass'), `<h1>${minutes(left)} of play left</h1>`, p(`Then ${pet()} sleeps until morning. Math uses only half as much.`))}${back}`,
   );
 };
 
@@ -1000,6 +1023,7 @@ const beat = () => {
     ms = Math.min(5e3, t - beatAt); // a phone that was put away skips beats, which isn't play
   beatAt = t;
   if (document.hidden || stale) return;
+  tellTime();
   if (isMorning(S.bedtime, now(S))) {
     clock();
     if (shown === 'bed') wake();
@@ -1519,6 +1543,7 @@ const A = {
   trail,
   trailroom: trailRoom,
   moon,
+  clock: wallClock,
   bedtime() {
     hurry = false;
     bedtime();

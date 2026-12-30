@@ -12,7 +12,20 @@ const FILES = [
   ...['tie', 'party', 'hearts2', 'ears', 'phones', 'cape'],
   ...['plainroom', 'stars', 'unicorn', 'play', 'garden', 'sky'], // rooms
   ...['soap', 'rain', 'power', 'bubbles', 'brush', 'money', 'price', 'gift', 'shop', 'home', 'map'],
-  ...['move', 'bag', 'paper', 'carpet', 'check', 'plus', 'list', 'paw', 'red-paw', 'gear', 'moon'], // signs
+  ...[
+    'move',
+    'bag',
+    'paper',
+    'carpet',
+    'check',
+    'plus',
+    'list',
+    'paw',
+    'red-paw',
+    'gear',
+    'moon',
+    'hourglass',
+  ], // signs
   ...['math', 'read', 'write', 'tidy', 'help', 'shirt', 'bath', 'star', 'teeth'], // lessons and habits
   ...['drop', 'torch', 'bell', 'itch', 'shower', 'towel', 'coin', 'tilt', 'blow', 'bulb', 'sound'], // the games
   ...['tree', 'palm', 'shell', 'mesa', 'dial', 'crystal', 'tower', 'chest', 'chest-open'], // the map

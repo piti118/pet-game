@@ -264,6 +264,33 @@ h2 {
 .tag em.zero {
   background: var(--red);
 }
+/* the clock, opened: the hour is pink and the minutes are blue, on the clock and in the numbers */
+#dial {
+  position: static;
+  height: auto;
+  aspect-ratio: 1;
+  width: min(100%, 46vh, 340px);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 9px #ffa9b9,
+    var(--lift);
+  margin: 9px;
+}
+#told {
+  display: grid;
+  gap: 4px;
+}
+.told {
+  font-size: 44px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.told b {
+  color: #e0406a;
+}
+.told b + b {
+  color: #2f78c8;
+}
 /* lists */
 .page {
   padding: 4px 16px 24px;
@@ -2954,7 +2981,7 @@ img.big {
 }
 
 /* ---------- Bedtime ---------- */
-/* The ring around the moon empties as the day's play is used up. */
+/* The ring around the hourglass empties as the day's play is used up. */
 .moon::before {
   content: '';
   position: absolute;

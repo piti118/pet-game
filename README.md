@@ -35,6 +35,7 @@ npm run preview  # the built game, with the offline copy
 | `site/src/state.js`      | What a save looks like, and how old ones are upgraded                                                           |
 | `site/src/storage.js`    | Keeping the save on the phone, spare copies and backup codes                                                    |
 | `site/src/bedtime.js`    | How long she can play in a day, and when the pet goes to bed. A parent sets it                                  |
+| `site/src/daytime.js`    | The real time: the clock's hands and words, and which sky it is. Drawn by `world/sky.js`, `world/clockface.js`  |
 | `site/src/catalog.js`    | Pets, items, prices and recipes                                                                                 |
 | `site/src/decor.js`      | What stands in the playroom, and what it costs in rooms of math. The toys are in `world/toys.js`                |
 | `site/exercises/`        | Lessons, as [exercise packs](site/exercises/README.md): data, separate from the game                            |
