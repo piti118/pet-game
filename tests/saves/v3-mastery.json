@@ -1,0 +1,237 @@
+{
+  "v": 3,
+  "pts": 155,
+  "stock": {
+    "berry": 4,
+    "rice": 1,
+    "blue": 0,
+    "carrot": 6,
+    "lemon": 2,
+    "broc": 1,
+    "soap": 7,
+    "rain": 3,
+    "power": 9,
+    "bubbles": 2,
+    "treat": 1
+  },
+  "own": ["bow", "horn", "star1", "unicorn", "dress"],
+  "wear": {
+    "head": "horn",
+    "body": "dress"
+  },
+  "room": "unicorn",
+  "goal": "crown",
+  "decor": {
+    "own": ["ball"],
+    "at": {
+      "play": {
+        "f3": "ball"
+      },
+      "garden": {},
+      "sky": {}
+    },
+    "paper": "plain",
+    "carpet": "plain",
+    "cost": "normal"
+  },
+  "need": {
+    "eat": 29.996343055555556,
+    "wash": 49.997742361111115,
+    "play": 44.99687194444444,
+    "sleep": 79.99737666666667,
+    "brush": 59.99825916666667
+  },
+  "seen": 1798642862086,
+  "price": {
+    "berry": 3,
+    "rice": 3,
+    "blue": 3,
+    "carrot": 2,
+    "lemon": 2,
+    "broc": 2,
+    "soap": 5,
+    "rain": 8,
+    "power": 5,
+    "bubbles": 6,
+    "horn": 20,
+    "dress": 35,
+    "unicorn": 50,
+    "tiara": 45,
+    "rwings": 65,
+    "bow": 10,
+    "specs": 12,
+    "scarf": 15,
+    "crown": 25,
+    "stars": 30,
+    "tie": 16,
+    "party": 18,
+    "hearts2": 24,
+    "ears": 28,
+    "phones": 36,
+    "cape": 48
+  },
+  "path": {
+    "at": "puzzle-1c-add",
+    "from": "puzzle-1c-add",
+    "asked": true,
+    "easy": [],
+    "rooms": {
+      "puzzle-1c-add": [0, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]
+    },
+    "owed": {
+      "puzzle-1c-add": [2]
+    },
+    "review": {
+      "puzzle-1c-add/1": {
+        "step": 1,
+        "due": 20820,
+        "misses": 0
+      },
+      "puzzle-1c-add/2": {
+        "step": 0,
+        "due": 20818,
+        "misses": 0
+      }
+    },
+    "check": null,
+    "now": null,
+    "today": {
+      "rooms": 2,
+      "puzzles": 10,
+      "first": 9
+    }
+  },
+  "tasks": [
+    {
+      "id": 1,
+      "pack": "basic-math",
+      "lv": 0,
+      "n": 3,
+      "pts": 10,
+      "rep": true,
+      "done": false,
+      "i": 0,
+      "stars": 0
+    },
+    {
+      "id": 22,
+      "pack": "basic-math",
+      "lv": 5,
+      "n": 10,
+      "pts": 20,
+      "rep": false,
+      "done": true,
+      "i": 10,
+      "stars": 8
+    }
+  ],
+  "habits": [
+    {
+      "id": 2,
+      "name": "Got dressed",
+      "ic": "shirt",
+      "pts": 3,
+      "n": 0
+    },
+    {
+      "id": 3,
+      "name": "Took a bath",
+      "ic": "bath",
+      "pts": 4,
+      "n": 0
+    },
+    {
+      "id": 4,
+      "name": "Brushed teeth",
+      "ic": "teeth",
+      "pts": 2,
+      "n": 0
+    },
+    {
+      "id": 5,
+      "name": "Helped at home",
+      "ic": "help",
+      "pts": 5,
+      "n": 0
+    },
+    {
+      "id": 6,
+      "name": "Tidied up",
+      "ic": "tidy",
+      "pts": 4,
+      "n": 0
+    },
+    {
+      "id": 7,
+      "name": "School homework",
+      "ic": "write",
+      "pts": 6,
+      "n": 0
+    },
+    {
+      "id": 21,
+      "name": "Watered the plants <3",
+      "ic": "help",
+      "pts": 5,
+      "n": 1
+    }
+  ],
+  "paid": [
+    {
+      "why": "Watered the plants <3",
+      "pts": 5,
+      "ic": "help",
+      "id": 21
+    }
+  ],
+  "nid": 23,
+  "levels": {
+    "basic-math": 4
+  },
+  "met": ["corners-add", "basket"],
+  "pets": ["moko", "kumo"],
+  "cur": "kumo",
+  "friend": "nori",
+  "picked": true,
+  "trail": 4,
+  "last": 20817,
+  "lost": 0,
+  "quilt": false,
+  "stampedDay": 20817,
+  "day": 20817,
+  "shift": 0,
+  "pin": "4821",
+  "money": "own",
+  "ownMoney": {
+    "name": "Shells",
+    "sign": "§",
+    "worth": 5,
+    "coins": [5, 10, 50]
+  },
+  "batch": {
+    "r": "pancakes",
+    "n": 3,
+    "cooked": true
+  },
+  "stall": {
+    "r": "pancakes",
+    "day": 20815,
+    "served": 2,
+    "got": 6,
+    "sold": 2,
+    "price": 3,
+    "done": false
+  },
+  "sells": 5,
+  "sell": 2,
+  "good": 1,
+  "ask": "on",
+  "mkt": "after",
+  "stickers": [],
+  "rest": 0,
+  "turn": {
+    "given": 30,
+    "left": 1795513,
+    "math": true
+  }
+}

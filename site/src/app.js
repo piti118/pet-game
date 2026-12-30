@@ -51,18 +51,31 @@ import {
   besideHer,
   canPlayRoom,
   finishRoom,
+  isPractice,
   isOpen,
   landOf,
   move,
   nextRoom,
+  oldPuzzles,
   practice,
   reached,
   roomsOf,
+  taughtIn,
   startAt,
 } from './journey.js';
 import { Money } from './money.js';
 import { RIGHT_NEEDED, REST_MS, WRONG_ALLOWED, newPuzzle, restLeft } from './puzzle.js';
-import { caveBeside, journeyView, mark, newAnswers, planFor, questions, stopName } from './setup.js';
+import {
+  caveBeside,
+  journeyView,
+  mark,
+  newAnswers,
+  planFor,
+  questions,
+  skillsView,
+  stopName,
+} from './setup.js';
+import { reviewed } from './review.js';
 import { KEY, createStorage, fromCode, toCode } from './storage.js';
 import { TURNS, endTurn, isOver, minutesLeft, spend, startTurn } from './turn.js';
 import { justUpdated, offlineReady, updateNow, updateReady } from './updates.js';
@@ -378,7 +391,12 @@ World.on({
     S.path.today.puzzles++;
     if (x.right) S.path.today.first++;
     // The last puzzle counts once the room is finished, so a phone that dies here asks it again.
-    if (room && x.i < PUZZLES_IN_ROOM) S.path.now = { ...room, i: x.i, stars: x.stars };
+    if (x.old) reviewed(S.path.review, x.old, x.right, today());
+    if (room && x.i < PUZZLES_IN_ROOM) {
+      const before = x.i > 1 ? S.path.now?.old || 0 : 0;
+      const old = before + (x.old && !x.right ? 1 : 0);
+      S.path.now = { ...room, i: x.i, stars: x.stars, old };
+    }
     const t = S.tasks.find((t) => t.id === C);
     if (t && !t.done) {
       t.i = x.i;
@@ -519,10 +537,15 @@ const enterRoom = (stop, number) => {
   room = { stop, room: number };
   $('room').innerHTML = caveWall(stop);
   wall = '';
-  startMath(
-    { pack: stop, lv: number, n: PUZZLES_IN_ROOM, i: halfway.i, stars: halfway.stars },
-    { mix: !number, cave: true },
-  );
+  const { levels, practice: harder } = getPack(stop);
+  const task = { pack: stop, n: PUZZLES_IN_ROOM, i: halfway.i, stars: halfway.stars };
+  const more = { mix: !number, cave: true, old: oldPuzzles(S.path, stop, number, today(), halfway.i) };
+  const taught = taughtIn(number);
+  // One step down from a practice room is the room it belongs to.
+  if (isPractice(number))
+    startMath({ ...task, lv: 2 }, { ...more, levels: [levels[taught - 1], harder[taught - 1]] });
+  else startMath({ ...task, lv: number }, more);
+  save();
 };
 const NEWS = {
   ahead: 'So easy for you! A new cave is open.',
@@ -534,7 +557,7 @@ const treasure = ({ stars }) => {
   const { stop, room: number } = room;
   room = null;
   const before = S.path.at;
-  const prize = finishRoom(S.path, stop, number, stars);
+  const prize = finishRoom(S.path, stop, number, stars, { day: today(), old: S.path.now?.old });
   if (prize.moved) cave = null;
   render();
   S.pts += prize.pay;
@@ -1142,7 +1165,7 @@ const misfit = (t) => {
 const lessons = () => {
   if (quiz) return questions(quiz);
   if (D) return draft();
-  return `<div class="page">${journeyView(S.path, Money.text)}<h2>7-day trail: day ${S.trail}</h2><p class="note">One room or lesson adds the day. Did she do it on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}<h2>Extra lessons</h2><p class="note">For anything you want her to practise besides the map. They wait behind the button in the corner of her map.</p>${S.tasks.map((t) => `<div class="job ${t.done ? 'done' : ''}">${ICON.math}<span><b>${lessonName(t)}</b>${t.n} questions, ${t.rep ? 'every day' : 'today only'}${t.done ? '. Done' : ''}${misfit(t)}</span>${coins(t.pts)}<div class="row"><button class="go alt" data-a="draft:${t.id}" ${canPlay(t) ? '' : 'disabled'}>Edit</button><button class="go alt" data-a="del:${t.id}">Remove</button></div>${misfit(t) ? `<div class="row"><button class="go alt" data-a="follow:${t.id}">Make it follow her map</button></div>` : ''}</div>`).join('')}<button class="go alt" data-a="draft:0">Add an extra lesson</button></div>`;
+  return `<div class="page">${journeyView(S.path, Money.text)}${skillsView(S.path)}<h2>7-day trail: day ${S.trail}</h2><p class="note">One room or lesson adds the day. Did she do it on the other phone? Add today here.</p><button class="go alt" data-a="addday" ${stamped() || S.trail >= 6 ? 'disabled' : ''}>Add today</button>${S.lost ? `<button class="go alt" data-a="regain">Bring back the lost trail, ${S.lost} ${S.lost === 1 ? 'day' : 'days'}</button>` : ''}<h2>Extra lessons</h2><p class="note">For anything you want her to practise besides the map. They wait behind the button in the corner of her map.</p>${S.tasks.map((t) => `<div class="job ${t.done ? 'done' : ''}">${ICON.math}<span><b>${lessonName(t)}</b>${t.n} questions, ${t.rep ? 'every day' : 'today only'}${t.done ? '. Done' : ''}${misfit(t)}</span>${coins(t.pts)}<div class="row"><button class="go alt" data-a="draft:${t.id}" ${canPlay(t) ? '' : 'disabled'}>Edit</button><button class="go alt" data-a="del:${t.id}">Remove</button></div>${misfit(t) ? `<div class="row"><button class="go alt" data-a="follow:${t.id}">Make it follow her map</button></div>` : ''}</div>`).join('')}<button class="go alt" data-a="draft:0">Add an extra lesson</button></div>`;
 };
 const draft = () => {
   const d = D;

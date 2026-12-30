@@ -48,5 +48,48 @@
       "clues": ["more", "less", "tens", "ones", "up", "down"],
       "count": 3
     }
+  ],
+  "practice": [
+    {
+      "name": "Three in a row",
+      "type": "lineup",
+      "friends": 3
+    },
+    {
+      "name": "Berry walk",
+      "type": "path",
+      "rule": "visit",
+      "size": 4,
+      "steps": [8, 12]
+    },
+    {
+      "name": "Mystery number",
+      "type": "mystery",
+      "numbers": [10, 99],
+      "cards": 8,
+      "clues": ["more", "less", "tens", "ones"],
+      "count": 2
+    },
+    {
+      "name": "Four in a row",
+      "type": "lineup",
+      "friends": 4
+    },
+    {
+      "name": "Sum walk",
+      "type": "path",
+      "rule": "sum",
+      "size": 3,
+      "steps": [4, 8],
+      "numbers": [2, 8]
+    },
+    {
+      "name": "Harder mystery number",
+      "type": "mystery",
+      "numbers": [10, 99],
+      "cards": 9,
+      "clues": ["more", "less", "tens", "ones", "up", "down"],
+      "count": 3
+    }
   ]
 }

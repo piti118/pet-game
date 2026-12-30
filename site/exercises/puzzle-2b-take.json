@@ -64,5 +64,64 @@
       "moves": [3, 5],
       "way": "down"
     }
+  ],
+  "practice": [
+    {
+      "name": "Hop back",
+      "type": "hops",
+      "start": [60, 150],
+      "hops": [1, 10],
+      "moves": [3, 5],
+      "way": "down"
+    },
+    {
+      "name": "How far apart?",
+      "type": "corners",
+      "corners": 3,
+      "op": "take",
+      "numbers": [5, 40],
+      "shown": 1,
+      "extra": 2
+    },
+    {
+      "name": "Hop back too far",
+      "type": "hops",
+      "start": [50, 150],
+      "hops": [1, 10],
+      "moves": [3, 4],
+      "way": "down",
+      "back": true
+    },
+    {
+      "name": "Take away tower",
+      "type": "tower",
+      "rows": 3,
+      "op": "take",
+      "numbers": [5, 45],
+      "shown": 3,
+      "extra": 2
+    },
+    {
+      "name": "Same take away",
+      "type": "equation",
+      "template": "? - _ = ? - _",
+      "numbers": [10, 60],
+      "shown": [50, 120],
+      "extra": 2
+    },
+    {
+      "name": "Digit cards, take away",
+      "type": "equation",
+      "template": "__ - __ = !",
+      "extra": 1
+    },
+    {
+      "name": "Big hops back",
+      "type": "hops",
+      "start": [300, 900],
+      "hops": [1, 10, 100],
+      "moves": [4, 6],
+      "way": "down"
+    }
   ]
 }

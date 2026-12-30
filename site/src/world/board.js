@@ -4,9 +4,11 @@ import { $ } from '../dom.js';
 import { MOST_BLOCKS, RULER, TICKS, clueFits, clueText, hopsReach, neighbours } from '../puzzles/boards.js';
 import { askHelp, freshTurn, miss } from '../puzzles/help.js';
 import { play, usesTiles } from '../puzzles/index.js';
+import { goodParts, showSteps } from '../puzzles/show.js';
 import { broken } from '../puzzles/tiles.js';
 import { ICON } from '../art.js';
 import { PICTURE_VIEW } from './pictures.js';
+import { Guide } from './guide.js';
 import { pop, tone } from './sound.js';
 
 /* b: the question on screen. turn: her tries and help for this torch. on: what the game wants to hear about. */
@@ -19,6 +21,14 @@ const BULB = ICON.bulb;
 const minus = (text) => String(text).replaceAll('-', '−');
 const times = (n, make) => Array.from({ length: n }, (_, i) => make(i)).join('');
 
+/* In an example, `b.light` is the step she is watching: what it lights up, and what is already right. */
+const isLit = (what, value) => (b.light?.[what] === value ? 'lit' : '');
+const partClass = (part) => {
+  if (b.bad.includes(part)) return 'bad';
+  if (b.good.includes(part)) return 'good';
+  return b.light?.parts?.includes(part) ? 'lit' : '';
+};
+
 /* ---------- Tiles ---------- */
 const labelOf = (kind, t) => {
   if (kind === 'lineup') return `<img src="${faces(t.v)}" alt="">`;
@@ -28,19 +38,19 @@ const nameFor = (kind, t) => (kind === 'lineup' ? `Friend ${t.v + 1}` : t.t);
 const tileHtml = (i, slot = null) => {
   const { q } = b;
   const t = q.tiles[i];
-  return `<button class="tile ${b.fresh === i ? 'new' : ''}" data-tile="${i}" ${slot === null ? '' : `data-from="${slot}"`} aria-label="${nameFor(q.kind, t)}">${labelOf(q.kind, t)}</button>`;
+  const note = b.light?.notes?.[i];
+  return `<button class="tile ${b.fresh === i ? 'new' : ''} ${isLit('tile', i)}" data-tile="${i}" ${slot === null ? '' : `data-from="${slot}"`} aria-label="${nameFor(q.kind, t)}">${labelOf(q.kind, t)}${note === undefined ? '' : `<em>${note}</em>`}</button>`;
 };
 const cell = (i) => {
   const c = b.q.cells[i];
-  const bad = b.bad.some((p) => p.cells.includes(i)) ? 'bad' : '';
+  const bad = b.bad.some((p) => p.cells.includes(i)) ? 'bad' : b.light?.cells?.includes(i) ? 'lit' : '';
   if (c.slot === undefined) return `<b class="cell ${bad}">${PICTURE[c.t] || minus(c.t)}</b>`;
   const at = b.state[c.slot];
   return `<span class="slot ${bad}" data-slot="${c.slot}" role="group" aria-label="Place ${c.slot + 1}">${at === null ? '' : tileHtml(at, c.slot)}</span>`;
 };
-const isBad = (part) => (b.bad.includes(part) ? 'bad' : '');
 const TILE_VIEW = {
   grid: ({ size, parts }) =>
-    `<div class="sumgrid" style="--n:${size + 1}">${times(size, (r) => times(size, (c) => cell(r * size + c)) + `<i class="total ${isBad(parts[r])}">${parts[r].total}</i>`)}${times(size, (c) => `<i class="total ${isBad(parts[size + c])}">${parts[size + c].total}</i>`)}</div>`,
+    `<div class="sumgrid" style="--n:${size + 1}">${times(size, (r) => times(size, (c) => cell(r * size + c)) + `<i class="total ${partClass(parts[r])}">${parts[r].total}</i>`)}${times(size, (c) => `<i class="total ${partClass(parts[size + c])}">${parts[size + c].total}</i>`)}</div>`,
   tower: ({ rows }) => {
     let at = 0;
     return `<div class="tower">${times(rows, (r) => `<div>${times(r + 1, () => cell(at++))}</div>`)}</div>`;
@@ -64,7 +74,7 @@ const TILE_VIEW = {
       const [p, r] = [at[i], at[(i + 1) % at.length]];
       return [(p[0] + r[0]) / 2, (p[1] + r[1]) / 2];
     };
-    return `<div class="corners"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${at.map((p) => p.join(' ')).join('L')}Z"/></svg>${cells.map((_, i) => `<div style="${place(at[i])}">${cell(i)}</div>`).join('')}${parts.map((p, i) => `<div style="${place(half(i))}"><i class="total ${isBad(p)}">${op === 'take' ? '↔ ' : ''}${p.total}</i></div>`).join('')}</div>`;
+    return `<div class="corners"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${at.map((p) => p.join(' ')).join('L')}Z"/></svg>${cells.map((_, i) => `<div style="${place(at[i])}">${cell(i)}</div>`).join('')}${parts.map((p, i) => `<div style="${place(half(i))}"><i class="total ${partClass(p)}">${op === 'take' ? '↔ ' : ''}${p.total}</i></div>`).join('')}</div>`;
   },
   equation: ({ tokens }) =>
     `<div class="sentence">${tokens
@@ -81,7 +91,7 @@ const TILE_VIEW = {
   order: ({ cells, to, down }) =>
     `<div class="row">${to === null ? '' : `<b class="flag">${to}</b>`}${cells.map((_, i) => (i ? `<i class="then">${to === null ? (down ? '&gt;' : '&lt;') : '·'}</i>` : '') + cell(i)).join('')}</div>`,
   secret: ({ cells, names, parts }) =>
-    `<div class="lines">${parts.map((p) => `<div class="${isBad(p)}">${p.cells.map((c, i) => (i ? `<i>${p.signs?.[i] < 0 ? '−' : '+'}</i>` : '') + PICTURE[names[c]]).join('')}<i>=</i><b>${p.total}</b></div>`).join('')}</div><div class="row">${cells.map((_, i) => `<span class="named">${PICTURE[names[i]]}<i>=</i>${cell(i)}</span>`).join('')}</div>`,
+    `<div class="lines">${parts.map((p) => `<div class="${partClass(p)}">${p.cells.map((c, i) => (i ? `<i>${p.signs?.[i] < 0 ? '−' : '+'}</i>` : '') + PICTURE[names[c]]).join('')}<i>=</i><b>${p.total}</b></div>`).join('')}</div><div class="row">${cells.map((_, i) => `<span class="named">${PICTURE[names[i]]}<i>=</i>${cell(i)}</span>`).join('')}</div>`,
   lineup: ({ cells, parts }) => {
     const face = (k) => `<img src="${faces(k)}" alt="Friend ${k + 1}">`;
     const says = {
@@ -91,7 +101,7 @@ const TILE_VIEW = {
       next: (p) => `${face(p.a)} is next to ${face(p.b)}`,
       apart: (p) => `${face(p.a)} is not next to ${face(p.b)}`,
     };
-    return `<div class="clues">${parts.map((p) => `<p class="${isBad(p)}">${says[p.rule](p)}</p>`).join('')}</div><div class="row queue"><i>1st</i>${cells.map((_, i) => cell(i)).join('')}</div>`;
+    return `<div class="clues">${parts.map((p) => `<p class="${partClass(p)}">${says[p.rule](p)}</p>`).join('')}</div><div class="row queue"><i>1st</i>${cells.map((_, i) => cell(i)).join('')}</div>`;
   },
 };
 const drawTiles = () => {
@@ -115,7 +125,7 @@ const takeOut = (slot) => change(b.state.map((t, i) => (i === slot ? null : t)))
 
 /* ---------- Boards of their own ---------- */
 const cards = (mark) =>
-  `<div class="cards">${b.q.cards.map((n, i) => `<button data-card="${i}" aria-pressed="${b.state[i]}" class="${mark} ${b.badCard === i ? 'bad' : ''}">${n}</button>`).join('')}</div>`;
+  `<div class="cards">${b.q.cards.map((n, i) => `<button data-card="${i}" aria-pressed="${b.state[i]}" class="${mark} ${b.badCard === i ? 'bad' : ''} ${isLit('card', i)}">${n}</button>`).join('')}</div>`;
 
 const PIECE = ['hundred', 'ten', 'one'];
 /* Room on the line for every stop, with a little to spare. */
@@ -130,8 +140,16 @@ const lineFor = (q, way) => {
 };
 const hand = (angle, length, width, colour) =>
   `<line x1="100" y1="100" x2="${100 + Math.sin(angle) * length}" y2="${100 - Math.cos(angle) * length}" stroke="${colour}" stroke-width="${width}" stroke-linecap="round"/>`;
-const SLIDE = { ribbon: { count: RULER, left: 16, gap: 20.5 }, spot: { count: TICKS, left: 20, gap: 15 } };
+const SLIDE = {
+  ribbon: { count: RULER, left: 16, gap: 20.5, grip: 50 },
+  spot: { count: TICKS, left: 20, gap: 15, grip: 40 },
+};
 const slideX = (kind, n) => SLIDE[kind].left + n * SLIDE[kind].gap;
+const fromSvg = (el, x, y) => {
+  const r = el.getBoundingClientRect();
+  const view = el.viewBox.baseVal;
+  return [r.left + (x / view.width) * r.width, r.top + (y / view.height) * r.height];
+};
 const nudge = (label) =>
   `<div class="nudge"><button data-by="-1" aria-label="${label[0]}">−</button><button data-by="1" aria-label="${label[1]}">+</button></div>`;
 
@@ -145,7 +163,7 @@ const VIEW = {
         .join(' + ') || '<em>?</em>'
     }</div>${cards('pick1')}`,
   mystery: ({ q }) =>
-    `<div class="clues">${q.clues.map((c) => `<p class="${b.badCard !== null && !clueFits(c, q.cards[b.badCard]) ? 'bad' : ''}">${clueText(c)}</p>`).join('')}</div>${cards('cross')}`,
+    `<div class="clues">${q.clues.map((c) => `<p class="${b.badCard !== null && !clueFits(c, q.cards[b.badCard]) ? 'bad' : ''} ${isLit('clue', c)}">${clueText(c)}</p>`).join('')}</div>${cards('cross')}`,
   path: ({ q, state }) => {
     const middle = (i) => `${(i % q.size) * 60 + 30},${Math.floor(i / q.size) * 60 + 30}`;
     const inside = (i) => {
@@ -216,7 +234,7 @@ const VIEW = {
   spot: ({ q, state }) => {
     const x = (n) => slideX('spot', n);
     const label = (i) => `<text x="${x(i)}" y="110">${q.start + i * q.unit}</text>`;
-    const ends = b.clue && q.between ? q.between.map((n) => (n - q.start) / q.unit) : [];
+    const ends = (b.clue || b.demo) && q.between ? q.between.map((n) => (n - q.start) / q.unit) : [];
     return `<svg class="line drag" viewBox="0 0 340 118" data-slide role="img" aria-label="Marker on step ${state} of ${TICKS}"><path class="base" d="M8 78h324"/>${times(TICKS + 1, (i) => `<path d="M${x(i)} ${i % 10 ? (i % 5 ? 72 : 68) : 62}V${i % 10 ? (i % 5 ? 84 : 88) : 94}"/>`)}${[0, 10, 20].map(label).join('')}${ends.map((i) => `<circle class="end" cx="${x(i)}" cy="78" r="7"/>`).join('')}<path class="pointer" d="M${x(state)} 74l-15-26a17 17 0 1 1 30 0z"/><circle cx="${x(state)}" cy="38" r="6" fill="#fff"/></svg>${nudge(['Back', 'On'])}`;
   },
 };
@@ -248,7 +266,7 @@ const SPEAKER = ICON.sound;
 const draw = () => {
   const { q, state, lock, demo } = b;
   $('order').innerHTML = demo
-    ? `<p class="how">${minus(play.how(q))}</p>`
+    ? `<p class="how">${minus(play.how(q))}${b.steps.some((step) => step.say) ? `<b class="step">${minus(b.light?.say || '')}</b>` : ''}</p>`
     : `${voice() ? `<button id="read" aria-label="Read it to me">${SPEAKER}</button>` : ''}<button id="tell" aria-label="Show me how">?</button>`;
   $('work').innerHTML = usesTiles(q.kind) ? drawTiles() : VIEW[q.kind](b);
   $('acts').innerHTML = demo
@@ -276,38 +294,94 @@ const showWrong = () => {
   // Only what she tapped by mistake. What she missed is for her to find.
   if (q.kind === 'mystery' || q.kind === 'gather') b.badCard = state.findIndex((x, i) => x && !q.answer[i]);
 };
-const begin = (q, { demo = false, state = play.start(q), marks = [] } = {}) => {
+const begin = (q, { steps = null, state = play.start(q), marks = [] } = {}) => {
+  Guide.hide();
   b = {
     q,
-    demo,
+    steps, // an example, played by itself
+    demo: !!steps,
     state,
     marks,
     bad: [],
+    good: [],
+    light: null,
     badCard: null,
     fresh: null,
     clue: false,
     rung: false, // this answer was wrong: change it before ringing again
-    lock: demo,
+    lock: !!steps,
   };
-  tellHer(play.ask(q), demo ? play.how(q) : '');
+  tellHer(play.ask(q), steps ? play.how(q) : '');
   draw();
+};
+/* Seconds: to look at a step, and for the hand to get there. The small steps in a row go quicker. */
+const LOOK = 1.6;
+const QUICK_LOOK = 0.35;
+const WALK = 0.5;
+const QUICK_WALK = 0.2;
+const CARRY = 0.55;
+const onBoard = (selector) => document.querySelector(`#work ${selector}`);
+/* Where the hand goes for a step. Clocks and lines are drawings, so there it is a place inside them. */
+const placeOf = ({ touch, state }) => {
+  const { kind } = b.q;
+  if (touch.slide !== undefined)
+    return fromSvg(onBoard('[data-slide]'), slideX(kind, touch.slide), SLIDE[kind].grip);
+  if (touch.clock) {
+    const [part, length] = touch.clock === 'hour' ? [state / 720, 42] : [(state % 60) / 60, 68];
+    const angle = part * Math.PI * 2;
+    return fromSvg(onBoard('[data-clock]'), 100 + Math.sin(angle) * length, 100 - Math.cos(angle) * length);
+  }
+  const [what] = Object.keys(touch);
+  return onBoard(`[data-${what}="${touch[what]}"]`);
+};
+const handTo = (step, then) => {
+  Guide.drop();
+  if (!step.touch) return then();
+  if (!Guide.moves()) return on.after(QUICK_WALK, then);
+  const seconds = step.quick ? QUICK_WALK : WALK;
+  Guide.goTo(placeOf(step), seconds);
+  const mine = b;
+  on.after(seconds, () => {
+    if (b !== mine) return;
+    const { tile, slot } = step.touch;
+    if (tile === undefined) return then();
+    Guide.carry(onBoard(`.tray2 [data-tile="${tile}"]`), onBoard(`[data-slot="${slot}"]`), CARRY);
+    on.after(CARRY, then);
+  });
 };
 /* The game solves one like it, a step at a time, then hands over. */
 const showHow = (sample, after) => {
-  begin(sample, { demo: true });
+  const steps = showSteps(sample);
+  begin(sample, { steps });
   const mine = b;
   mine.next = after;
-  const step = () => {
+  const show = (i) => {
     if (b !== mine) return;
-    if (play.right(sample, b.state)) {
+    const step = steps[i];
+    if (!step) {
+      Guide.hide();
+      b.light = { say: steps.at(-1).say }; // the last words stay up
       b.lock = false;
       draw();
       return;
     }
-    change(play.help(sample, b.state));
-    on.after(1.1, step);
+    // The words come first, unless the hand is about to answer the question that is up.
+    if (step.touch && !step.quick && (steps[i - 1]?.touch || !i)) {
+      b.light = step;
+      draw();
+    }
+    handTo(step, () => {
+      if (b !== mine) return;
+      Guide.drop();
+      b.light = step;
+      if (step.state !== undefined) {
+        b.good = goodParts(sample, step.state);
+        change(step.state);
+      } else draw();
+      on.after(step.quick ? QUICK_LOOK : LOOK, () => show(i + 1));
+    });
   };
-  on.after(1.8, step);
+  on.after(LOOK, () => show(0));
 };
 /* An example with other numbers. Her own work waits for her. */
 const example = () => {
@@ -368,6 +442,7 @@ export const Board = {
   },
   close() {
     b = null;
+    Guide.hide();
     window.speechSynthesis?.cancel();
     $('math').classList.remove('puzzle', 'demo');
   },

@@ -1436,7 +1436,8 @@ let ses = null,
 const Q = { kind: '', n: 0, c: 0, lock: false, helped: false, given: 0, cap: 10, share: [], pile: 0 };
 /* A treat for each question, or in a cave a torch she lights. */
 const progress = () => dots(Array(ses.n).fill(opt.cave ? ICON.torch : ICON.berry), ses.i);
-const level = () => opt.levels[ses.at - 1];
+/* `ses.old` is a puzzle from an earlier room that came back. */
+const level = () => ses.old?.level || opt.levels[ses.at - 1];
 /* In a mix any kind may come next. When the game picks her level, older puzzles come back now and then. */
 const nextLevel = () => {
   const any = (n) => 1 + Math.floor(random() * n);
@@ -1467,6 +1468,10 @@ const newPuzzle = () => {
 const anotherPuzzle = (q) => anotherLike(q, () => nextPuzzle(level()));
 /* She is stuck: one level down, or in a mix something else. At the lowest level she sees an example again. */
 const easierPuzzle = () => {
+  if (ses.old) {
+    ses.old = { ...ses.old, level: ses.old.easier };
+    return { q: newPuzzle().q, showFirst: true };
+  }
   const before = ses.at;
   ses.at = opt.mix ? nextLevel() : max(1, ses.at - 1);
   if (!isPuzzle(level())) ses.at = before;
@@ -1482,6 +1487,7 @@ const askPuzzle = () => {
   Board.ask(q, isNew ? anotherPuzzle(q) : null);
 };
 const ask = () => {
+  ses.old = opt.old?.find(({ i }) => i === ses.i) || null;
   ses.at = nextLevel();
   asked = ses.at;
   if (isPuzzle(level())) return askPuzzle();
@@ -1570,7 +1576,13 @@ const treat = (helped) => {
     }
   }
   ses.i++;
-  cb.order?.({ right: !helped, i: ses.i, stars: ses.stars, lv: opt.mix ? 0 : SAVE.lv });
+  cb.order?.({
+    right: !helped,
+    i: ses.i,
+    stars: ses.stars,
+    lv: opt.mix ? 0 : SAVE.lv,
+    old: ses.old?.skill,
+  });
   if (isPuzzle(level())) progress();
   else draw();
   const word = opt.cave ? 'A torch is lit!' : 'Yum!';

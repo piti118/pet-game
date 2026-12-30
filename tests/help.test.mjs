@@ -9,7 +9,9 @@ import { loadBuiltInPacks } from './packs.mjs';
 loadBuiltInPacks();
 const LEVELS = allPacks()
   .filter((pack) => !pack.mix)
-  .flatMap((pack) => pack.levels.filter(isPuzzle).map((level) => [`${pack.id}: ${level.name}`, level]));
+  .flatMap((pack) =>
+    [...pack.levels, ...pack.practice].filter(isPuzzle).map((level) => [`${pack.id}: ${level.name}`, level]),
+  );
 const PICK = { kind: 'howmany', options: [1, 2, 3], answer: 0 };
 const BUILD = { kind: 'basket', cards: [1, 2, 3], answer: [true, true, false] };
 

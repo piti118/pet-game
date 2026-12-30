@@ -140,7 +140,7 @@ const grid = {
     return build('grid', cells, hidden, parts, extras, random, { size });
   },
   ask: () => 'Each row and column adds up',
-  how: () => 'Rows add up to the side. Columns add up to the bottom',
+  how: () => 'Add along each row. Add down each column',
 };
 
 /* ---------- Tower: each box is made from the two below it ---------- */

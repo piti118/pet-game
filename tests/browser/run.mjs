@@ -608,13 +608,6 @@ const scenarios = {
     return g;
   },
 
-  'puzzles of 1A can be played to the end': () => solveAll('1a', ['count', 'shapes', 'compare']),
-  'puzzles of 1B can be played to the end': () => solveAll('1b', ['add', 'take', 'sort']),
-  'puzzles of 1C can be played to the end': () => solveAll('1c', ['add', 'compare', 'patterns']),
-  'puzzles of 1D can be played to the end': () => solveAll('1d', ['numbers', 'measure', 'solve']),
-  'puzzles of 2A can be played to the end': () => solveAll('2a', ['places', 'compare', 'add']),
-  'puzzles of 2B can be played to the end': () => solveAll('2b', ['take', 'expressions', 'solve']),
-
   async 'a parent finds a puzzle by level and topic, tries it, and she earns for it'() {
     const g = await open(site, played({ stampedDay: today }));
     const before = await g.saved();
@@ -909,6 +902,95 @@ const scenarios = {
     return g;
   },
 
+  async 'mastery: a room with a slip brings practice, an old puzzle comes back, and a parent sees it'() {
+    const done = { 'puzzle-1c-add': [0, 3] };
+    const path = { at: 'puzzle-1c-add', from: 'puzzle-1c-add', asked: true, check: null, rooms: done };
+    const g = await open(site, played({ path, stampedDay: today, last: today }));
+    const roomOf = async (n) => {
+      await g.act('tab:desk');
+      if (await g.page.locator('[data-a="cave:puzzle-1c-add"]').count()) await g.act('cave:puzzle-1c-add');
+      if (n) await g.act(`room:puzzle-1c-add:${n}`);
+    };
+    await roomOf(2);
+    // The first puzzle is from the room she did before, the others from this one.
+    const kinds = [];
+    for (let i = 0; i < 5; i++) {
+      await g.page.waitForFunction(
+        () => document.querySelector('#serve') && !document.querySelector('#hint')?.disabled,
+      );
+      if (await g.page.locator('#math.demo').count()) await g.page.click('#serve');
+      const q = await puzzleOnScreen(g);
+      kinds.push(q.kind);
+      if (i === 1) {
+        await enter(g, { ...q, answer: q.cards.map(() => true) });
+        await g.page.click('#serve');
+        await puzzleOnScreen(g);
+        for (const [card, yes] of q.answer.entries()) if (!yes) await g.page.click(`[data-card="${card}"]`);
+      } else await enter(g, q);
+      await g.page.click('#serve');
+      await g.page.waitForFunction((n) => document.body.dataset.s.endsWith(`order${n}`), i + 1);
+    }
+    assert.deepEqual(kinds, ['corners', 'basket', 'basket', 'basket', 'basket']);
+    await g.page.waitForSelector('[data-a="chest"]');
+    const { path: now } = await g.saved();
+    assert.deepEqual([now.rooms['puzzle-1c-add'], now.owed], [[0, 3, 2], { 'puzzle-1c-add': [2] }]);
+    assert.equal(now.review['puzzle-1c-add/1'].step, 1);
+    await g.act('chest');
+    assert.equal(await g.page.locator('[data-a="onward:puzzle-1c-add:22"]').count(), 1, 'practice is next');
+    await g.act('onward:home');
+    await roomOf(0);
+    await g.shot('mastery-cave');
+    assert.equal(await g.page.locator('[data-a="room:puzzle-1c-add:3"]:disabled').count(), 1);
+    await g.act('room:puzzle-1c-add:22');
+    for (let i = 0; i < 5; i++) await finishPuzzle(g);
+    await g.page.waitForSelector('[data-a="chest"]');
+    await g.act('chest');
+    await g.act('onward:home');
+    await roomOf(0);
+    assert.equal(await g.page.locator('[data-a="room:puzzle-1c-add:3"]:enabled').count(), 1);
+    await g.act('map');
+    await g.act('pin');
+    await g.pin('4821');
+    await g.act('tab:lessons');
+    await g.page.locator('.skills').first().scrollIntoViewIfNeeded();
+    await g.shot('mastery-skills');
+    assert.match(
+      await g.page.textContent('.skills[open]'),
+      /Corner sums\s*Knows it.*Pick to make the total\s*Knows it/s,
+    );
+    return g;
+  },
+
+  async 'an example plays to the end by itself: a hand solves it, then it is her turn'() {
+    const g = await open(site, played());
+    await g.page.evaluate(async () => {
+      const { World } = await import('/src/world/index.js');
+      const { getPack } = await import('/src/exercises.js');
+      globalThis.Board = (await import('/src/world/board.js')).Board;
+      document.getElementById('ui').className = 'off';
+      const { levels } = getPack('puzzle-1c-add');
+      World.play('math', { n: 2, lv: 5, levels, met: [], friend: 'mint', fill: 1 });
+    });
+    await g.page.waitForSelector('#guide .carried');
+    await g.shot('example-carried');
+    await g.page.waitForSelector('#again:enabled', { timeout: 45000 });
+    assert.equal(await g.page.locator('#guide').count(), 0, 'the hand is gone');
+    assert.match(await g.page.textContent('.step'), /^\d+ \+ \d+ = \d+$/);
+    const solved = () => Board.peek().state.every((tile) => tile !== null);
+    assert.ok(await g.page.evaluate(solved));
+    await g.shot('example-done');
+    // Her own is another puzzle, and it is empty.
+    await g.page.click('#serve');
+    assert.equal(await g.page.evaluate(solved), false);
+    await puzzleOnScreen(g);
+    // Someone who asked the phone for less motion gets the same example without the hand.
+    await g.page.emulateMedia({ reducedMotion: 'reduce' });
+    await g.page.click('#tell');
+    await g.page.waitForFunction(() => Board.peek().state.some((tile) => tile !== null));
+    assert.equal(await g.page.locator('#guide').count(), 0);
+    return g;
+  },
+
   async 'a puzzle: tiles can be dragged, and a wrong answer waits for a change'() {
     const g = await open(site, played());
     await startPuzzle(g, 'puzzle-1c-add', 3);
@@ -964,7 +1046,7 @@ const scenarios = {
     };
     const newQuestion = () => g.page.waitForFunction(() => Board.peek().q !== globalThis.missed);
     const demoOver = async () => {
-      await g.page.waitForSelector('#again:enabled', { timeout: 30000 });
+      await g.page.waitForSelector('#again:enabled', { timeout: 60000 });
       const { q } = await peek();
       await g.shot('help-example');
       await g.page.click('#serve');
@@ -1401,7 +1483,9 @@ const startPuzzle = async (g, pack, lv) => {
       const { World } = await import('/src/world/index.js');
       const { getPack } = await import('/src/exercises.js');
       document.getElementById('ui').className = 'off';
-      World.play('math', { n: 2, lv: level, levels: getPack(id).levels, met: [], friend: 'mint', fill: 1 });
+      const { levels, practice } = getPack(id);
+      const all = [...levels, ...practice];
+      World.play('math', { n: 2, lv: level, levels: all, met: [], friend: 'mint', fill: 1 });
     },
     [pack, lv],
   );
@@ -1474,34 +1558,51 @@ const finishPuzzle = async (g) => {
   await g.page.click('#serve');
   assert.match(await g.page.textContent('#say'), /^(?!.*(not|That|Look|Yours|Your|You)\b)/);
 };
-async function solveAll(stage, topics) {
+async function solveAll(stage, topic, part) {
   const g = await open(site, played());
-  for (const topic of topics) {
-    const pack = `puzzle-${stage}-${topic}`;
-    const { levels } = JSON.parse(readFileSync(join(root, `site/exercises/${pack}.json`), 'utf8'));
-    for (const [i, level] of levels.entries()) {
-      const name = `${pack}-${i + 1}`;
-      await startPuzzle(g, pack, i + 1);
-      const q = await puzzleOnScreen(g);
-      const wide = await g.page.evaluate(
-        () =>
-          [...document.querySelectorAll('#math *')].filter((el) => {
-            const box = el.getBoundingClientRect();
-            return box.width && (box.left < -1 || box.right > innerWidth + 1);
-          }).length,
-      );
-      assert.equal(wide, 0, `${name} is wider than the phone`);
-      await enter(g, q);
-      await g.shot(name);
-      await g.page.click('#serve');
-      await g.page
-        .waitForFunction(() => document.body.dataset.s.endsWith('order1'), null, { timeout: 4000 })
-        .catch(() => assert.fail(`${name}, ${level.name}: ${JSON.stringify(q)}`));
-      assert.match(await g.page.textContent('#say'), /Just right/, name);
-    }
+  const pack = `puzzle-${stage}-${topic}`;
+  const file = JSON.parse(readFileSync(join(root, `site/exercises/${pack}.json`), 'utf8'));
+  const first = part === 'practice' ? file.levels.length + 1 : 1;
+  for (const [i, level] of file[part].entries()) {
+    const name = `${pack}-${part}-${i + 1}`;
+    await startPuzzle(g, pack, first + i);
+    const q = await puzzleOnScreen(g);
+    const wide = await g.page.evaluate(
+      () =>
+        [...document.querySelectorAll('#math *')].filter((el) => {
+          const box = el.getBoundingClientRect();
+          return box.width && (box.left < -1 || box.right > innerWidth + 1);
+        }).length,
+    );
+    assert.equal(wide, 0, `${name} is wider than the phone`);
+    await enter(g, q);
+    await g.shot(name);
+    await g.page.click('#serve');
+    await g.page
+      .waitForFunction(() => document.body.dataset.s.endsWith('order1'), null, { timeout: 4000 })
+      .catch(() => assert.fail(`${name}, ${level.name}: ${JSON.stringify(q)}`));
+    assert.match(await g.page.textContent('#say'), /Just right/, name);
   }
   return g;
 }
+
+/* Every level of every cave, each cave on its own so that a few can run side by side. */
+const CAVES = {
+  '1a': ['count', 'shapes', 'compare'],
+  '1b': ['add', 'take', 'sort'],
+  '1c': ['add', 'compare', 'patterns'],
+  '1d': ['numbers', 'measure', 'solve'],
+  '2a': ['places', 'compare', 'add'],
+  '2b': ['take', 'expressions', 'solve'],
+};
+for (const [stage, topics] of Object.entries(CAVES))
+  for (const topic of topics) {
+    scenarios[`puzzles of ${stage}-${topic} can be played to the end`] = () =>
+      solveAll(stage, topic, 'levels');
+    if (stage > '1b')
+      scenarios[`practice of ${stage}-${topic} can be played to the end`] = () =>
+        solveAll(stage, topic, 'practice');
+  }
 
 let failed = 0;
 await Promise.all(

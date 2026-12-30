@@ -58,5 +58,58 @@
       "to": [300, 700],
       "cards": 4
     }
+  ],
+  "practice": [
+    {
+      "name": "Find it on the line",
+      "type": "spot",
+      "start": [10, 90],
+      "unit": 1
+    },
+    {
+      "name": "Closest to",
+      "type": "order",
+      "form": "near",
+      "numbers": [10, 99],
+      "to": [30, 70],
+      "cards": 5
+    },
+    {
+      "name": "Halfway",
+      "type": "spot",
+      "start": [10, 50],
+      "unit": 1,
+      "half": true
+    },
+    {
+      "name": "Bigger sums in order",
+      "type": "order",
+      "form": "mixed",
+      "numbers": [40, 120],
+      "by": [10, 40],
+      "cards": 4
+    },
+    {
+      "name": "Find it past 100",
+      "type": "spot",
+      "start": [2, 18],
+      "unit": 5
+    },
+    {
+      "name": "Move some across",
+      "type": "equation",
+      "template": "? + _ = ? + _",
+      "numbers": [10, 60],
+      "shown": [30, 90],
+      "extra": 2
+    },
+    {
+      "name": "Closest to, past 100",
+      "type": "order",
+      "form": "near",
+      "numbers": [100, 900],
+      "to": [300, 700],
+      "cards": 5
+    }
   ]
 }

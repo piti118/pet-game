@@ -60,5 +60,62 @@
       "cards": 6,
       "take": 3
     }
+  ],
+  "practice": [
+    {
+      "name": "Corner sums",
+      "type": "corners",
+      "corners": 3,
+      "numbers": [3, 12],
+      "shown": 0,
+      "extra": 2
+    },
+    {
+      "name": "Pick to make the total",
+      "type": "basket",
+      "numbers": [5, 25],
+      "cards": 6,
+      "take": 2
+    },
+    {
+      "name": "Sum grid",
+      "type": "grid",
+      "size": 2,
+      "numbers": [3, 15],
+      "shown": 1,
+      "extra": 1
+    },
+    {
+      "name": "Hop by tens and ones",
+      "type": "hops",
+      "start": [8, 89],
+      "hops": [1, 10],
+      "moves": [3, 5],
+      "way": "up"
+    },
+    {
+      "name": "Number tower",
+      "type": "tower",
+      "rows": 3,
+      "numbers": [2, 12],
+      "shown": 3,
+      "extra": 1
+    },
+    {
+      "name": "Hop too far, come back",
+      "type": "hops",
+      "start": [20, 89],
+      "hops": [1, 10],
+      "moves": [3, 4],
+      "way": "up",
+      "back": true
+    },
+    {
+      "name": "Three that make the total",
+      "type": "basket",
+      "numbers": [5, 30],
+      "cards": 7,
+      "take": 3
+    }
   ]
 }

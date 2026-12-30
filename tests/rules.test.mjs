@@ -120,7 +120,15 @@ test('a pack is checked before use: only known fields get through, and bad ones 
     'mix',
     'aloud',
     'levels',
+    'practice',
   ]);
+  assert.deepEqual(checkPack({ ...good, practice: good.levels }).practice, pack.levels);
+  assert.equal(
+    checkPack({ ...good, practice: [...good.levels, ...good.levels] }),
+    null,
+    'one for each level',
+  );
+  assert.equal(checkPack({ ...good, practice: [{ name: 'Bad' }] }), null);
   assert.equal(pack.levels[0].script, undefined);
   const level = (change) => ({ ...good, levels: [{ ...good.levels[0], ...change }] });
   const bad = [

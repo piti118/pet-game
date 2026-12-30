@@ -8,6 +8,7 @@ import {
   STOPS,
   besideHer,
   canPlayRoom,
+  doorsOf,
   doneIn,
   finishRoom,
   freshPath,
@@ -15,14 +16,18 @@ import {
   isGate,
   isOpen,
   mendPath,
+  knows,
   move,
   nextRoom,
+  oldPuzzles,
   practice,
+  practiceOf,
   reached,
   roomsOf,
   startAt,
   suggest,
 } from '../site/src/journey.js';
+import { reviewed } from '../site/src/review.js';
 import { loadBuiltInPacks } from './packs.mjs';
 
 loadBuiltInPacks();
@@ -52,11 +57,14 @@ test('one path from the first cave to the last gate, one door at a time', () => 
     assert.ok(canPlayRoom(path, stop, room));
     if (room) assert.equal(canPlayRoom(path, stop, room + 1), false);
     finishRoom(path, stop, room, 3);
-    assert.ok(++rooms < 200);
+    assert.ok(++rooms < 250);
   }
   assert.equal(
     rooms,
-    STOPS.reduce((sum, stop) => sum + (isGate(stop) ? 1 : getPack(stop).levels.length), 0),
+    STOPS.reduce(
+      (sum, stop) => sum + (isGate(stop) ? 1 : getPack(stop).levels.length + getPack(stop).practice.length),
+      0,
+    ),
   );
   assert.equal(path.at, STOPS.at(-1));
 });
@@ -171,7 +179,9 @@ test('a path from a save keeps what is right and drops what is not', () => {
     asked: true,
     easy: [ADD],
     rooms: { [ADD]: [3], 'later-cave': [0, 2] },
-    now: { stop: PATTERNS, room: 1, i: 2, stars: 1 },
+    now: { stop: PATTERNS, room: 1, i: 2, stars: 1, old: 1 },
+    owed: { [ADD]: [2, 4] },
+    review: { [`${ADD}/1`]: { step: 2, due: 20800, misses: 0 } },
     today: { rooms: 1, puzzles: 7, first: 6 },
   });
   assert.deepEqual(mendPath(structuredClone(path)), path);
@@ -200,7 +210,7 @@ test('practice comes from the land she is in, wherever she is, and moves along w
   }
   const path = checked({ at: ADD });
   assert.deepEqual(practice(path), getPack(ADD).levels.slice(0, 3));
-  for (let i = 0; i < 4; i++) play(path, ADD);
+  for (let i = 0; i < 4; i++) play(path, ADD, 5);
   assert.deepEqual(practice(path), getPack(ADD).levels.slice(0, 5).slice(-6));
   assert.deepEqual(practice({ ...path, at: COMPARE }).at(-1), getPack(COMPARE).levels[2]);
 });
@@ -217,4 +227,87 @@ test('a lesson is easier or harder than the land she is in', () => {
     [-1, -1, 0, 1],
   );
   assert.equal(besideHer(checked({ at: COUNT }), ''), 0);
+});
+
+test('a room with mistakes is followed by its practice room, a perfect one is not', () => {
+  const path = checked();
+  play(path, ADD, 5);
+  assert.equal(nextRoom(path, ADD), 2, 'she knows it: straight on');
+  play(path, ADD, 4);
+  assert.equal(nextRoom(path, ADD), practiceOf(2));
+  assert.equal(canPlayRoom(path, ADD, 3), false);
+  assert.ok(canPlayRoom(path, ADD, practiceOf(1)), 'but she may play it');
+  assert.deepEqual(finishRoom(path, ADD, practiceOf(2), 0), { stars: 1, pay: 6, moved: '' });
+  assert.equal(nextRoom(path, ADD), 3, 'practice never holds her up twice');
+  play(path, ADD, 4);
+  finishRoom(path, ADD, 3, 5);
+  assert.equal(nextRoom(path, ADD), 4, 'going back and doing it perfectly counts too');
+  assert.equal(mendPath(structuredClone(path)).rooms[ADD][practiceOf(2)], 1, 'and it is all saved');
+});
+
+test('a slip in an old puzzle brings no practice', () => {
+  const path = checked();
+  finishRoom(path, ADD, 1, 4, { old: 1 });
+  assert.equal(nextRoom(path, ADD), 2);
+});
+
+test('doors that were open before practice rooms came stay open, and a finished cave stays finished', () => {
+  const rooms = { [ADD]: [0, 2, 1, 3, 2, 2, 2, 1], [COMPARE]: [0, 1, 2] };
+  const path = mendPath({ at: COMPARE, from: ADD, asked: true, check: null, rooms });
+  assert.equal(nextRoom(path, ADD), undefined);
+  assert.equal(nextRoom(path, COMPARE), 3);
+  assert.equal(doorsOf(path, ADD).length, 14, 'with practice for whoever wants it');
+  assert.deepEqual(finishRoom(path, ADD, practiceOf(1), 5), { stars: 3, pay: 10, moved: '' });
+  assert.equal(path.at, COMPARE);
+});
+
+test('old puzzles come back in new rooms, wait longer each time, and return soon after a miss', () => {
+  const path = checked();
+  let day = 100;
+  finishRoom(path, ADD, 1, 5, { day });
+  assert.deepEqual(oldPuzzles(path, ADD, 2, day), [], 'not on the same day');
+  const skill = `${ADD}/1`;
+  for (const wait of [1, 3, 7, 21, 60]) {
+    assert.deepEqual(oldPuzzles(path, ADD, 2, day + wait - 1), []);
+    day += wait;
+    assert.deepEqual(
+      oldPuzzles(path, ADD, 2, day).map(({ i, skill: s }) => [i, s]),
+      [[0, skill]],
+    );
+    assert.deepEqual(oldPuzzles(path, ADD, 2, day, 1), [], 'answered before she left the room');
+    reviewed(path.review, skill, true, day);
+  }
+  assert.deepEqual(oldPuzzles(path, ADD, 2, day + 999), [], 'after two months it stays away');
+  reviewed(path.review, skill, false, day);
+  assert.equal(oldPuzzles(path, ADD, 2, day + 1).length, 1);
+  assert.deepEqual(oldPuzzles(path, ADD, 1, day + 1), [], 'not when she plays a room again');
+  assert.deepEqual(oldPuzzles({ ...path, check: [] }, ADD, 2, day + 1), [], 'not while her start is checked');
+});
+
+test('rooms finished before there was review come back a couple a day, only from caves that are hers', () => {
+  const path = checked({ at: COMPARE, rooms: { [COUNT]: [0, 3, 3], [ADD]: [0, 3, 3, 3, 3, 3] } });
+  assert.deepEqual(
+    oldPuzzles(path, COMPARE, practiceOf(1), 50).map(({ i, skill }) => [i, skill]),
+    [
+      [0, `${ADD}/1`],
+      [2, `${ADD}/2`],
+    ],
+  );
+  assert.deepEqual(
+    Object.values(path.review).map(({ due }) => due),
+    [50, 50, 51, 51, 52],
+  );
+  assert.deepEqual(mendPath(structuredClone(path)), path);
+});
+
+test('a parent sees what she knows', () => {
+  const path = checked({ rooms: { [ADD]: [0, 3, 2, 1] } });
+  const all = () => [1, 2, 3, 4].map((room) => knows(path, ADD, room));
+  assert.deepEqual(all(), ['knows', 'learning', 'learning', 'new']);
+  finishRoom(path, ADD, practiceOf(2), 4);
+  finishRoom(path, ADD, practiceOf(3), 0);
+  for (const day of [1, 4, 11]) reviewed(path.review, `${ADD}/1`, true, day);
+  assert.deepEqual(all(), ['remembers', 'knows', 'help', 'new']);
+  for (const day of [32, 33]) reviewed(path.review, `${ADD}/1`, false, day);
+  assert.equal(all()[0], 'help');
 });

@@ -41,5 +41,41 @@
       "type": "clock",
       "step": 5
     }
+  ],
+  "practice": [
+    {
+      "name": "Measure from the middle",
+      "type": "ribbon",
+      "length": [5, 12],
+      "from": [2, 7]
+    },
+    {
+      "name": "Hours and half hours",
+      "type": "clock",
+      "step": 30
+    },
+    {
+      "name": "Longer and shorter",
+      "type": "ribbon",
+      "length": [3, 12],
+      "than": [3, 7],
+      "from": [1, 4]
+    },
+    {
+      "name": "Quarter hours",
+      "type": "clock",
+      "step": 15
+    },
+    {
+      "name": "Some time later",
+      "type": "clock",
+      "step": 15,
+      "later": [2, 9]
+    },
+    {
+      "name": "Five minutes",
+      "type": "clock",
+      "step": 5
+    }
   ]
 }

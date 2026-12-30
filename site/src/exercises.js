@@ -100,6 +100,9 @@ export const checkPack = (raw) => {
     return null;
   const levels = mix ? mixedLevels(raw.mix) : raw.levels.map(checkLevel);
   if (!levels.length || (!mix && levels.length > 20) || levels.includes(null)) return null;
+  // One more level beside each, for whoever needs another go. A pack may leave them out.
+  const practice = mix || !Array.isArray(raw.practice) ? [] : raw.practice.map(checkLevel);
+  if (practice.length && (practice.length !== levels.length || practice.includes(null))) return null;
   const tags = (Array.isArray(raw.tags) ? raw.tags : []).map((tag) => text(tag, 30)).filter(Boolean);
   return {
     id: raw.id,
@@ -111,6 +114,7 @@ export const checkPack = (raw) => {
     mix,
     aloud: raw.aloud === true,
     levels,
+    practice,
   };
 };
 
