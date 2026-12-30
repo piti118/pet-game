@@ -79,7 +79,7 @@ import {
 } from './setup.js';
 import { reviewed, skillOf } from './review.js';
 import { KEY, createStorage, fromCode, toCode } from './storage.js';
-import { TURNS, endTurn, isMathOpen, isOver, minutesLeft, spend, startTurn } from './turn.js';
+import { TURNS, endTurn, isMathOpen, isOver, lookIn, minutesLeft, spend, startTurn } from './turn.js';
 import { justUpdated, offlineReady, updateNow, updateReady } from './updates.js';
 import { versionName } from './version.js';
 import { paintClock } from './world/clockface.js';
@@ -1005,6 +1005,7 @@ const beat = () => {
     ms = Math.min(5e3, t - beatAt); // a phone that was put away skips beats, which isn't play
   beatAt = t;
   if (document.hidden || stale) return;
+  lookIn(S.turn, Date.now());
   tellTime();
   if (who !== 'kid' || !S.picked) return;
   if (asleep()) return goToBed(ms);
@@ -1886,6 +1887,7 @@ document.body.addEventListener('input', (e) => {
   if (N) for (const k of ['name', 'sign', 'worth', 'coins']) if (t.id === 'm' + k) N[k] = t.value;
 });
 const wake = () => {
+  lookIn(S.turn, Date.now());
   clock();
   if (!$('ui').classList.contains('off')) {
     render();
@@ -1933,6 +1935,7 @@ export const onUpdateReady = () => {
 };
 
 Money.use(S.money, S.ownMoney);
+lookIn(S.turn, Date.now());
 clock();
 render();
 if (!S.picked) welcome();

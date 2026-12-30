@@ -7,6 +7,7 @@ import {
   freshTurn,
   isMathOpen,
   isOver,
+  lookIn,
   mendTurn,
   minutesLeft,
   spend,
@@ -63,6 +64,24 @@ test('math outlives the minutes, but not a parent who ends the turn', () => {
   startTurn(turn, 10);
   spend(turn, 10 * MIN);
   assert.ok(isMathOpen(turn), 'the choice about math is kept for the next turn');
+});
+
+test('a turn ends once the phone was put away for an hour', () => {
+  for (const minutes of [20, 0]) {
+    const turn = freshTurn();
+    startTurn(turn, minutes);
+    lookIn(turn, at(1, 12));
+    lookIn(turn, at(1, 12) + 59 * MIN);
+    assert.equal(isOver(turn), false, 'a call or an errand');
+    lookIn(turn, at(1, 11));
+    assert.equal(isOver(turn), false, 'a clock that was set back');
+    const later = mendTurn({ ...turn });
+    lookIn(later, at(1, 13));
+    assert.deepEqual([isOver(later), isMathOpen(later)], [true, true], `${minutes} minutes`);
+  }
+  const old = mendTurn({ given: 30, left: 5 * MIN, math: true });
+  lookIn(old, at(9, 12));
+  assert.equal(minutesLeft(old), 5, 'a save from before this rule');
 });
 
 test('odd values in a save become a normal turn', () => {
