@@ -50,6 +50,7 @@ import {
 } from './props.js';
 import { PETS, KINDS, NEIGHBOURS } from '../catalog.js';
 import { isPuzzle, makeQuestion, nextPuzzle } from '../exercises.js';
+import { anotherLike } from '../puzzles/help.js';
 import { lookOf } from '../puzzles/index.js';
 import { Board } from './board.js';
 import { swatch } from './papers.js';
@@ -1435,17 +1436,32 @@ const standBehind = () => {
   mathSize = max(0.22, min(0.56, (floorAt - top) / unit / 2.9));
   mathLook = lookY + (floorAt - feet) / unit;
 };
-const askPuzzle = () => {
+/* The level this torch began with. An easier puzzle on the way doesn't change what her answers say about her. */
+let asked = 0;
+const newPuzzle = () => {
   const q = nextPuzzle(level());
-  const isNew = !(opt.met || []).includes(lookOf(q));
+  return { q, isNew: !(opt.met || []).includes(lookOf(q)) };
+};
+const anotherPuzzle = (q) => anotherLike(q, () => nextPuzzle(level()));
+/* She is stuck: one level down, or in a mix something else. At the lowest level she sees an example again. */
+const easierPuzzle = () => {
+  const before = ses.at;
+  ses.at = opt.mix ? nextLevel() : max(1, ses.at - 1);
+  if (!isPuzzle(level())) ses.at = before;
+  const { q, isNew } = newPuzzle();
+  return { q, showFirst: isNew || ses.at === before };
+};
+const askPuzzle = () => {
+  const { q, isNew } = newPuzzle();
   Q.kind = q.kind;
   Q.lock = false;
   $('math').classList.add('puzzle');
   progress();
-  Board.ask(q, isNew ? nextPuzzle(level()) : null);
+  Board.ask(q, isNew ? anotherPuzzle(q) : null);
 };
 const ask = () => {
   ses.at = nextLevel();
+  asked = ses.at;
   if (isPuzzle(level())) return askPuzzle();
   const { kind, n, given, cap, plates, pile } = makeQuestion(level(), lastN);
   Object.assign(Q, { kind, n, given, cap, pile, lock: false, helped: false, share: Array(plates).fill(0) });
@@ -1487,7 +1503,7 @@ const draw = (o = {}) => {
       h += `<div class="frame ${Q.cap > 10 ? 'two' : ''}">${Array.from({ length: 10 }, (_, j) => {
         const i = f * 10 + j,
           on = i < Q.c;
-        return `<button data-c="${i}" aria-label="${on ? 'Strawberry ' + (i + 1) + ', take one off' : 'Empty, add a strawberry'}" class="${o.add === i ? 'new' : ''} ${o.miss && !on && i < Q.n ? 'miss' : ''} ${o.miss && on && i >= Q.n ? 'over' : ''}">${on ? berry : ''}${on && i < (o.count || 0) ? `<em>${i + 1}</em>` : ''}</button>`;
+        return `<button data-c="${i}" aria-label="${on ? 'Strawberry ' + (i + 1) + ', take one off' : 'Empty, add a strawberry'}" class="${o.add === i ? 'new' : ''}">${on ? berry : ''}${on && i < (o.count || 0) ? `<em>${i + 1}</em>` : ''}</button>`;
       }).join('')}</div>`;
     $('work').innerHTML = h;
     $('acts').innerHTML =
@@ -1501,7 +1517,7 @@ const put = (d) => {
   if (c < 0 || c > Q.cap) return;
   Q.c = c;
   tone(330 * 2 ** (c / 12), 0.16, 0.12, 'triangle');
-  draw({ add: d > 0 ? c - 1 : -1, miss: Q.helped });
+  draw({ add: d > 0 ? c - 1 : -1 });
 };
 const deal = (i, d) => {
   if (Q.lock || (d > 0 && !Q.pile) || (d < 0 && !Q.share[i])) return;
@@ -1513,7 +1529,7 @@ const deal = (i, d) => {
 const fill = () => shadeTo(P, SAVE.pets.includes(P.kind) ? 1 : min(1, opt.fill || 0));
 /* She got it. A star when it was right the first time; the level moves after a few in a row. */
 const treat = (helped) => {
-  const counts = ses.auto && !opt.mix && ses.at === SAVE.lv;
+  const counts = ses.auto && !opt.mix && asked === SAVE.lv;
   act = { k: helped ? 'hop' : 'love', t: 0 };
   if (helped) {
     streak = 0;
@@ -1579,8 +1595,8 @@ const ring = () => {
         after(0.36, step);
       } else {
         Q.lock = false;
-        say(Q.c < Q.n ? `${Q.n - Q.c} more!` : `${Q.c - Q.n} too many!`);
-        draw({ count: Q.c, miss: true });
+        say(Q.c < Q.n ? 'Not enough yet' : 'Too many');
+        draw({ count: Q.c });
       }
     };
     after(0.4, step);
@@ -1621,7 +1637,8 @@ Board.setUp(
       opt.met.push(look);
       cb.met?.(look);
     },
-    teach: (q, helped) => Board.ask(q, nextPuzzle(level()), helped),
+    another: anotherPuzzle,
+    easier: easierPuzzle,
   },
   (k) => FACE[KINDS[k] + 1],
 );
