@@ -51,5 +51,52 @@
       "numbers": [11, 30],
       "cards": 4
     }
+  ],
+  "practice": [
+    {
+      "name": "Small to big",
+      "type": "order",
+      "form": "number",
+      "numbers": [10, 99],
+      "cards": 5
+    },
+    {
+      "name": "Make both sides the same",
+      "type": "equation",
+      "template": "_ + _ = _ + _",
+      "numbers": [3, 14],
+      "extra": 2
+    },
+    {
+      "name": "Sums in order",
+      "type": "order",
+      "form": "sum",
+      "numbers": [10, 30],
+      "cards": 4
+    },
+    {
+      "name": "Which side is bigger?",
+      "type": "equation",
+      "template": "_ + ? > _ + ?",
+      "numbers": [5, 30],
+      "shown": [5, 30],
+      "extra": 2
+    },
+    {
+      "name": "Same on both sides",
+      "type": "equation",
+      "template": "? + _ = ? + _",
+      "numbers": [3, 25],
+      "shown": [10, 50],
+      "extra": 2
+    },
+    {
+      "name": "Sums and take aways in order",
+      "type": "order",
+      "form": "mixed",
+      "numbers": [20, 60],
+      "cards": 4,
+      "by": [3, 15]
+    }
   ]
 }

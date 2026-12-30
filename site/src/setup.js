@@ -10,6 +10,8 @@ import {
   STOPS,
   doneIn,
   isGate,
+  isOpen,
+  knows,
   landOf,
   roomsOf,
   suggest,
@@ -55,7 +57,7 @@ const planView = (answers) => {
   const coming = STOPS.slice(from).filter((stop) => !isGate(stop));
   const note = (stop) => {
     if (easy.includes(stop)) return 'Easy for her: one quick room';
-    return `${getPack(stop).levels.length} rooms${tricky.includes(stop) ? ', a tricky one' : ''}`;
+    return `${getPack(stop).levels.length} rooms and their practice${tricky.includes(stop) ? ', a tricky one' : ''}`;
   };
   return `<div class="page"><p class="note">Our suggestion</p><h1>Start at ${esc(getPack(at).title)}</h1><p class="note">${landOf(at).name}, level ${landOf(at).stage}. After that the game picks what comes next.</p>${coming
     .slice(0, 4)
@@ -115,5 +117,27 @@ export const journeyView = (path, pay) => {
   const { at, today } = path;
   const i = STOPS.indexOf(at);
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  return `<h1>Her math map</h1><div class="job plan ${landOf(at).id}"><i></i><span>She is at<b>${esc(stopName(at))}</b>${doneIn(path, at)} of ${count(roomsOf(path, at).length, 'room')}, level ${landOf(at).stage}</span></div><p class="note">Today: ${today.puzzles ? `${count(today.puzzles, 'puzzle')} in ${count(today.rooms, 'finished room')}. ${slips(today)}.` : 'no puzzles yet.'}</p><div class="row"><button class="go alt" data-a="move:-1" ${i ? '' : 'disabled'}>Back a cave</button><button class="go alt" data-a="move:1" ${STOPS[i + 1] ? '' : 'disabled'}>Ahead a cave</button></div><p class="note">She finishes a cave to open the next one, and can play as much as she likes. A room has ${PUZZLES_IN_ROOM} puzzles. A new room pays ${pay(6)} to ${pay(10)}, one she has done before pays ${pay(REPLAY_PAY)}, and ${pay(STAR_PAY)} more for each new star. Rooms from long before her start pay ${pay(REPLAY_PAY)}.</p><p class="note">Help gives a clue, and after a real try it shows how to solve another one like it. It never fills in the answer. After three wrong tries she gets an easier puzzle. Only puzzles right the first time count for stars.</p><button class="go alt" data-a="questions">${path.asked ? 'Answer the questions again' : 'Answer 3 questions to set her start'}</button>`;
+  return `<h1>Her math map</h1><div class="job plan ${landOf(at).id}"><i></i><span>She is at<b>${esc(stopName(at))}</b>${doneIn(path, at)} of ${count(roomsOf(path, at).length, 'room')}, level ${landOf(at).stage}</span></div><p class="note">Today: ${today.puzzles ? `${count(today.puzzles, 'puzzle')} in ${count(today.rooms, 'finished room')}. ${slips(today)}.` : 'no puzzles yet.'}</p><div class="row"><button class="go alt" data-a="move:-1" ${i ? '' : 'disabled'}>Back a cave</button><button class="go alt" data-a="move:1" ${STOPS[i + 1] ? '' : 'disabled'}>Ahead a cave</button></div><p class="note">She finishes a cave to open the next one, and can play as much as she likes. A room has ${PUZZLES_IN_ROOM} puzzles. A new room pays ${pay(6)} to ${pay(10)}, one she has done before pays ${pay(REPLAY_PAY)}, and ${pay(STAR_PAY)} more for each new star. Rooms from long before her start pay ${pay(REPLAY_PAY)}.</p><p class="note">Help gives a clue, and after a real try it shows how to solve another one like it. It never fills in the answer. After three wrong tries she gets an easier puzzle. Only puzzles right the first time count for stars.</p><p class="note">After a room with mistakes, a practice room comes next. When every puzzle is right the first time she can skip it. Old puzzles come back after a day, 3 days, a week, 3 weeks and 2 months.</p><button class="go alt" data-a="questions">${path.asked ? 'Answer the questions again' : 'Answer 3 questions to set her start'}</button>`;
+};
+
+const KNOWS = {
+  new: 'New',
+  learning: 'Learning',
+  knows: 'Knows it',
+  remembers: 'Remembers it',
+  help: 'Needs help',
+};
+const TOGETHER = 1;
+/** What she knows, cave by cave, for a parent. The cave she is at is open. */
+export const skillsView = (path) => {
+  const caves = LANDS.flatMap((land) => land.stops).filter(
+    (stop) => !isGate(stop) && isOpen(path, stop) && (stop === path.at || doneIn(path, stop)),
+  );
+  const cave = (stop) => {
+    const skills = getPack(stop).levels.map(({ name }, i) => ({ name, how: knows(path, stop, i + 1) }));
+    const sure = skills.filter(({ how }) => how === 'knows' || how === 'remembers').length;
+    const stuck = skills.filter(({ how }) => how === 'help').slice(0, TOGETHER);
+    return `<details class="skills" ${stop === path.at ? 'open' : ''}><summary><b>${esc(stopName(stop))}</b>${sure} of ${skills.length} known</summary><ul>${skills.map(({ name, how }) => `<li>${esc(name)}<em class="${how}">${KNOWS[how]}</em></li>`).join('')}</ul>${stuck.map(({ name }) => `<p class="note">Try "${esc(name)}" together once. She has missed it more than once.</p>`).join('')}</details>`;
+  };
+  return `<h2>What she knows</h2><p class="note">"Remembers it" means she was right the first time on three later days.</p>${caves.reverse().map(cave).join('') || '<p class="note">Nothing yet. It fills up as she plays.</p>'}`;
 };

@@ -1622,6 +1622,60 @@ textarea {
   outline: 3px solid var(--red);
   outline-offset: 1px;
 }
+/* An example being played: the step in words, what to look at, and what is right already. */
+#order .step {
+  display: block;
+  min-height: 34px;
+  margin-top: 4px;
+  color: #2b5fa8;
+  font-size: 26px;
+  line-height: 34px;
+}
+.puzzle .lit {
+  outline: 4px solid var(--blue);
+  outline-offset: 1px;
+}
+.puzzle .good {
+  background: #d6f2cf;
+}
+.tile em {
+  position: absolute;
+  right: -5px;
+  bottom: -9px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 14px;
+  font-style: normal;
+}
+#guide {
+  position: fixed;
+  z-index: 10;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transition: transform 0.45s ease-in-out;
+  pointer-events: none;
+}
+#guide svg {
+  position: absolute;
+  left: -20px;
+  top: 8px;
+  width: 50px;
+  height: 58px;
+  filter: drop-shadow(0 3px 4px #4a203055);
+}
+#guide .tile {
+  position: absolute;
+  width: max-content;
+  min-width: 58px;
+  padding: 0 8px;
+  white-space: nowrap;
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
 .tile,
 .slot,
 .cell {
@@ -1646,6 +1700,7 @@ textarea {
   background: #e4effc;
 }
 .tile {
+  position: relative;
   touch-action: none;
   background: #ffd36b;
   box-shadow: 0 3px 0 #d99b1f;
@@ -2225,6 +2280,11 @@ textarea {
   .puzzle #order .how {
     font-size: 15px;
   }
+  #order .step {
+    min-height: 28px;
+    font-size: 22px;
+    line-height: 28px;
+  }
   .clues {
     gap: 4px;
     margin-bottom: 4px;
@@ -2626,6 +2686,12 @@ textarea {
   padding: 10px 16px 18px;
   background: radial-gradient(circle at 50% 32%, #ffffff4a, #0000 72%), var(--deep);
   color: #fff;
+}
+.door.again button {
+  width: 72px;
+  height: 62px;
+  margin-top: 24px;
+  opacity: 0.94;
 }
 .cave > p {
   text-align: center;
@@ -3037,4 +3103,44 @@ img.big {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* What she knows, for a parent. */
+.skills {
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.skills summary b {
+  margin-right: 10px;
+}
+.skills ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.skills li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+}
+.skills em {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: var(--pale);
+  font-size: 14px;
+  font-style: normal;
+}
+.skills :is(.knows, .remembers) {
+  background: #d6f2cf;
+}
+.skills .remembers {
+  font-weight: 900;
+}
+.skills .help {
+  background: #ffe1a8;
 }

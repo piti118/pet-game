@@ -7,13 +7,16 @@ import {
   LANDS,
   canPlayRoom,
   doneIn,
+  doorsOf,
   isFinished,
   isGate,
   isOpen,
+  isPractice,
   landOf,
   nextRoom,
   roomsOf,
   starsOf,
+  taughtIn,
 } from './journey.js';
 import { stopName } from './setup.js';
 
@@ -117,12 +120,15 @@ export const mapView = (path, face) =>
 
 export const caveView = (path, stop, face) => {
   const next = nextRoom(path, stop);
-  const rooms = roomsOf(path, stop);
-  const doors = rooms.map((room, i) => {
+  const rooms = doorsOf(path, stop);
+  const doors = rooms.map((room) => {
     const stars = starsOf(path, stop, room);
     const open = canPlayRoom(path, stop, room);
-    const what = room ? getPack(stop).levels[room - 1].name : 'A mix of everything';
-    return `<div class="door ${room === next ? 'next' : ''}"><button data-a="room:${stop}:${room}" ${open ? '' : 'disabled'} aria-label="Room ${i + 1}, ${esc(what)}${open ? '' : ', locked'}">${open ? i + 1 : LOCK}</button>${starRow(stars)}${room === next ? `<img class="face" src="${face}" alt="">` : ''}</div>`;
+    const again = isPractice(room);
+    const number = taughtIn(room) || 1;
+    const what = room ? getPack(stop).levels[number - 1].name : 'A mix of everything';
+    const label = `${again ? 'Practice for room' : 'Room'} ${number}, ${what}${open ? '' : ', locked'}`;
+    return `<div class="door ${room === next ? 'next' : ''} ${again ? 'again' : ''}"><button data-a="room:${stop}:${room}" ${open ? '' : 'disabled'} aria-label="${esc(label)}">${open ? `<span>${number}${again ? '+' : ''}</span>` : LOCK}</button>${starRow(stars)}${room === next ? `<img class="face" src="${face}" alt="">` : ''}</div>`;
   });
   const title = stopName(stop);
   return `<div class="cave ${landOf(stop).id}"><div class="caveTop"><button class="pill" data-a="map">Map</button><h1>${esc(title)}</h1></div><div class="doors ${rooms.length === 1 ? 'one' : ''}">${doors.join('')}</div><p>${next === undefined ? 'All done! Play any room again.' : rooms.length === 1 ? 'One big room to finish.' : 'Finish a room to open the next door.'}</p></div>`;

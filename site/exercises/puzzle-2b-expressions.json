@@ -62,5 +62,62 @@
       "style": "pairs",
       "extra": 2
     }
+  ],
+  "practice": [
+    {
+      "name": "Two secret numbers",
+      "type": "secret",
+      "pictures": 2,
+      "numbers": [5, 20],
+      "style": "chain",
+      "extra": 3
+    },
+    {
+      "name": "Brackets first",
+      "type": "equation",
+      "template": "? - ( _ + _ ) = !",
+      "numbers": [3, 20],
+      "shown": [40, 80],
+      "extra": 2
+    },
+    {
+      "name": "Three secret numbers",
+      "type": "secret",
+      "pictures": 3,
+      "numbers": [4, 18],
+      "style": "chain",
+      "extra": 3
+    },
+    {
+      "name": "Start at the end",
+      "type": "equation",
+      "template": "_ + ? - ? = !",
+      "numbers": [10, 60],
+      "shown": [8, 40],
+      "extra": 3
+    },
+    {
+      "name": "Add and take away together",
+      "type": "secret",
+      "pictures": 2,
+      "numbers": [5, 35],
+      "style": "pairs",
+      "extra": 3
+    },
+    {
+      "name": "Tricky brackets",
+      "type": "equation",
+      "template": "_ - ( _ - _ ) = !",
+      "numbers": [5, 40],
+      "extra": 2
+    },
+    {
+      "name": "Secret pairs",
+      "type": "secret",
+      "pictures": 3,
+      "numbers": [4, 20],
+      "style": "pairs",
+      "extra": 3
+    }
   ]
 }

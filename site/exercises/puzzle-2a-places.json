@@ -59,5 +59,59 @@
       "way": "any",
       "back": true
     }
+  ],
+  "practice": [
+    {
+      "name": "Cards that build a number",
+      "type": "basket",
+      "places": true,
+      "numbers": [1, 9],
+      "take": 3
+    },
+    {
+      "name": "Swap blocks",
+      "type": "blocks",
+      "numbers": [220, 799],
+      "swaps": [2, 3]
+    },
+    {
+      "name": "Digit detective",
+      "type": "mystery",
+      "numbers": [100, 999],
+      "cards": 9,
+      "clues": ["hundreds", "tens", "ones", "digits"],
+      "count": 2
+    },
+    {
+      "name": "Hundreds, tens and ones hops",
+      "type": "hops",
+      "start": [100, 700],
+      "hops": [1, 10, 100],
+      "moves": [4, 6],
+      "way": "any"
+    },
+    {
+      "name": "Digit cards in order",
+      "type": "equation",
+      "template": "__ < __ < __",
+      "extra": 1
+    },
+    {
+      "name": "Harder digit detective",
+      "type": "mystery",
+      "numbers": [100, 999],
+      "cards": 12,
+      "clues": ["hundreds", "tens", "ones", "digits", "up", "down"],
+      "count": 3
+    },
+    {
+      "name": "Hop past the hundred",
+      "type": "hops",
+      "start": [80, 700],
+      "hops": [1, 10, 100],
+      "moves": [4, 6],
+      "way": "any",
+      "back": true
+    }
   ]
 }

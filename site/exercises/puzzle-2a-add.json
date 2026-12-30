@@ -58,5 +58,59 @@
       "cards": 5,
       "take": 3
     }
+  ],
+  "practice": [
+    {
+      "name": "Friendly tens",
+      "type": "basket",
+      "numbers": [2, 19],
+      "step": 5,
+      "cards": 7,
+      "take": 3
+    },
+    {
+      "name": "Big corner sums",
+      "type": "corners",
+      "corners": 4,
+      "numbers": [8, 45],
+      "shown": 0,
+      "extra": 2
+    },
+    {
+      "name": "Digit cards that add up",
+      "type": "equation",
+      "template": "__ + __ = !",
+      "extra": 1
+    },
+    {
+      "name": "Three by three grid",
+      "type": "grid",
+      "size": 3,
+      "numbers": [1, 19],
+      "shown": 4,
+      "extra": 1
+    },
+    {
+      "name": "Sum walk",
+      "type": "path",
+      "rule": "sum",
+      "size": 4,
+      "steps": [6, 10],
+      "numbers": [3, 12]
+    },
+    {
+      "name": "Tall tower",
+      "type": "tower",
+      "rows": 4,
+      "numbers": [2, 12],
+      "shown": 5
+    },
+    {
+      "name": "Two-digit baskets",
+      "type": "basket",
+      "numbers": [15, 69],
+      "cards": 6,
+      "take": 3
+    }
   ]
 }

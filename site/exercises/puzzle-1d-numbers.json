@@ -58,5 +58,58 @@
       "numbers": [1, 9],
       "take": 3
     }
+  ],
+  "practice": [
+    {
+      "name": "Build it with blocks",
+      "type": "blocks",
+      "numbers": [150, 699]
+    },
+    {
+      "name": "Tens past 100",
+      "type": "pattern",
+      "rule": "step",
+      "start": [12, 40],
+      "step": [2, 5],
+      "times": 10,
+      "length": 6,
+      "blanks": 2,
+      "extra": 1
+    },
+    {
+      "name": "Swap a ten",
+      "type": "blocks",
+      "numbers": [31, 99],
+      "swaps": [1, 2]
+    },
+    {
+      "name": "Big hops",
+      "type": "hops",
+      "start": [150, 600],
+      "hops": [1, 10, 100],
+      "moves": [3, 5],
+      "way": "any"
+    },
+    {
+      "name": "Biggest first",
+      "type": "order",
+      "form": "number",
+      "numbers": [100, 999],
+      "cards": 5,
+      "down": true
+    },
+    {
+      "name": "Swap big blocks",
+      "type": "blocks",
+      "numbers": [210, 599],
+      "swaps": [1, 2]
+    },
+    {
+      "name": "Cards that build a number",
+      "type": "basket",
+      "places": true,
+      "numbers": [1, 9],
+      "take": 3
+    }
   ]
 }

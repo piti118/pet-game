@@ -2,18 +2,19 @@
 
 A pack is one JSON file: data only, never code. The pet, the coins and the saves know a pack only by its `id`.
 
-| Field      | What it is                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------ |
-| `format`   | `1`                                                                                        |
-| `id`       | Lowercase letters, digits and dashes. Saves point at it, so never change it once released. |
-| `title`    | What the child sees on the desk                                                            |
-| `language` | Such as `en` or `ja`                                                                       |
-| `tags`     | Words a parent might look for                                                              |
-| `levels`   | 1 to 20 levels, easiest first. Saves store the position, so only add new ones at the end.  |
-| `stage`    | Optional. How far along: grade and quarter, such as `1C`. Parents choose this first        |
-| `about`    | Optional. One line for parents                                                             |
-| `aloud`    | Optional. `true` says every question out loud by itself, for children who can't read yet   |
-| `mix`      | Instead of `levels`: ids of other packs. Every question is a surprise from one of them     |
+| Field      | What it is                                                                                    |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| `format`   | `1`                                                                                           |
+| `id`       | Lowercase letters, digits and dashes. Saves point at it, so never change it once released.    |
+| `title`    | What the child sees on the desk                                                               |
+| `language` | Such as `en` or `ja`                                                                          |
+| `tags`     | Words a parent might look for                                                                 |
+| `levels`   | 1 to 20 levels, easiest first. Saves store the position, so only add new ones at the end.     |
+| `practice` | Optional. One more level for each of `levels`, in the same order: the same idea, a bit harder |
+| `stage`    | Optional. How far along: grade and quarter, such as `1C`. Parents choose this first           |
+| `about`    | Optional. One line for parents                                                                |
+| `aloud`    | Optional. `true` says every question out loud by itself, for children who can't read yet      |
+| `mix`      | Instead of `levels`: ids of other packs. Every question is a surprise from one of them        |
 
 ## Counting
 

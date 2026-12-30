@@ -55,5 +55,56 @@
       "clues": ["more", "less", "hundreds", "tens", "ones", "digits", "up", "down"],
       "count": 4
     }
+  ],
+  "practice": [
+    {
+      "name": "Four in a row",
+      "type": "lineup",
+      "friends": 4
+    },
+    {
+      "name": "Long berry walk",
+      "type": "path",
+      "rule": "visit",
+      "size": 5,
+      "steps": [10, 16]
+    },
+    {
+      "name": "Grid with few clues",
+      "type": "grid",
+      "size": 3,
+      "numbers": [1, 12],
+      "shown": 3,
+      "extra": 1
+    },
+    {
+      "name": "Mystery number",
+      "type": "mystery",
+      "numbers": [10, 399],
+      "cards": 12,
+      "clues": ["more", "less", "tens", "ones", "digits", "up", "down"],
+      "count": 3
+    },
+    {
+      "name": "Five in a row",
+      "type": "lineup",
+      "friends": 5
+    },
+    {
+      "name": "Sum walk",
+      "type": "path",
+      "rule": "sum",
+      "size": 4,
+      "steps": [6, 10],
+      "numbers": [4, 15]
+    },
+    {
+      "name": "Four clue mystery",
+      "type": "mystery",
+      "numbers": [100, 999],
+      "cards": 12,
+      "clues": ["more", "less", "hundreds", "tens", "ones", "digits", "up", "down"],
+      "count": 4
+    }
   ]
 }

@@ -19,7 +19,9 @@ const seeded = (seed) => () => {
 };
 const LEVELS = allPacks()
   .filter((pack) => !pack.mix)
-  .flatMap((pack) => pack.levels.filter(isPuzzle).map((level) => [`${pack.id}: ${level.name}`, level]));
+  .flatMap((pack) =>
+    [...pack.levels, ...pack.practice].filter(isPuzzle).map((level) => [`${pack.id}: ${level.name}`, level]),
+  );
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const permutations = (list) =>
   list.length < 2
@@ -333,7 +335,7 @@ test('secret numbers: only one set of numbers works, even beyond the tiles', () 
     let ways = 0;
     const tryAll = (vals) => {
       if (vals.length < n) {
-        for (let v = 0; v <= 24; v++) tryAll([...vals, v]);
+        for (let v = 0; v <= 40; v++) tryAll([...vals, v]);
         return;
       }
       if (q.parts.every((p) => sum(p.cells.map((c, i) => vals[c] * (p.signs?.[i] ?? 1))) === p.total)) ways++;

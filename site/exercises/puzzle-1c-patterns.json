@@ -72,5 +72,72 @@
       "blanks": 3,
       "extra": 1
     }
+  ],
+  "practice": [
+    {
+      "name": "Shape train",
+      "type": "pattern",
+      "rule": "shapes",
+      "length": 10,
+      "blanks": 2,
+      "extra": 2
+    },
+    {
+      "name": "Skip-counting",
+      "type": "pattern",
+      "rule": "step",
+      "start": [3, 40],
+      "step": [3, 9],
+      "length": 6,
+      "blanks": 2,
+      "extra": 2
+    },
+    {
+      "name": "Skip-counting walk",
+      "type": "path",
+      "rule": "skip",
+      "size": 4,
+      "steps": [6, 9],
+      "numbers": [3, 30],
+      "by": [3, 6]
+    },
+    {
+      "name": "Counting back",
+      "type": "pattern",
+      "rule": "step",
+      "start": [50, 99],
+      "step": [3, 9],
+      "down": true,
+      "length": 6,
+      "blanks": 2,
+      "extra": 2
+    },
+    {
+      "name": "Jumps that grow",
+      "type": "pattern",
+      "rule": "grow",
+      "start": [5, 30],
+      "step": [2, 5],
+      "length": 7,
+      "blanks": 2,
+      "extra": 1
+    },
+    {
+      "name": "Add the last two",
+      "type": "pattern",
+      "rule": "two",
+      "start": [2, 7],
+      "length": 7,
+      "blanks": 3,
+      "extra": 1
+    },
+    {
+      "name": "Tricky shape train",
+      "type": "pattern",
+      "rule": "shapes",
+      "length": 10,
+      "blanks": 3,
+      "extra": 2
+    }
   ]
 }
