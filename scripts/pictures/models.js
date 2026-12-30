@@ -1250,6 +1250,15 @@ export const MODELS = {
     },
     [-0.25, 0.12],
   ),
+  moon: is((g) => {
+    const moon = new T.Shape();
+    moon.absarc(0, 0, 0.95, 1.18, 2 * PI - 0.45, false);
+    moon.absarc(0.42, 0.16, 0.72, -0.92, 1.65, true);
+    made(g, 'gloss', (p) => {
+      p.solid(0xffd65c, moon, 0.34, [0, 0, -0.17]);
+      p.star(VIOLET, 1.15, [0.52, 0.2, 0.05], [0, 0, 0.2]);
+    });
+  }, FLAT),
   coin: is((g) => {
     made(g, 'gloss', (p) => {
       p.tube(0xf0a51a, [0.84, 0.84, 0.24], [0, 0, 0], [PI / 2, 0, 0]);
