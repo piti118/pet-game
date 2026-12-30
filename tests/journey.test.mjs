@@ -6,7 +6,6 @@ import {
   PUZZLES_IN_ROOM,
   SKILLS,
   STOPS,
-  besideHer,
   canPlayRoom,
   doorsOf,
   doneIn,
@@ -20,9 +19,7 @@ import {
   move,
   nextRoom,
   oldPuzzles,
-  practice,
   practiceOf,
-  reached,
   roomsOf,
   startAt,
   suggest,
@@ -195,38 +192,6 @@ test('a path from a save keeps what is right and drops what is not', () => {
     today: { rooms: -1, puzzles: 1.5 },
   };
   assert.deepEqual(mendPath(odd), { ...freshPath(), rooms: { [ADD]: [3, 0, 0, 2] }, check: [2, 3] });
-});
-
-test('practice comes from the land she is in, wherever she is, and moves along with her', () => {
-  for (const at of STOPS) {
-    const land = LANDS.find((l) => l.stops.includes(at));
-    const hers = land.stops.flatMap((stop) => getPack(stop).levels);
-    const levels = practice(checked({ at }));
-    assert.ok(levels.length >= 3 && levels.length <= 6, at);
-    assert.ok(
-      levels.every((level) => hers.includes(level)),
-      at,
-    );
-  }
-  const path = checked({ at: ADD });
-  assert.deepEqual(practice(path), getPack(ADD).levels.slice(0, 3));
-  for (let i = 0; i < 4; i++) play(path, ADD, 5);
-  assert.deepEqual(practice(path), getPack(ADD).levels.slice(0, 5).slice(-6));
-  assert.deepEqual(practice({ ...path, at: COMPARE }).at(-1), getPack(COMPARE).levels[2]);
-});
-
-test('a topic starts at the hardest room she did well', () => {
-  assert.equal(reached(freshPath(), ADD), 1);
-  assert.equal(reached(checked({ rooms: { [ADD]: [3, 3, 2, 1] } }), ADD), 2);
-});
-
-test('a lesson is easier or harder than the land she is in', () => {
-  const path = checked({ at: ADD });
-  assert.deepEqual(
-    ['', '1A', '1C', '2A'].map((stage) => besideHer(path, stage)),
-    [-1, -1, 0, 1],
-  );
-  assert.equal(besideHer(checked({ at: COUNT }), ''), 0);
 });
 
 test('a room with mistakes is followed by its practice room, a perfect one is not', () => {

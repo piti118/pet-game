@@ -13,6 +13,7 @@ import { clamp } from './dom.js';
 import { BASIC, canPlay, getPack } from './exercises.js';
 import { freshPath, mendPath } from './journey.js';
 import { Money } from './money.js';
+import { picksFrom } from './quest.js';
 import { freshTurn, mendTurn } from './turn.js';
 
 export const SAVE_VERSION = 3;
@@ -64,7 +65,7 @@ export const fresh = () => ({
   seen: 0,
   price: Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v[1]])),
   path: freshPath(), // her way through the math map
-  tasks: [], // extra lessons from a parent
+  tasks: [], // extra lessons from before the daily quest, kept until a parent has read what became of them
   habits: HABITS.map(([name, ic, pts], i) => ({ id: i + 2, name, ic, pts, n: 0 })),
   paid: [],
   nid: 20,
@@ -172,6 +173,7 @@ export const mend = (o) => {
     if (isId(id) && Number.isInteger(lv)) b.levels[id] = clamp(lv, 1, getPack(id)?.levels.length ?? 20);
   if (Array.isArray(o.met)) b.met = [...new Set(o.met.filter(isId))].slice(0, 200);
   b.path = mendPath(o.path);
+  if (!Array.isArray(o.path?.picks)) b.path.picks = picksFrom(b.tasks);
   b.turn = mendTurn(o.turn);
   b.sell = clamp(b.sell, 1, 3);
   if (['auto', 'on', 'off'].includes(o.ask)) b.ask = o.ask;

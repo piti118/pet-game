@@ -3,7 +3,17 @@
    Rooms 1 to 20 teach. Rooms 21 to 40 practise rooms 1 to 20, and only wait in her way after a room with mistakes.
    Room 0 is a mix of the whole pack. It is the only room of a gate, and of a cave a parent marked as easy. */
 import { getPack } from './exercises.js';
-import { addOld, dueOn, isForgotten, isRemembered, learned, mendReview, skillOf } from './review.js';
+import {
+  addOld,
+  dueOn,
+  isForgotten,
+  isRemembered,
+  isSkill,
+  learned,
+  mendReview,
+  reviewed,
+  skillOf,
+} from './review.js';
 
 /* From easy to hard. A land's last stop is its gate, a mix of its caves. */
 export const LANDS = [
@@ -47,7 +57,7 @@ export const LANDS = [
 export const STOPS = LANDS.flatMap((land) => land.stops);
 /* Where she is until a parent answers the questions. The lands before it are for a child who is just starting. */
 const START = 'puzzle-1c-add';
-const isBefore = (a, b) => STOPS.indexOf(a) < STOPS.indexOf(b);
+export const isBefore = (a, b) => STOPS.indexOf(a) < STOPS.indexOf(b);
 export const landOf = (stop) => LANDS.find((land) => land.stops.includes(stop));
 export const isGate = (stop) => landOf(stop).stops.at(-1) === stop;
 
@@ -78,6 +88,8 @@ export const freshPath = () => ({
   rooms: {}, // best stars for each cave: [mix, room 1, room 2, ..., and from 21 on the practice rooms]
   owed: {}, // rooms of each cave she made mistakes in, so their practice room comes next
   review: {}, // when an old room comes back, see review.js
+  picks: [], // skills a parent chose for the daily quest, the first one comes first
+  quest: null, // the daily quest, see quest.js
   check: [], // stars of her first new rooms, or null once the check is over
   now: null, // a room she left halfway
   today: { rooms: 0, puzzles: 0, first: 0 },
@@ -99,6 +111,17 @@ export const mendPath = (saved) => {
     if (/^[a-z0-9-]{1,60}$/.test(id) && Array.isArray(rooms))
       path.owed[id] = [...new Set(rooms.filter((n) => isCount(n) && n >= 1 && n <= PRACTICE_FROM))];
   path.review = mendReview(saved.review);
+  if (Array.isArray(saved.picks)) path.picks = [...new Set(saved.picks.filter(isSkill))].slice(0, 50);
+  const { quest } = saved;
+  if (quest && STOPS.includes(quest.stop) && isSkill(quest.skill) && [quest.day, quest.room].every(isCount))
+    path.quest = {
+      day: quest.day,
+      stop: quest.stop,
+      room: quest.room,
+      skill: quest.skill,
+      why: ['pick', 'help', 'old', 'new'].includes(quest.why) ? quest.why : 'new',
+      done: quest.done === true,
+    };
   if (saved.check === null) path.check = null;
   else if (Array.isArray(saved.check))
     path.check = saved.check.filter((n) => isCount(n) && n >= 1 && n <= 3).slice(0, CHECK_ROOMS - 1);
@@ -146,31 +169,6 @@ const isDone = (path, stop) => roomsOf(path, stop).every((room) => starsOf(path,
 export const doneIn = (path, stop) => roomsOf(path, stop).filter((room) => starsOf(path, stop, room)).length;
 /** The door that is next for her, or undefined when every room of the cave is done. */
 export const nextRoom = (path, stop) => roomsOf(path, stop).find((room) => !starsOf(path, stop, room));
-const PRACTICE = 6;
-const FIRST_ROOMS = 3;
-/** Levels to practise that fit where she is: her latest rooms and the next one, all from the land she is in.
-    In a new cave that is its first rooms. */
-export const practice = (path) => {
-  const { stops } = landOf(path.at);
-  const behind = stops.slice(0, stops.indexOf(path.at)).filter((stop) => !path.easy.includes(stop));
-  const { levels } = getPack(path.at);
-  if (isGate(path.at))
-    return (behind.length ? behind.flatMap((stop) => getPack(stop).levels) : levels).slice(-PRACTICE);
-  const next = taughtIn(nextRoom(path, path.at) || levels.length);
-  const here = levels.slice(0, Math.max(next, FIRST_ROOMS));
-  return [...behind.flatMap((stop) => getPack(stop).levels), ...here].slice(-PRACTICE);
-};
-/** The level a topic starts at: the hardest room of it that she did well. */
-export const reached = (path, stop) =>
-  Math.max(
-    1,
-    starsIn(path, stop).findLastIndex((n, room) => room && !isPractice(room) && n > 1),
-  );
-/** Is a pack easier (below 0) or harder (above 0) than the land she is in? First steps count as the first land. */
-export const besideHer = (path, stage) => {
-  const at = LANDS.findIndex((land) => land.stage === stage);
-  return Math.sign(Math.max(0, at) - LANDS.indexOf(landOf(path.at)));
-};
 /** One path: everything up to where she is, and any cave she has been in before. */
 export const isOpen = (path, stop) =>
   STOPS.indexOf(stop) <= STOPS.indexOf(path.at) || starsIn(path, stop).some(Boolean);
@@ -216,7 +214,12 @@ export const finishRoom = (path, stop, room, right, { day = 0, old = 0 } = {}) =
   path.rooms[stop] = row;
   path.now = null;
   path.today.rooms++;
-  if (room && day) learned(path.review, stop, taughtIn(room), day);
+  const skill = skillOf(stop, taughtIn(room));
+  const waiting = path.review[skill];
+  // Going back to something when it is time for it is as good as meeting it among new puzzles.
+  if (room && day && waiting && (waiting.due <= day || isForgotten(waiting)))
+    reviewed(path.review, skill, stars > 1, day);
+  else if (room && day) learned(path.review, stop, taughtIn(room), day);
   // Going back to do better pays for each star she didn't have yet.
   if (before) return { stars, pay: REPLAY_PAY + Math.max(0, stars - before) * STAR_PAY, moved: '' };
   // Not during the check of where she starts, and a slip in an old puzzle says nothing about this room.

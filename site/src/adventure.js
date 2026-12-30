@@ -101,7 +101,9 @@ const SCENE = {
 };
 const ROAD = 'M195 0v50c0 60-100 40-100 110 0 80 200 50 200 140s-190 60-190 140c0 70 90 60 90 130v130';
 
-const stopButton = (path, stop, face) => {
+/* The present on the room, and on the cave, of the daily quest. */
+const PRESENT = `<span class="present">${ICON.gift}</span>`;
+const stopButton = (path, stop, face, quest) => {
   const open = isOpen(path, stop);
   const here = stop === path.at;
   const name = stopName(stop);
@@ -110,15 +112,15 @@ const stopButton = (path, stop, face) => {
   const state = !open ? 'locked' : done === all ? 'done' : `${done} of ${all} rooms`;
   const note = isGate(stop) ? (done ? 'Done!' : 'A big mix') : done === all ? 'Done!' : `${done} of ${all}`;
   const sign = open ? (isGate(stop) ? GATE : SIGN[stop]) : LOCK;
-  return `<div class="stop ${here ? 'here' : ''} ${isGate(stop) ? 'gate' : ''}">${here ? `<img class="face" src="${face}" alt="">` : ''}<button data-a="cave:${stop}" class="${open ? '' : 'shut'}" aria-label="${esc(name)}, ${state}">${sign}</button><p><b>${esc(name)}</b>${note}</p></div>`;
+  return `<div class="stop ${here ? 'here' : ''} ${isGate(stop) ? 'gate' : ''}">${here ? `<img class="face" src="${face}" alt="">` : ''}<button data-a="cave:${stop}" class="${open ? '' : 'shut'}" aria-label="${esc(name)}, ${state}${quest?.stop === stop ? ', daily quest' : ''}">${sign}</button>${quest?.stop === stop ? PRESENT : ''}<p><b>${esc(name)}</b>${note}</p></div>`;
 };
-export const mapView = (path, face) =>
+export const mapView = (path, face, quest) =>
   LANDS.map(
     (land) =>
-      `<section class="land ${land.id}"><svg viewBox="0 0 390 700" preserveAspectRatio="none" aria-hidden="true">${hills}<path class="road under" d="${ROAD}"/><path class="road" d="${ROAD}"/>${SCENE[land.id]}</svg><h2>${land.name}<small>Level ${land.stage}</small></h2>${land.stops.map((stop) => stopButton(path, stop, face)).join('')}</section>`,
+      `<section class="land ${land.id}"><svg viewBox="0 0 390 700" preserveAspectRatio="none" aria-hidden="true">${hills}<path class="road under" d="${ROAD}"/><path class="road" d="${ROAD}"/>${SCENE[land.id]}</svg><h2>${land.name}<small>Level ${land.stage}</small></h2>${land.stops.map((stop) => stopButton(path, stop, face, quest)).join('')}</section>`,
   ).join('') + (isFinished(path) ? '<p class="mapend">You finished the whole map!</p>' : '');
 
-export const caveView = (path, stop, face) => {
+export const caveView = (path, stop, face, quest) => {
   const next = nextRoom(path, stop);
   const rooms = doorsOf(path, stop);
   const doors = rooms.map((room) => {
@@ -127,8 +129,9 @@ export const caveView = (path, stop, face) => {
     const again = isPractice(room);
     const number = taughtIn(room) || 1;
     const what = room ? getPack(stop).levels[number - 1].name : 'A mix of everything';
-    const label = `${again ? 'Practice for room' : 'Room'} ${number}, ${what}${open ? '' : ', locked'}`;
-    return `<div class="door ${room === next ? 'next' : ''} ${again ? 'again' : ''}"><button data-a="room:${stop}:${room}" ${open ? '' : 'disabled'} aria-label="${esc(label)}">${open ? `<span>${number}${again ? '+' : ''}</span>` : LOCK}</button>${starRow(stars)}${room === next ? `<img class="face" src="${face}" alt="">` : ''}</div>`;
+    const isQuest = quest?.stop === stop && quest.room === room;
+    const label = `${again ? 'Practice for room' : 'Room'} ${number}, ${what}${open ? '' : ', locked'}${isQuest ? ', daily quest' : ''}`;
+    return `<div class="door ${room === next ? 'next' : ''} ${again ? 'again' : ''}"><button data-a="room:${stop}:${room}" ${open ? '' : 'disabled'} aria-label="${esc(label)}">${open ? `<span>${number}${again ? '+' : ''}</span>` : LOCK}</button>${isQuest ? PRESENT : ''}${starRow(stars)}${room === next ? `<img class="face" src="${face}" alt="">` : ''}</div>`;
   });
   const title = stopName(stop);
   return `<div class="cave ${landOf(stop).id}"><div class="caveTop"><button class="pill" data-a="map">Map</button><h1>${esc(title)}</h1></div><div class="doors ${rooms.length === 1 ? 'one' : ''}">${doors.join('')}</div><p>${next === undefined ? 'All done! Play any room again.' : rooms.length === 1 ? 'One big room to finish.' : 'Finish a room to open the next door.'}</p></div>`;

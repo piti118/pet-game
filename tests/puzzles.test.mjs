@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BASIC, allPacks, checkPack, getPack, isPuzzle, levelName, stages } from '../site/src/exercises.js';
+import { BASIC, allPacks, checkPack, getPack, isPuzzle } from '../site/src/exercises.js';
 import { PUZZLES, lookOf, makePuzzle, play, usesTiles } from '../site/src/puzzles/index.js';
 import { clueText } from '../site/src/puzzles/boards.js';
 import { loadBuiltInPacks } from './packs.mjs';
@@ -393,7 +393,6 @@ test('a mix borrows every level of its packs and has no level to choose', () => 
   const mix = getPack('puzzle-1c-mix');
   const parts = ['add', 'compare', 'patterns'].flatMap((topic) => getPack(`puzzle-1c-${topic}`).levels);
   assert.deepEqual(mix.levels, parts);
-  assert.equal(levelName(mix.id, 0), 'All kinds, mixed');
   assert.equal(checkPack({ format: 1, id: 'x', title: 'X', mix: ['nowhere'] }), null);
   assert.equal(checkPack({ format: 1, id: 'x', title: 'X', mix: [mix.id] }), null, 'no mix of a mix');
 });
@@ -413,9 +412,10 @@ test('packs load whatever order the files arrive in', async (t) => {
   assert.equal(fresh.allPacks().length, allPacks().length);
 });
 
-test('parents find every puzzle by level, then topic', () => {
-  assert.deepEqual(stages(), ['', '1A', '1B', '1C', '1D', '2A', '2B']);
-  for (const stage of stages().slice(1)) {
+test('every level has four packs with their own titles', () => {
+  const stages = [...new Set(allPacks().map((pack) => pack.stage))];
+  assert.deepEqual(stages, ['', '1A', '1B', '1C', '1D', '2A', '2B']);
+  for (const stage of stages.slice(1)) {
     const packs = allPacks().filter((pack) => pack.stage === stage);
     assert.equal(packs.length, 4);
     assert.equal(new Set(packs.map((pack) => pack.title)).size, 4);

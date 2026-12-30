@@ -1,4 +1,4 @@
-/* What time does to a save: needs fade, and a new day resets extra lessons and moves the 7-day trail. */
+/* What time does to a save: needs fade, and a new day moves the 7-day trail. */
 import { freshPath } from './journey.js';
 
 const DAY = 864e5;
@@ -43,9 +43,6 @@ export const advance = (S, t) => {
   S.day = day;
   S.stock.power = Math.max(0, S.stock.power - 1);
   const news = S.trail ? moveTrail(S, day) : '';
-  S.tasks = S.tasks
-    .filter((task) => task.rep || !task.done)
-    .map((task) => (task.rep ? { ...task, done: false, i: 0, stars: 0 } : task));
   S.path.today = freshPath().today;
   for (const habit of S.habits) habit.n = 0;
   return news || 'A new day';
