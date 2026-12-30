@@ -36,7 +36,8 @@ for (const [name, save] of saves) {
     assert.deepEqual([...state.own].sort(), [...save.own].sort(), 'clothes and rooms');
     // Fields a later version moved elsewhere are checked in the step tests below.
     // `basics` was a parent's switch for free food and water, which are gone.
-    const moved = save.v < 2 ? ['v', 'lv', 'basics'] : ['basics'];
+    // `bedtime` was a daily limit, which became turns.
+    const moved = ['basics', ...(save.v < 3 ? ['v', 'bedtime'] : []), ...(save.v < 2 ? ['lv'] : [])];
     for (const key of Object.keys(save).filter((k) => !moved.includes(k)))
       assert.partialDeepStrictEqual({ [key]: state[key] }, { [key]: save[key] }, key);
   });

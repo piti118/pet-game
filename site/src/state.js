@@ -7,15 +7,15 @@
      that turns the old shape into the new one. Never edit an old step.
    - Then add a real save of the new shape to tests/saves/. Never change the files already there. */
 import { ICON } from './art.js';
-import { freshBedtime, mendBedtime } from './bedtime.js';
 import { BATCH, COOK, ITEMS, KINDS, STICKERS, slotOf } from './catalog.js';
 import { DECOR, freshDecor, mendDecor } from './decor.js';
 import { clamp } from './dom.js';
 import { BASIC, canPlay, getPack } from './exercises.js';
 import { freshPath, mendPath } from './journey.js';
 import { Money } from './money.js';
+import { freshTurn, mendTurn } from './turn.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 /* STEPS[1] turns a version 1 save into version 2, and so on. */
 export const STEPS = {
   // Lessons now name the exercise pack they come from, and her level is kept for each pack.
@@ -23,6 +23,11 @@ export const STEPS = {
     ...save,
     levels: { [BASIC]: lv },
     tasks: Array.isArray(save.tasks) ? save.tasks.map((t) => ({ ...t, pack: BASIC })) : save.tasks,
+  }),
+  // A daily amount of play became turns that a parent starts. She gets one turn, unless there was no limit.
+  2: ({ bedtime, ...save }) => ({
+    ...save,
+    turn: bedtime?.daily === 0 ? { ...freshTurn(), given: 0, left: 0 } : freshTurn(),
   }),
 };
 
@@ -88,7 +93,7 @@ export const fresh = () => ({
   mkt: 'day',
   stickers: [], // from the play market
   rest: 0,
-  bedtime: freshBedtime(), // how long she can still play today
+  turn: freshTurn(), // the minutes a parent gave her
 });
 const num = Number.isFinite,
   isId = (id) => typeof id === 'string' && /^[a-z0-9-]{1,60}$/.test(id);
@@ -167,7 +172,7 @@ export const mend = (o) => {
     if (isId(id) && Number.isInteger(lv)) b.levels[id] = clamp(lv, 1, getPack(id)?.levels.length ?? 20);
   if (Array.isArray(o.met)) b.met = [...new Set(o.met.filter(isId))].slice(0, 200);
   b.path = mendPath(o.path);
-  b.bedtime = mendBedtime(o.bedtime);
+  b.turn = mendTurn(o.turn);
   b.sell = clamp(b.sell, 1, 3);
   if (['auto', 'on', 'off'].includes(o.ask)) b.ask = o.ask;
   if (['day', 'after', 'off'].includes(o.mkt)) b.mkt = o.mkt;

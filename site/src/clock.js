@@ -1,5 +1,4 @@
 /* What time does to a save: needs fade, and a new day resets extra lessons and moves the 7-day trail. */
-import { wakeUp } from './bedtime.js';
 import { freshPath } from './journey.js';
 
 const DAY = 864e5;
@@ -35,16 +34,12 @@ const moveTrail = (S, day) => {
 /** Bring a save up to time t. Returns something to tell her, or ''. */
 export const advance = (S, t) => {
   const day = dayOf(t);
-  const { ended } = S.bedtime;
-  wakeUp(S.bedtime, t);
   const hours = S.seen ? Math.max(0, (t - S.seen) / HOUR) : 0;
   S.seen = t;
   const waited = Math.min(LONGEST_WAIT, hours);
   for (const k in FADE_PER_HOUR) S.need[k] = Math.max(LOWEST, S.need[k] - FADE_PER_HOUR[k] * waited);
   if (!S.day) S.day = S.last = day;
   if (day <= S.day) return '';
-  // A day a parent ended early is not a missed one.
-  if (ended) S.last = Math.max(S.last, S.day);
   S.day = day;
   S.stock.power = Math.max(0, S.stock.power - 1);
   const news = S.trail ? moveTrail(S, day) : '';

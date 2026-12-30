@@ -2980,9 +2980,9 @@ img.big {
   font-weight: 500;
 }
 
-/* ---------- Bedtime ---------- */
-/* The ring around the hourglass empties as the day's play is used up. */
-.moon::before {
+/* ---------- Her turn ---------- */
+/* The ring around the hourglass empties as her minutes are used up. */
+.glass::before {
   content: '';
   position: absolute;
   inset: -3px;
@@ -2993,7 +2993,7 @@ img.big {
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
 }
-.moon.near svg {
+.glass.near svg {
   animation: bump 2.4s infinite;
 }
 .inbed {
@@ -3016,7 +3016,25 @@ img.big {
 .inbed h1 {
   font-size: 30px;
 }
-.inbed .acts {
+.turn {
   display: grid;
-  gap: 12px;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--pale);
+}
+.turn .row {
+  gap: 8px;
+}
+.turn .row .go {
+  padding: 0 2px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.turn .ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }

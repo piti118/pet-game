@@ -1179,19 +1179,17 @@ M.sleep = {
   },
   hint: () => (asleep ? null : [lineX(song) * W, H * 0.72]),
 };
-/* Bedtime: the day's play is over. Nothing here answers a tap, so there is nothing to stay for. */
-let drowsy = 0, // from 0 to 1 as bedtime comes near
-  hungry = false; // awake in bed, waiting for a meal
+/* In bed: her turn is over. Nothing here answers a tap, so there is nothing to stay for. */
+let drowsy = 0; // from 0 to 1 as the end of her turn comes near
 M.bed = {
   go() {
-    asleep = !hungry;
+    asleep = true;
     zz = 1;
     $('back').hidden = $('top').hidden = true;
     dots([], 0);
   },
   tick(dt) {
-    asleep = !hungry;
-    if (hungry || (zz -= dt) > 0) return;
+    if ((zz -= dt) > 0) return;
     zz = 2.4;
     spark('z', 0.6, 1.5, 0.9, { vx: 0.2, vy: 0.4, l: 2.4, s: 0.3 });
   },
@@ -2849,12 +2847,15 @@ export const World = {
   home() {
     if (mode !== 'home') go('home');
   },
-  /** The pet is in bed until morning, asleep or lying awake because it is hungry. */
-  bed(awake) {
-    hungry = awake;
+  /** The pet is in bed until her next turn. */
+  bed() {
     if (mode !== 'bed') go('bed');
   },
-  /** How near bedtime is, from 0 to 1. */
+  /** Minutes of play left, or Infinity. The clock on the wall shows them. */
+  turn(minutes) {
+    house.turn(minutes);
+  },
+  /** How near the end of her turn is, from 0 to 1. */
   drowsy(d) {
     drowsy = d;
   },
