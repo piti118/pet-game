@@ -79,7 +79,7 @@ import {
 } from './setup.js';
 import { reviewed, skillOf } from './review.js';
 import { KEY, createStorage, fromCode, toCode } from './storage.js';
-import { TURNS, endTurn, isOver, minutesLeft, spend, startTurn } from './turn.js';
+import { TURNS, endTurn, isMathOpen, isOver, minutesLeft, spend, startTurn } from './turn.js';
 import { justUpdated, offlineReady, updateNow, updateReady } from './updates.js';
 import { versionName } from './version.js';
 import { paintClock } from './world/clockface.js';
@@ -925,7 +925,7 @@ const IDLE_MS = 12e4; // a phone that lies there untouched for this long isn't b
 const WIND_DOWN_MS = 12e4; // how long a care game without an end may go on after her turn
 const CARE = ['feed', 'bath', 'pet', 'sleep', 'play', 'wand'];
 const asleep = () => isOver(S.turn),
-  canExplore = () => !asleep() || S.turn.math,
+  canExplore = () => isMathOpen(S.turn),
   nearEnd = () => minutesLeft(S.turn) <= NEAR,
   inGame = () => $('ui').classList.contains('off'),
   showsTime = () => !!($('dial') || $('playleft')), // the big clock or the hourglass is open
@@ -934,7 +934,7 @@ let lastRoom = false; // the one room she may still do for her trail when math i
 /* Once the pet is asleep only math may start, and what she had begun may go on. */
 const mayStart = (k, o) => {
   const begun = lastRoom || k === 'meet' || (k === 'market' && !!o?.pretend);
-  const may = who !== 'kid' || !asleep() || begun || (k === 'math' && S.turn.math);
+  const may = who !== 'kid' || !asleep() || begun || (k === 'math' && canExplore());
   lastRoom = false;
   return may;
 };
@@ -947,7 +947,7 @@ const trailRoom = () => {
   lastRoom = false;
 };
 const inBed = () =>
-  `<div class="inbed"><div><h1>${pet()} is asleep</h1><p>${S.turn.math ? 'You can still explore!' : 'See you next time!'}</p></div>${stamped() || S.turn.math ? '' : `<button class="go alt" data-a="trailroom">${ICON.map}One room for your trail</button>`}</div>`;
+  `<div class="inbed"><div><h1>${pet()} is asleep</h1><p>${canExplore() ? 'You can still explore!' : 'See you next time!'}</p></div>${stamped() || canExplore() || S.turn.closed ? '' : `<button class="go alt" data-a="trailroom">${ICON.map}One room for your trail</button>`}</div>`;
 /* An hourglass with a ring that empties during her turn. She can tap it to see how long is left. It is not a moon,
    because the moon in the window means that it is night. */
 const glassButton = () => {
@@ -1015,11 +1015,11 @@ const beat = () => {
 /* Handing over the phone, first thing after the PIN: math or not, then a tap on the minutes goes to her side. */
 const turnState = () => {
   const left = minutesLeft(S.turn);
-  if (!left) return `Her turn is over. ${pet()} is asleep.`;
+  if (!left) return `Her turn is over. ${canExplore() ? 'Math is still open.' : `${pet()} is asleep.`}`;
   return left === Infinity ? 'She has no limit now.' : `She has ${minutes(left)} left.`;
 };
 const turnCard = () =>
-  `<section class="turn"><h2>Hand over the phone</h2><div class="ask"><p class="note" role="status">${turnState()}</p>${asleep() ? '' : '<button class="small" data-a="endturn">End it now</button>'}</div><button class="ask" role="switch" aria-checked="${S.turn.math}" data-a="freemath:${S.turn.math ? 0 : 1}"><span>Math has no time limit</span><i class="switch"></i></button><div class="row">${TURNS.map((n) => `<button class="go" data-a="turn:${n}">${n ? `${n} min` : 'No limit'}</button>`).join('')}</div></section>`;
+  `<section class="turn"><h2>Hand over the phone</h2><div class="ask"><p class="note" role="status">${turnState()}</p>${!canExplore() ? '' : '<button class="small" data-a="endturn">End it now</button>'}</div><button class="ask" role="switch" aria-checked="${S.turn.math}" data-a="freemath:${S.turn.math ? 0 : 1}"><span>Math has no time limit</span><i class="switch"></i></button><div class="row">${TURNS.map((n) => `<button class="go" data-a="turn:${n}">${n ? `${n} min` : 'No limit'}</button>`).join('')}</div></section>`;
 
 /* ---------- Parent side ---------- */
 const asking = () => S.pin && !resetting;
@@ -1521,6 +1521,7 @@ const A = {
   },
   freemath(on) {
     S.turn.math = on === '1';
+    if (S.turn.math) S.turn.closed = false;
     render();
   },
   map() {

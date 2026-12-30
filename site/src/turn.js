@@ -8,6 +8,7 @@ export const freshTurn = () => ({
   given: 30, // minutes, or 0 for no limit. A new phone starts with one turn.
   left: 30 * MINUTE,
   math: true, // math uses no minutes, and stays open when they are gone
+  closed: false, // a parent ended the turn, so math is closed too
 });
 /** Take only what looks right from a save. */
 export const mendTurn = (saved) => {
@@ -17,6 +18,7 @@ export const mendTurn = (saved) => {
   const all = turn.given * MINUTE;
   turn.left = Number.isFinite(saved.left) && saved.left >= 0 ? Math.min(all, Math.floor(saved.left)) : all;
   if (typeof saved.math === 'boolean') turn.math = saved.math;
+  turn.closed = saved.closed === true;
   return turn;
 };
 
@@ -29,6 +31,10 @@ export const spend = (turn, ms) => {
 
 /** A parent hands over the phone. Minutes left from the last turn are not added. */
 export const startTurn = (turn, minutes) => {
-  if (TURNS.includes(minutes)) Object.assign(turn, { given: minutes, left: minutes * MINUTE });
+  if (TURNS.includes(minutes)) Object.assign(turn, { given: minutes, left: minutes * MINUTE, closed: false });
 };
-export const endTurn = (turn) => Object.assign(turn, { given: turn.given || TURNS[0], left: 0 });
+/** A parent takes the phone back. Nothing can start until the next turn, whatever was chosen about math. */
+export const endTurn = (turn) =>
+  Object.assign(turn, { given: turn.given || TURNS[0], left: 0, closed: true });
+/** Can she still do math? */
+export const isMathOpen = (turn) => !isOver(turn) || (turn.math && !turn.closed);

@@ -2,7 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advance, dayOf } from '../site/src/clock.js';
 import { fresh, read } from '../site/src/state.js';
-import { endTurn, freshTurn, isOver, mendTurn, minutesLeft, spend, startTurn } from '../site/src/turn.js';
+import {
+  endTurn,
+  freshTurn,
+  isMathOpen,
+  isOver,
+  mendTurn,
+  minutesLeft,
+  spend,
+  startTurn,
+} from '../site/src/turn.js';
 
 const MIN = 6e4;
 const at = (day, hour) => new Date(2027, 2, day, hour).getTime();
@@ -45,11 +54,22 @@ test('a new turn replaces what was left, and keeps the choice about math', () =>
   assert.ok(isOver(turn), 'a turn without a limit can be ended too');
 });
 
+test('math outlives the minutes, but not a parent who ends the turn', () => {
+  const turn = usedUp();
+  assert.ok(isMathOpen(turn));
+  endTurn(turn);
+  assert.equal(isMathOpen(turn), false);
+  assert.equal(isMathOpen(mendTurn({ ...turn })), false, 'also after opening the game again');
+  startTurn(turn, 10);
+  spend(turn, 10 * MIN);
+  assert.ok(isMathOpen(turn), 'the choice about math is kept for the next turn');
+});
+
 test('odd values in a save become a normal turn', () => {
   for (const bad of [null, 7, {}, { given: -5, left: NaN, math: 'x' }, { given: 1e9, left: -1 }])
     assert.deepEqual(mendTurn(bad), freshTurn(), JSON.stringify(bad));
   assert.equal(minutesLeft(mendTurn({ given: 10, left: 1e15 })), 10);
-  const over = { given: 20, left: 0, math: false };
+  const over = { ...freshTurn(), given: 20, left: 0, math: false };
   assert.deepEqual(mendTurn(over), over);
 });
 
