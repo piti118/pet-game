@@ -1,5 +1,5 @@
 /* The real time where the phone is: how to say it, how to show it on a clock, and which sky belongs to it.
-   Nothing here is saved, and what a day of play is has its own rules in clock.js and bedtime.js. */
+   Nothing here is saved, and how long she may play has its own rules in turn.js. */
 
 /** Hours since midnight, such as 13.5 at half past one in the afternoon. */
 export const hoursOf = (date) => date.getHours() + date.getMinutes() / 60;

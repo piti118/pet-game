@@ -356,8 +356,9 @@ export const createHome = (screen) => {
   stage.visible = false;
   S.add(stage);
   let now = null,
-    minute = -1; // what the clock on the wall shows
-  lettersReady.then(() => (minute = -1));
+    shows = '', // what the clock on the wall shows
+    left = Infinity; // minutes of play
+  lettersReady.then(() => (shows = ''));
   const make = (key) => {
     const g = new T.Group(),
       c = STYLE[key],
@@ -429,13 +430,17 @@ export const createHome = (screen) => {
       stage.scale.setScalar(size);
       for (const o of now.front) o.visible = front;
     },
+    turn(minutes) {
+      left = minutes;
+    },
     /** `dark` goes from 0 to 1 when the electricity is out or she sleeps. */
     tick(dark) {
       if (!stage.visible) return;
-      const date = new Date();
-      if (date.getMinutes() !== minute) {
-        minute = date.getMinutes();
-        paintClock(clockTexture.image, date);
+      const date = new Date(),
+        wanted = `${date.getMinutes()} ${left}`;
+      if (wanted !== shows) {
+        shows = wanted;
+        paintClock(clockTexture.image, date, { left });
         clockTexture.needsUpdate = true;
       }
       now.patch.material.color.copy(light.beam);

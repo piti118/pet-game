@@ -2,18 +2,6 @@
 import { caveView, caveWall, mapView, openChest, shutChest } from './adventure.js';
 import { ICON } from './art.js';
 import {
-  DAILY,
-  MATH_SHARE,
-  MORE,
-  endPlay,
-  giveMore,
-  isAsleep,
-  isMorning,
-  minutesLeft,
-  setDaily,
-  spend,
-} from './bedtime.js';
-import {
   AISLES,
   BATCH,
   COOK,
@@ -76,6 +64,7 @@ import { Money } from './money.js';
 import { RIGHT_NEEDED, REST_MS, WRONG_ALLOWED, newPuzzle, restLeft } from './puzzle.js';
 import { caveBeside, journeyView, mark, newAnswers, planFor, questions, stopName } from './setup.js';
 import { KEY, createStorage, fromCode, toCode } from './storage.js';
+import { TURNS, endTurn, isOver, minutesLeft, spend, startTurn } from './turn.js';
 import { justUpdated, offlineReady, updateNow, updateReady } from './updates.js';
 import { versionName } from './version.js';
 import { paintClock } from './world/clockface.js';
@@ -185,7 +174,7 @@ const need = () => {
   },
   talk = () =>
     line ||
-    (nearBed() ? 'Yawn... bedtime soon' : '') ||
+    (nearEnd() ? "Yawn... I'm getting sleepy" : '') ||
     (S.stock.power ? WANT[need()] : "It's dark in here!") ||
     (stamped() ? 'I love today!' : 'Shall we explore?');
 const meals = () => FOOD.reduce((a, k) => a + S.stock[k], S.stock.treat);
@@ -205,9 +194,10 @@ const tellTime = () => {
     date = new Date();
   if (!dial || told === date.getMinutes()) return;
   told = date.getMinutes();
-  paintClock(dial, date, { minutes: true });
+  const left = minutesLeft(S.turn);
+  paintClock(dial, date, { minutes: true, left });
   $('told').innerHTML =
-    `<div class="told" aria-hidden="true"><b>${hourName(date)}</b>:<b>${String(told).padStart(2, '0')}</b></div><h1>${timeInWords(date)}</h1>${p(partOfDay(date))}`;
+    `<div class="told" aria-hidden="true"><b>${hourName(date)}</b>:<b>${String(told).padStart(2, '0')}</b></div><h1>${timeInWords(date)}</h1>${p(partOfDay(date))}${left < 60 ? p('Play until the long hand is past the green') : ''}`;
 };
 const wallClock = () => {
   World.tap();
@@ -337,6 +327,7 @@ const play = (k, o) => {
     return;
   }
   pretending = !!o?.pretend;
+  lateMs = 0;
   $('ui').className = 'off';
   World.pause(false);
   World.play(k, o);
@@ -559,7 +550,7 @@ const showTreasure = () => {
   bump();
   World.coin();
   open(
-    `${openChest(stars, `+${coins(pay)}`, news)}${asleep() ? '<button class="go" data-a="onward:home">Good night</button>' : `<button class="go" data-a="${next === null || next === undefined ? 'onward' : `onward:${stop}:${next}`}">${next === null || next === undefined ? 'To the map' : 'Next room'}</button><div class="row"><button class="go alt" data-a="onward:${stop}:${number}">Play again</button><button class="go alt" data-a="onward:home">Go home</button></div>`}`,
+    `${openChest(stars, `+${coins(pay)}`, news)}${!canExplore() ? '<button class="go" data-a="onward:home">Good night</button>' : `<button class="go" data-a="${next === null || next === undefined ? 'onward' : `onward:${stop}:${next}`}">${next === null || next === undefined ? 'To the map' : 'Next room'}</button><div class="row"><button class="go alt" data-a="onward:${stop}:${number}">Play again</button><button class="go alt" data-a="onward:home">Go home</button></div>`}`,
   );
 };
 /* The first room of a day also moves the trail, which may bring a present to look at first. */
@@ -942,24 +933,27 @@ const closing = () => {
   );
 };
 
-/* ---------- Bedtime: the rules are in bedtime.js ----------
-   It never cuts anything off. A lesson, cooking or a market round goes on to its end, and a sheet stays until she
-   closes it. Then the pet goes to bed, and her side of the game shows only that. */
-const NEAR = 5; // minutes before bedtime that the pet begins to yawn
+/* ---------- Her turn: the rules are in turn.js ----------
+   Its end never cuts anything off. A lesson, cooking or a market round goes on to its end, and a sheet stays until she
+   closes it. Then the pet falls asleep. Math stays open if a parent chose that, and the coins from it wait. */
+const NEAR = 5; // minutes before the end that the pet begins to yawn
 const IDLE_MS = 12e4; // a phone that lies there untouched for this long isn't being played with
-const WIND_DOWN_MS = 12e4; // how long a care game without an end may go on after bedtime
+const WIND_DOWN_MS = 12e4; // how long a care game without an end may go on after her turn
 const CARE = ['feed', 'bath', 'pet', 'sleep', 'play', 'wand'];
-const asleep = () => isAsleep(S.bedtime),
-  nearBed = () => minutesLeft(S.bedtime) <= NEAR,
+const asleep = () => isOver(S.turn),
+  canExplore = () => !asleep() || S.turn.math,
+  nearEnd = () => minutesLeft(S.turn) <= NEAR,
   inGame = () => $('ui').classList.contains('off'),
   minutes = (n) => `${n} minute${n === 1 ? '' : 's'}`;
-let lastRoom = false; // the one room she may still do for her trail
-/* Once the pet is asleep only what she had begun may go on. */
+let lastRoom = false; // the one room she may still do for her trail when math is closed too
+/* Once the pet is asleep only math may start, and what she had begun may go on. */
 const mayStart = (k, o) => {
-  const may = who !== 'kid' || !asleep() || lastRoom || k === 'meet' || (k === 'market' && !!o?.pretend);
+  const begun = lastRoom || k === 'meet' || (k === 'market' && !!o?.pretend);
+  const may = who !== 'kid' || !asleep() || begun || (k === 'math' && S.turn.math);
   lastRoom = false;
   return may;
 };
+/* The next room on her map, or the one she left halfway. */
 const trailRoom = () => {
   const { now, at } = S.path;
   lastRoom = true;
@@ -968,21 +962,18 @@ const trailRoom = () => {
   lastRoom = false;
 };
 const inBed = () =>
-  `<div class="inbed"><div><h1>${pet()} is asleep</h1><p>See you in the morning!</p></div>${stamped() || S.bedtime.ended ? '' : `<button class="go alt" data-a="trailroom">${ICON.map}One room for your trail</button>`}</div>`;
-/* An hourglass with a ring that empties during the day. She can tap it to see how long is left. It is not a moon,
+  `<div class="inbed"><div><h1>${pet()} is asleep</h1><p>${S.turn.math ? 'You can still explore!' : 'See you next time!'}</p></div>${stamped() || S.turn.math ? '' : `<button class="go alt" data-a="trailroom">${ICON.map}One room for your trail</button>`}</div>`;
+/* An hourglass with a ring that empties during her turn. She can tap it to see how long is left. It is not a moon,
    because the moon in the window means that it is night. */
-const moonButton = () => {
-  const left = minutesLeft(S.bedtime);
+const glassButton = () => {
+  const left = minutesLeft(S.turn);
   if (left === Infinity) return '';
-  const part = Math.min(100, Math.round((left / S.bedtime.daily) * 100));
-  return `<button class="pill round moon ${nearBed() ? 'near' : ''}" data-a="moon" style="--v:${part}%" aria-label="${minutes(left)} of play left">${ICON.hourglass}</button>`;
+  return `<button class="pill round glass ${nearEnd() ? 'near' : ''}" data-a="glass" style="--v:${Math.round((left / S.turn.given) * 100)}%" aria-label="${minutes(left)} of play left">${ICON.hourglass}</button>`;
 };
-const moon = () => {
-  const left = minutesLeft(S.bedtime);
+const glass = () =>
   open(
-    `${mid(big('hourglass'), `<h1>${minutes(left)} of play left</h1>`, p(`Then ${pet()} sleeps until morning. Math uses only half as much.`))}${back}`,
+    `${mid(big('hourglass'), `<h1>${minutes(minutesLeft(S.turn))} of play left</h1>`, p(`Then ${pet()} falls asleep.${S.turn.math ? ' Exploring uses no minutes.' : ''}`))}${back}`,
   );
-};
 
 /* Time counts while her side is on the screen and she is touching it. */
 let touchedAt = performance.now(),
@@ -992,20 +983,21 @@ let touchedAt = performance.now(),
 for (const name of ['pointerdown', 'pointermove', 'keydown'])
   addEventListener(name, () => (touchedAt = performance.now()), { capture: true, passive: true });
 const warn = (before) => {
-  const after = minutesLeft(S.bedtime);
+  const after = minutesLeft(S.turn);
   const passed = (n) => before > n && after <= n;
   if (after ? passed(NEAR) || passed(1) : before && !isIdle())
     toast(
-      !after
-        ? `${pet()} is ready for bed. Finish this first`
-        : after > 1
-          ? `${pet()} is getting sleepy. Bedtime soon`
-          : 'Almost bedtime!',
+      after
+        ? `${pet()} is getting sleepy. ${after} more minute${after === 1 ? '' : 's'}`
+        : `${pet()} is ready for bed. Finish this first`,
     );
 };
+const inMath = () => (inGame() ? World.mode() === 'math' : tab === 'desk');
 const countPlay = (ms) => {
-  const before = minutesLeft(S.bedtime);
-  spend(S.bedtime, ms * (inGame() && World.mode() === 'math' ? MATH_SHARE : 1));
+  if (S.turn.math && inMath()) return;
+  const before = minutesLeft(S.turn);
+  spend(S.turn, ms);
+  World.turn(minutesLeft(S.turn));
   unsaved += ms;
   if (unsaved > 1e4 || asleep()) {
     unsaved = 0;
@@ -1014,9 +1006,10 @@ const countPlay = (ms) => {
   warn(before);
 };
 const goToBed = (ms) => {
-  lateMs += ms;
+  if (inGame()) lateMs += ms;
+  const settled = shown === 'bed' || (tab === 'desk' && canExplore());
   if (inGame() && CARE.includes(World.mode()) && lateMs > WIND_DOWN_MS) World.leave();
-  else if (!inGame() && !sheet && shown !== 'bed') render();
+  else if (!inGame() && !sheet && !settled) render();
 };
 const beat = () => {
   const t = performance.now(),
@@ -1024,35 +1017,20 @@ const beat = () => {
   beatAt = t;
   if (document.hidden || stale) return;
   tellTime();
-  if (isMorning(S.bedtime, now(S))) {
-    clock();
-    if (shown === 'bed') wake();
-  }
   if (who !== 'kid' || !S.picked) return;
   if (asleep()) return goToBed(ms);
   lateMs = 0;
   if (t - touchedAt < IDLE_MS) countPlay(ms);
 };
 
-/* The parent's side of it. After the PIN it comes up by itself when the pet is asleep or nearly, and then one tap
-   goes straight back to playing. */
-let hurry = false;
-const timeLeft = () => {
-  const left = minutesLeft(S.bedtime);
-  if (!left) return `${pet()} is asleep until morning`;
-  return left === Infinity ? 'No limit' : `${minutes(left)} left today`;
+/* Handing over the phone, first thing after the PIN: math or not, then a tap on the minutes goes to her side. */
+const turnState = () => {
+  const left = minutesLeft(S.turn);
+  if (!left) return `Her turn is over. ${pet()} is asleep.`;
+  return left === Infinity ? 'She has no limit now.' : `She has ${minutes(left)} left.`;
 };
-const bedtime = () => {
-  const { daily } = S.bedtime;
-  const more = daily
-    ? `<div class="row">${MORE.map((n) => `<button class="go" data-a="more:${n}">+${n} min</button>`).join('')}</div>`
-    : asleep()
-      ? `<button class="go" data-a="more:0">Wake ${pet()} up</button>`
-      : '';
-  open(
-    `<h1>Bedtime</h1><p role="status">${timeLeft()}.</p>${more}${asleep() ? '' : '<button class="go alt" data-a="endplay">End play now</button>'}<div class="f"><h2>Every day</h2><div class="chips">${[...DAILY, 0].map((n) => `<button data-a="daily:${n}" aria-pressed="${daily === n}">${n ? `${n} min` : 'No limit'}</button>`).join('')}</div></div><p class="note">When the time is used up, ${pet()} goes to bed until 5 in the morning. She always gets to finish what she is doing. Math uses half, so ${minutes(daily || 30)} of play is ${minutes((daily || 30) / MATH_SHARE)} of math. If she hasn't done a room for her 7-day trail, she can still do one. When you end play, that is the end for today, and her trail stays safe.</p><p class="note">Coins can't buy time. Other phones count their own time.</p><button class="go alt" data-a="close">Done</button>`,
-  );
-};
+const turnCard = () =>
+  `<section class="turn"><h1>Hand over the phone</h1><p class="note" role="status">${turnState()}</p><div class="ask"><b>Math after time is up?</b><div class="chips"><button data-a="freemath:1" aria-pressed="${S.turn.math}">Yes</button><button data-a="freemath:0" aria-pressed="${!S.turn.math}">No</button></div></div><div class="row">${TURNS.map((n) => `<button class="go" data-a="turn:${n}">${n ? `${n} min` : 'No limit'}</button>`).join('')}</div>${asleep() ? '' : '<button class="go alt" data-a="endturn">End her turn now</button>'}<p class="note">${S.turn.math ? 'Math uses no minutes.' : 'Math uses minutes too.'}</p></section>`;
 
 /* ---------- Parent side ---------- */
 const asking = () => S.pin && !resetting;
@@ -1128,13 +1106,11 @@ const enter = () => {
   chest = null;
   who = 'grown';
   // Until her level is chosen or she has played, that is the first thing to do here.
-  tab = S.path.asked || Object.keys(S.path.rooms).length ? 'give' : 'lessons';
+  tab = asleep() || S.path.asked || Object.keys(S.path.rooms).length ? 'give' : 'lessons';
   render();
-  hurry = nearBed();
-  if (hurry) bedtime();
 };
 const give = () =>
-  `<div class="page">${edit ? '' : `<button class="job" data-a="bedtime">${ICON.moon}<span><b>Bedtime</b>${timeLeft()}</span><span class="pts">›</span></button>`}<h1>${edit ? 'Change habits' : `Give ${Money.set.sign ? 'money' : 'coins'}`}</h1>${edit ? '' : S.paid.length ? `<div class="wait"><span>${coins(total())} waiting in ${pet()}'s room</span><button data-a="undo">Undo last</button></div>` : p('One tap when she does something good.')}<div class="habits">${S.habits.map((h) => `<button data-a="${edit ? 'habit' : 'give'}:${h.id}" class="${h.n && !edit ? 'got' : ''}">${ICON[h.ic]}${esc(h.name)}${coins(h.pts)}${h.n && !edit ? `<i aria-label="Given ${h.n} today">${h.n > 1 ? h.n : '✓'}</i>` : ''}</button>`).join('')}${edit ? `<button data-a="habit:0">${ICON.plus}Add your own</button>` : ''}</div><button class="go alt" data-a="edit">${edit ? 'Finished' : 'Change habits'}</button></div>`;
+  `<div class="page">${edit ? '' : turnCard()}<h1>${edit ? 'Change habits' : `Give ${Money.set.sign ? 'money' : 'coins'}`}</h1>${edit ? '' : S.paid.length ? `<div class="wait"><span>${coins(total())} waiting in ${pet()}'s room</span><button data-a="undo">Undo last</button></div>` : p('One tap when she does something good.')}<div class="habits">${S.habits.map((h) => `<button data-a="${edit ? 'habit' : 'give'}:${h.id}" class="${h.n && !edit ? 'got' : ''}">${ICON[h.ic]}${esc(h.name)}${coins(h.pts)}${h.n && !edit ? `<i aria-label="Given ${h.n} today">${h.n > 1 ? h.n : '✓'}</i>` : ''}</button>`).join('')}${edit ? `<button data-a="habit:0">${ICON.plus}Add your own</button>` : ''}</div><button class="go alt" data-a="edit">${edit ? 'Finished' : 'Change habits'}</button></div>`;
 const PICS = ['star', 'shirt', 'bath', 'teeth', 'help', 'tidy', 'write', 'read'];
 const habit = () =>
   open(
@@ -1367,7 +1343,8 @@ const fill = (id, html) => {
 };
 const render = () => {
   const kid = who === 'kid',
-    inbed = kid && asleep();
+    over = kid && asleep(),
+    inbed = over && !(tab === 'desk' && canExplore());
   if (inbed) {
     tab = place = 'home';
     moving = '';
@@ -1399,7 +1376,8 @@ const render = () => {
   else World.home();
   World.pause(!see);
   World.dim(!S.stock.power);
-  World.drowsy(clamp(1 - (minutesLeft(S.bedtime) - 1) / NEAR, 0, 1));
+  World.drowsy(clamp(1 - (minutesLeft(S.turn) - 1) / NEAR, 0, 1));
+  World.turn(minutesLeft(S.turn));
   World.pet(S.cur, S.pets);
   if (see && JSON.stringify(S.wear) !== worn) {
     worn = JSON.stringify(S.wear);
@@ -1413,7 +1391,7 @@ const render = () => {
   fill(
     'head',
     kid
-      ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div>${onMap() ? trailButton() : ''}<div style="display:flex;gap:8px">${see && !inbed ? `${moonButton()}<button class="pill round" data-a="friends" aria-label="Friends">${ICON['red-paw']}</button>` : ''}<button class="pill round" data-a="pin" aria-label="Grown-ups${updateReady() ? ', a new version is ready' : ''}">${ICON.gear}${updateReady() ? '<i class="dot"></i>' : ''}</button></div></div>`
+      ? `<div class="bar"><div class="pill" id="purse" aria-label="${Money.text(S.pts)}" style="${Money.set.sign ? 'padding-left:14px' : ''}">${Money.purse(S.pts)}</div>${onMap() ? trailButton() : ''}<div style="display:flex;gap:8px">${see && !inbed ? `${glassButton()}<button class="pill round" data-a="friends" aria-label="Friends">${ICON['red-paw']}</button>` : ''}<button class="pill round" data-a="pin" aria-label="Grown-ups${updateReady() ? ', a new version is ready' : ''}">${ICON.gear}${updateReady() ? '<i class="dot"></i>' : ''}</button></div></div>`
       : `<div class="bar"><b>Parent side</b><button class="pill" data-a="kid">Back to ${pet()}</button></div>`,
   );
   v.innerHTML =
@@ -1425,17 +1403,17 @@ const render = () => {
   if (shown !== id) $('head').classList.remove('tucked');
   scrolled = v.scrollTop;
   shown = id;
-  $('tabs').hidden = inbed;
+  $('tabs').hidden = over && !canExplore();
   const n = stamped() ? 0 : 1;
-  $('tabs').style.gridTemplateColumns = `repeat(${kid && S.mkt === 'off' ? 3 : 4},1fr)`;
+  $('tabs').style.gridTemplateColumns = `repeat(${over ? 2 : kid && S.mkt === 'off' ? 3 : 4},1fr)`;
   fill(
     'tabs',
     (kid
       ? [
           ['desk', 'Explore', n],
           ['home', 'Home', 0],
-          ['shop', 'Shop', 0],
-          ...(S.mkt === 'off' ? [] : [['market', 'Market', 0]]),
+          ...(over ? [] : [['shop', 'Shop', 0]]),
+          ...(over || S.mkt === 'off' ? [] : [['market', 'Market', 0]]),
         ]
       : [
           ['give', 'Give', 0],
@@ -1542,27 +1520,19 @@ const A = {
   extras,
   trail,
   trailroom: trailRoom,
-  moon,
+  glass,
   clock: wallClock,
-  bedtime() {
-    hurry = false;
-    bedtime();
-  },
-  more(n) {
-    giveMore(S.bedtime, +n);
-    if (hurry) return A.kid();
-    render();
-    bedtime();
-  },
-  endplay() {
-    endPlay(S.bedtime);
-    close();
+  turn(n) {
+    startTurn(S.turn, +n);
     A.kid();
   },
-  daily(n) {
-    setDaily(S.bedtime, +n);
+  endturn() {
+    endTurn(S.turn);
+    A.kid();
+  },
+  freemath(on) {
+    S.turn.math = on === '1';
     render();
-    bedtime();
   },
   map() {
     cave = null;

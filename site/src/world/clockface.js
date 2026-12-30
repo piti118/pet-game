@@ -4,7 +4,8 @@ import { handsOf } from '../daytime.js';
 
 const HOUR = '#e0406a',
   MINUTE = '#2f78c8',
-  INK = '#4a2030';
+  INK = '#4a2030',
+  PLAY = '#a9e08f';
 const TURN = 2 * Math.PI;
 /** A point so far around the clock, from 0 to 1, and so far from the middle. */
 const at = (around, far) => [Math.sin(around * TURN) * far, -Math.cos(around * TURN) * far];
@@ -34,8 +35,9 @@ const hand = (x, color, wide, around, long) => {
 /** Until this is there, the numbers are painted in another letter. */
 export const lettersReady = document.fonts.load("900 20px 'Zen Maru Gothic'", '1').catch(() => {});
 
-/** `minutes` adds the numbers of the minutes, and colors the hour that the short hand is in. */
-export const paintClock = (canvas, date, { minutes = false } = {}) => {
+/** `minutes` adds the numbers of the minutes, and colors the hour that the short hand is in.
+    `left` colors the minutes she can still play: her turn is over when the long hand is through them. */
+export const paintClock = (canvas, date, { minutes = false, left = Infinity } = {}) => {
   const x = canvas.getContext('2d'),
     { hour, minute } = handsOf(date),
     rim = minutes ? 74 : 94; // where the hours end; the edge of the face is at 100
@@ -48,6 +50,13 @@ export const paintClock = (canvas, date, { minutes = false } = {}) => {
   x.beginPath();
   x.arc(0, 0, 100, 0, TURN);
   x.fill();
+  if (left > 0 && left < 60) {
+    x.fillStyle = PLAY;
+    x.beginPath();
+    x.moveTo(0, 0);
+    x.arc(0, 0, 100, (minute - 0.25) * TURN, (minute + left / 60 - 0.25) * TURN);
+    x.fill();
+  }
   if (minutes) {
     x.fillStyle = '#fffdf8';
     x.beginPath();

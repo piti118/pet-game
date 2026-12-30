@@ -1179,8 +1179,8 @@ M.sleep = {
   },
   hint: () => (asleep ? null : [lineX(song) * W, H * 0.72]),
 };
-/* Bedtime: the day's play is over. Nothing here answers a tap, so there is nothing to stay for. */
-let drowsy = 0; // from 0 to 1 as bedtime comes near
+/* In bed: her turn is over. Nothing here answers a tap, so there is nothing to stay for. */
+let drowsy = 0; // from 0 to 1 as the end of her turn comes near
 M.bed = {
   go() {
     asleep = true;
@@ -2847,11 +2847,15 @@ export const World = {
   home() {
     if (mode !== 'home') go('home');
   },
-  /** The pet is in bed until morning. */
+  /** The pet is in bed until her next turn. */
   bed() {
     if (mode !== 'bed') go('bed');
   },
-  /** How near bedtime is, from 0 to 1. */
+  /** Minutes of play left, or Infinity. The clock on the wall shows them. */
+  turn(minutes) {
+    house.turn(minutes);
+  },
+  /** How near the end of her turn is, from 0 to 1. */
   drowsy(d) {
     drowsy = d;
   },
