@@ -3,8 +3,11 @@ import { freshPath } from './journey.js';
 
 const DAY = 864e5;
 const HOUR = 36e5;
-const FADE_PER_HOUR = { eat: 5, wash: 3.5, play: 5, sleep: 4, brush: 3 };
+/* After a day away she is asked for a meal and a game. Bath, sleep and scratching come up every second day.
+   Dropping faster would not cost her more, because one visit fills everything up. It would only look sadder. */
+export const FADE_PER_HOUR = { eat: 3, wash: 1.7, play: 2.3, sleep: 2, brush: 1.2 };
 const LOWEST = 10;
+const LONGEST_WAIT = 24; // hours: a phone she didn't have for days finds the pet as after one day
 
 /** Now, plus any days a parent skipped while testing. */
 export const now = (S) => Date.now() + S.shift * DAY;
@@ -33,7 +36,8 @@ export const advance = (S, t) => {
   const day = dayOf(t);
   const hours = S.seen ? Math.max(0, (t - S.seen) / HOUR) : 0;
   S.seen = t;
-  for (const k in FADE_PER_HOUR) S.need[k] = Math.max(LOWEST, S.need[k] - FADE_PER_HOUR[k] * hours);
+  const waited = Math.min(LONGEST_WAIT, hours);
+  for (const k in FADE_PER_HOUR) S.need[k] = Math.max(LOWEST, S.need[k] - FADE_PER_HOUR[k] * waited);
   if (!S.day) S.day = S.last = day;
   if (day <= S.day) return '';
   S.day = day;
