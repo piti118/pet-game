@@ -125,8 +125,10 @@ const scenarios = {
       await g.page.locator('[data-a="questions"]').isVisible(),
       'her level is the first thing to choose',
     );
-    await g.act('tab:phone');
-    await g.shot('phone-page');
+    await g.act('tab:front');
+    await g.act('tab:settings');
+    await g.act('petchoice');
+    await g.shot('pet-choice');
     await g.act('adopt:mint');
     await g.act('movein:mint');
     S = await g.saved();
@@ -259,7 +261,7 @@ const scenarios = {
     await g.page.locator('#sheet [data-a="close"]').click();
 
     await parent();
-    await g.act('tab:give');
+    await g.act('tab:front');
     await g.act('endturn');
     assert.ok(await g.page.locator('.inbed').isVisible());
     assert.equal(await g.page.locator('#tabs').isVisible(), false, 'math has stopped too');
@@ -268,6 +270,98 @@ const scenarios = {
     await g.page.waitForTimeout(1500);
     assert.equal(await g.page.locator('.inbed').count(), 0);
     assert.equal(await g.page.locator('[data-a="glass"]').count(), 0);
+    return g;
+  },
+
+  async 'parent side: daily things on the first page, everything else still there behind Settings'() {
+    const path = { ...ownPath, rooms: { 'puzzle-1c-add': [0, 3] } };
+    const g = await open(site, withTime(12, { path, money: 'gold', trail: 2, last: today - 1, lost: 3 }));
+    const enter = async () => {
+      await g.act('pin');
+      await g.pin('4821');
+    };
+    const tap = (name) => g.page.locator(`[data-a="${name}"]`).last().tap(); // a sheet lies over the page
+    const wide = () => g.page.evaluate(() => document.querySelector('#view').scrollWidth - innerWidth);
+    await enter();
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+    ]) {
+      await g.page.setViewportSize({ width, height });
+      for (const n of [10, 20, 30, 0])
+        assert.ok(
+          await g.page.evaluate((name) => {
+            const box = document.querySelector(`[data-a="${name}"]`).getBoundingClientRect();
+            const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            return box.height >= 44 && !!top?.closest(`[data-a="${name}"]`);
+          }, `turn:${n}`),
+          `${n} minutes can be tapped without scrolling on ${width} by ${height}`,
+        );
+      for (const [name, up] of [
+        ['front', ''],
+        ['habits', 'front'],
+        ['math', 'front'],
+        ['settings', 'front'],
+        ['prices', 'settings'],
+      ]) {
+        if (name === 'prices') await tap('tab:settings');
+        if (up) await tap(`tab:${name}`);
+        assert.ok((await wide()) <= 0, `${name} on ${width}`);
+        await g.shot(`parent-${name}-${width}`);
+        if (up) await tap(`tab:${up}`);
+      }
+      await tap('tab:front');
+    }
+
+    // A present, taken back, and a habit of their own.
+    await tap('give:2');
+    assert.equal((await g.saved()).paid.length, 1);
+    await tap('undo');
+    assert.equal((await g.saved()).paid.length, 0);
+    await tap('tab:habits');
+    await tap('habit:0');
+    await g.page.fill('#hname', 'Fed the cat');
+    await tap('hsave');
+    assert.equal((await g.saved()).habits.at(-1).name, 'Fed the cat');
+    await tap('tab:front');
+
+    await tap('tab:math');
+    await tap('levels');
+    await tap('move:1');
+    assert.notEqual((await g.saved()).path.at, path.at);
+    await tap('move:-1');
+    await tap('close');
+    await tap('trails');
+    await tap('regain');
+    await tap('addday');
+    let S = await g.saved();
+    assert.deepEqual([S.trail, S.lost, S.path.at], [6, 0, path.at]);
+    await tap('close');
+    await tap('tab:front');
+
+    await tap('tab:settings');
+    await tap('selling');
+    await tap('mkt:after');
+    await tap('ask:on');
+    await tap('close');
+    assert.match(await g.page.textContent('#view'), /Market\s*After math/);
+    await tap('tab:prices');
+    const { price } = await g.saved();
+    await g.page.click('[data-keep="prices"] summary');
+    for (let i = 0; i < 2; i++) await tap('cost:berry:1'); // the list stays open
+    await tap('money');
+    await tap('cash:yen');
+    await tap('close');
+    S = await g.saved();
+    assert.deepEqual([S.mkt, S.ask, S.money, S.price.berry], ['after', 'on', 'yen', price.berry + 2]);
+    await tap('tab:settings');
+    await tap('safe');
+    await g.shot('parent-backup');
+    await tap('backup');
+    assert.match(await g.page.inputValue('#code'), /^MOKO/);
+    await tap('close');
+    await tap('kid');
+    assert.equal(await g.page.locator('#tabs').isVisible(), true);
     return g;
   },
 
@@ -561,9 +655,8 @@ const scenarios = {
     await g.shot('update-hint');
     await g.act('pin');
     await g.pin('4821');
+    await g.act('tab:front');
     await g.shot('update-banner');
-    await g.page.click('.wait [data-a="tab:phone"]');
-    await g.shot('update-ready');
     const before = await g.saved();
     await g.act('update');
     await g.runs('test-2');
@@ -582,7 +675,8 @@ const scenarios = {
     const g = await liveGame();
     await g.act('pin');
     await g.pin('4821');
-    await g.act('tab:phone');
+    await g.act('tab:front');
+    await g.act('tab:settings');
     const press = async (answer) => {
       await g.act('update');
       await g.page.waitForSelector(`#view :text("${answer}")`, { timeout: 20000 });
@@ -642,7 +736,7 @@ const scenarios = {
     );
     await g.act('pin');
     await g.pin(old.pin);
-    await g.act('tab:lessons');
+    await g.act('tab:math');
     const text = () => g.page.textContent('#ui');
     assert.match(await text(), /Your extra lessons.*Comes up as a daily quest.*once her map gets there/s);
     await g.page.locator('[data-a="readlessons"]').scrollIntoViewIfNeeded();
@@ -883,8 +977,9 @@ const scenarios = {
     await g.act('onward:home');
     await g.act('pin');
     await g.pin('4821');
-    await g.act('tab:lessons');
+    await g.act('tab:math');
     await g.shot('journey-later');
+    await g.act('levels');
     await g.act('move:-1');
     assert.equal((await g.saved()).path.at, 'puzzle-2a-mix');
     return g;
@@ -939,7 +1034,7 @@ const scenarios = {
     await g.act('map');
     await g.act('pin');
     await g.pin('4821');
-    await g.act('tab:lessons');
+    await g.act('tab:math');
     await g.page.locator('.skills').first().scrollIntoViewIfNeeded();
     await g.shot('mastery-skills');
     assert.match(

@@ -637,15 +637,107 @@ h2 {
   color: var(--ink);
   padding-left: 14px;
 }
-.grown #tabs {
-  border-top: 2px solid #eadfe4;
+.grown .bar h1 {
+  flex: 1;
+  font-size: 22px;
 }
-.grown #tabs [aria-current='page'] {
-  background: var(--ink);
-  color: #fff;
+.up {
+  width: 44px;
+  height: 44px;
+  margin-left: -10px;
+  padding-bottom: 6px;
+  font-size: 34px;
+  line-height: 1;
 }
 .grown .page {
-  padding-top: 18px;
+  padding: 14px 16px max(24px, env(safe-area-inset-bottom));
+}
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: -10px;
+}
+.small {
+  flex: none;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--blue);
+}
+/* A list of places to go, each with what it is set to now. */
+.rows {
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--puff);
+}
+.rows button {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 16px 8px 14px;
+  text-align: left;
+}
+.rows button + button {
+  border-top: 2px solid #f6e8ec;
+}
+.rows svg {
+  width: 40px;
+  height: 40px;
+}
+.rows b {
+  display: block;
+  font-size: 17px;
+}
+.rows span {
+  font-size: 14px;
+  color: var(--soft);
+}
+.rows b,
+.more summary {
+  color: var(--ink);
+}
+.rows em {
+  font-style: normal;
+  color: var(--red);
+}
+.rows i {
+  font-size: 24px;
+  font-style: normal;
+  color: var(--soft);
+}
+.more[open] {
+  display: grid;
+  gap: 10px;
+}
+.more summary {
+  min-height: 44px;
+  line-height: 44px;
+}
+.more[open] summary {
+  margin-bottom: 8px;
+}
+.grown .habits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.grown .habits button {
+  align-content: space-between;
+  gap: 2px;
+  padding: 10px 4px 8px;
+  border-radius: 18px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.grown .habits button > svg {
+  width: 46px;
+  height: 46px;
+}
+.grown .habits i {
+  top: 4px;
+  right: 4px;
 }
 .grown .job {
   border: 2px solid #eadfe4;
@@ -2866,9 +2958,6 @@ textarea {
   border-radius: 50%;
   background: var(--blue);
 }
-.page:has(+ .page) {
-  padding-bottom: 0;
-}
 
 /* ---------- Playroom (world/room.js) ---------- */
 img.p {
@@ -3092,8 +3181,8 @@ img.big {
 }
 .turn {
   display: grid;
-  gap: 10px;
-  padding: 16px;
+  gap: 4px;
+  padding: 14px 16px 18px;
   border-radius: 22px;
   background: var(--pale);
 }
@@ -3102,23 +3191,47 @@ img.big {
 }
 .turn .row .go {
   padding: 0 2px;
-  font-size: 16px;
+  font-size: clamp(14px, 4vw, 16px);
   white-space: nowrap;
 }
 .turn .ask {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 44px;
+  text-align: left;
+}
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  border-radius: 16px;
+  background: #b9a3ad;
+}
+.switch::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 26px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+[aria-checked='true'] .switch {
+  background: #3f8430;
+}
+[aria-checked='true'] .switch::before {
+  transform: translateX(20px);
 }
 
 /* What she knows, for a parent. */
 .skills {
-  margin: 8px 0;
   padding: 10px 14px;
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--card);
+  box-shadow: var(--puff);
 }
 .skills summary b {
   margin-right: 10px;
