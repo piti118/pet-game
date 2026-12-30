@@ -48,7 +48,7 @@ import {
   starPath,
   bits,
 } from './props.js';
-import { PETS, KINDS } from '../catalog.js';
+import { PETS, KINDS, NEIGHBOURS } from '../catalog.js';
 import { isPuzzle, makeQuestion, nextPuzzle } from '../exercises.js';
 import { lookOf } from '../puzzles/index.js';
 import { Board } from './board.js';
@@ -61,7 +61,7 @@ import { createPlaces } from './places.js';
 import { STEPS, createPace } from './pace.js';
 import { FINE } from './look.js';
 import { setVoice, tone, tada, squeak, wake, pop, yum, water, box, ac } from './sound.js';
-import { MIX, SHINY, TOPS, TREATS } from './kitchen.js';
+import { LEAF, MIX, SHINY, TOPS, TREATS } from './kitchen.js';
 import { ICON } from '../art.js';
 import { Money } from '../money.js';
 
@@ -2016,7 +2016,9 @@ M.cook = {
 };
 
 /* ---------- Market: neighbours come one at a time. She hands over treats and gives change. ----------
-   Money here is in gold coins; Money shows it in the family's currency. A wrong answer is counted together and never costs her anything. */
+   Money here is in gold coins; `money` shows it in the family's currency. A wrong answer is counted together and never costs her anything.
+   In the play market (`opt.pretend`) they pay with leaves, and wear one so that she sees it is pretend. */
+const money = () => (opt.pretend ? Money.leaves : Money);
 const legs = (p) => {
     for (const s of [-1, 1]) {
       p.foot(s * 0.4, 0.1, 0.8, 0.2, 0.12, 0.26);
@@ -2025,7 +2027,6 @@ const legs = (p) => {
   },
   CUST = {
     bunny: {
-      n: 'Bunny',
       c: 0xffffff,
       ear: 0xffc9d8,
       build(p) {
@@ -2034,7 +2035,6 @@ const legs = (p) => {
       },
     },
     chick: {
-      n: 'Chick',
       c: 0xffe27a,
       ear: 0xffc21f,
       build(p) {
@@ -2046,7 +2046,6 @@ const legs = (p) => {
       },
     },
     bear: {
-      n: 'Bear',
       c: 0xc98d5e,
       ear: 0xf0c8a0,
       build(p) {
@@ -2058,7 +2057,6 @@ const legs = (p) => {
       },
     },
     frog: {
-      n: 'Frog',
       c: 0xa6dc8a,
       ear: 0xa6dc8a,
       build(p) {
@@ -2071,7 +2069,6 @@ const legs = (p) => {
       },
     },
     mouse: {
-      n: 'Mouse',
       c: 0xcfc4dc,
       ear: 0xffb9cb,
       build(p) {
@@ -2096,6 +2093,15 @@ for (const k in CUST)
     },
     CUST[k],
   );
+const leafHat = new T.Group();
+{
+  const p = part(leafHat, [0, 0, 0], 'gloss');
+  LEAF(p);
+  p.seal();
+  leafHat.position.set(0.05, 1.12, 0.12);
+  leafHat.rotation.set(-0.35, 0, -0.5);
+  leafHat.scale.setScalar(0.34);
+}
 const setCust = (k) => {
   S.remove(P.g);
   P = pet(k);
@@ -2103,10 +2109,12 @@ const setCust = (k) => {
   setVoice(P.c.v);
   shadeTo(P, 1);
   dress();
+  if (opt.pretend) P.head.add(leafHat);
 };
 let sale = null;
 const ways = (t, most) => {
-  const all = Money.coins()
+  const all = money()
+    .coins()
     .flatMap((c) => [[c.n], [c.n, c.n]])
     .map((a) => [a.reduce((x, y) => x + y), a])
     .filter(([s, a]) => s > t && s <= most && (a.length < 2 || a[0] < t))
@@ -2115,7 +2123,7 @@ const ways = (t, most) => {
 };
 const exact = (t) => {
   const a = [];
-  for (const c of Money.coins().reverse())
+  for (const c of money().coins().reverse())
     while (t >= c.n) {
       a.push(c.n);
       t -= c.n;
@@ -2123,8 +2131,10 @@ const exact = (t) => {
   return a;
 };
 const cash = (n) => {
-    const c = Money.coins().find((c) => c.n === n);
-    return `<span class="cash${c?.note ? ' note' : ''}">${Money.face(n)}</span>`;
+    const c = money()
+      .coins()
+      .find((c) => c.n === n);
+    return `<span class="cash${opt.pretend ? ' leaf' : c?.note ? ' note' : ''}">${money().face(n)}</span>`;
   },
   plural = (n) => (n > 1 ? opt.r : opt.r.slice(0, -1));
 const TASTE = [1, 2, 0, 2, 1]; // how far above the usual price each neighbour goes
@@ -2135,7 +2145,8 @@ const nextCust = () => {
   act = { k: 'hop', t: 0 };
   squeak(1.2);
   sale = {
-    who: CUST[k].n,
+    k,
+    who: NEIGHBOURS[k],
     n: min(opt.left, opt.wants[i]),
     given: 0,
     back: [],
@@ -2146,7 +2157,7 @@ const nextCust = () => {
   const over = opt.price - opt.fair;
   if (over > TASTE[(i + opt.day) % 5]) {
     sale.step = 'bye';
-    say(`${Money.text(opt.price)}? Too much for me`);
+    say(`${money().text(opt.price)}? Too much for me`);
     act = { k: 'no', t: 0 };
     drawSale();
     after(2.6, served);
@@ -2163,7 +2174,7 @@ const served = () => {
   opt.served++;
   cb.served?.({ served: opt.served, left: opt.left });
   if (opt.served >= opt.wants.length || !opt.left) {
-    say('All done for today!');
+    say(opt.pretend ? 'What a busy stall!' : 'All done for today!');
     sale = null;
     $('math').hidden = true;
     tada();
@@ -2195,7 +2206,7 @@ const drawSale = (o = {}) => {
   const paid = s.total + s.due,
     back = s.back.reduce((a, b) => a + b, 0);
   $('order').innerHTML =
-    `<div class="deal"><span>${s.n} ${plural(s.n)}<br><b>${Money.face(s.total)}</b></span><span>${s.who} gives<br>${s.paid.map(cash).join('')}</span></div>`;
+    `<div class="deal"><span>${s.n} ${plural(s.n)}<br><b>${money().face(s.total)}</b></span><span>${s.who} gives<br>${s.paid.map(cash).join('')}</span></div>`;
   if (!s.due) {
     $('work').innerHTML = '';
     $('acts').innerHTML = `<button id="serve">Just right! Take it</button>`;
@@ -2210,13 +2221,14 @@ const drawSale = (o = {}) => {
     }).join('');
   $('work').innerHTML =
     (boxes ? `<div class="coins">${cells}</div>` : '') +
-    `<div class="tray">Change: <b>${Money.face(back)}</b><button id="takeback" ${back ? '' : 'disabled'}>Take back</button></div>`;
+    `<div class="tray">Change: <b>${money().face(back)}</b><button id="takeback" ${back ? '' : 'disabled'}>Take back</button></div>`;
   $('acts').innerHTML =
-    Money.coins()
+    money()
+      .coins()
       .filter((c) => c.n <= Math.max(s.due, 5))
       .map(
         (c) =>
-          `<button data-coin="${c.n}" ${s.lock ? 'disabled' : ''} aria-label="Give back ${Money.face(c.n)}">${cash(c.n)}</button>`,
+          `<button data-coin="${c.n}" ${s.lock ? 'disabled' : ''} aria-label="Give back ${money().face(c.n)}">${cash(c.n)}</button>`,
       )
       .join('') + `<button id="serve" ${s.lock || !back ? 'disabled' : ''}>Give</button>`;
 };
@@ -2230,7 +2242,7 @@ const paidUp = () => {
   act = { k: 'love', t: 0 };
   say(s.helped ? 'Thank you! You fixed it' : 'Thank you!');
   $('acts').innerHTML = '';
-  cb.sold?.({ n: s.n, got: s.total, right: s.due > 0 && !s.helped, helped: s.helped });
+  cb.sold?.({ who: s.k, n: s.n, got: s.total, right: s.due > 0 && !s.helped, helped: s.helped });
   after(1.9, served);
 };
 const change = () => {
@@ -2254,7 +2266,7 @@ const change = () => {
       after(0.4, step);
     } else {
       s.lock = false;
-      say(back < s.due ? `${Money.face(s.due - back)} more!` : `${Money.face(back - s.due)} too much!`);
+      say(back < s.due ? `${money().face(s.due - back)} more!` : `${money().face(back - s.due)} too much!`);
       drawSale({ count: back, miss: true });
     }
   };
@@ -2264,10 +2276,12 @@ M.market = {
   go() {
     mathSize = 0.56;
     $('math').hidden = false;
+    $('math').classList.toggle('pretend', !!opt.pretend);
     nextCust();
   },
   end() {
     $('math').hidden = true;
+    $('math').classList.remove('pretend');
     $('order').innerHTML = $('work').innerHTML = $('acts').innerHTML = '';
     sale = null;
     setPet(SAVE.cur);
@@ -2762,7 +2776,6 @@ requestAnimationFrame(frame);
 /* What the app may ask of the 3D side. */
 export const World = {
   FACE,
-  CUST: Object.keys(CUST),
   on(f) {
     cb = f;
   },

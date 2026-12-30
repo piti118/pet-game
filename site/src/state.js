@@ -7,7 +7,7 @@
      that turns the old shape into the new one. Never edit an old step.
    - Then add a real save of the new shape to tests/saves/. Never change the files already there. */
 import { ICON } from './art.js';
-import { BATCH, COOK, ITEMS, KINDS, slotOf } from './catalog.js';
+import { BATCH, COOK, ITEMS, KINDS, STICKERS, slotOf } from './catalog.js';
 import { DECOR, freshDecor, mendDecor } from './decor.js';
 import { clamp } from './dom.js';
 import { BASIC, canPlay, getPack } from './exercises.js';
@@ -85,6 +85,7 @@ export const fresh = () => ({
   good: 0,
   ask: 'auto',
   mkt: 'day',
+  stickers: [], // from the play market
   rest: 0,
 });
 const num = Number.isFinite,
@@ -167,6 +168,7 @@ export const mend = (o) => {
   b.sell = clamp(b.sell, 1, 3);
   if (['auto', 'on', 'off'].includes(o.ask)) b.ask = o.ask;
   if (['day', 'after', 'off'].includes(o.mkt)) b.mkt = o.mkt;
+  if (Array.isArray(o.stickers)) b.stickers = STICKERS.filter((k) => o.stickers.includes(k));
   const q = o.batch,
     z = o.stall;
   if (q && Object.hasOwn(COOK, q.r) && num(q.n))

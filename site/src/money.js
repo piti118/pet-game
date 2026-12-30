@@ -1,5 +1,6 @@
 /* Money. Everything she owns is counted in gold coins. A currency only changes how that is shown and
-   which coins she counts with, so switching never touches her savings. */
+   which coins she counts with, so switching never touches her savings.
+   Money.leaves is the pretend money of the play market: the same coins to count with, but as leaves. */
 import { ICON } from './art.js';
 
 export const Money = (() => {
@@ -14,8 +15,11 @@ export const Money = (() => {
     gbp: { name: 'British pounds', sign: '£', worth: 1, coins: [1, 2, 5, 10], notes: 5 },
   };
   let cur = SETS.gold;
+  const LEAF = ICON.leaf;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'),
-    num = (n) => (n * cur.worth).toLocaleString('en-US');
+    num = (n) => (n * cur.worth).toLocaleString('en-US'),
+    // The coins she gives change with, in gold coins, smallest first.
+    coins = () => cur.coins.map((c) => ({ n: c / cur.worth, note: !!cur.notes && c >= cur.notes }));
   /* A parent's own currency. The smallest coin must equal one gold coin, or some change could not be given. */
   const check = (o) => {
     const name = String(o?.name || '')
@@ -50,8 +54,13 @@ export const Money = (() => {
     html: (n) => `<span class="price">${cur.sign ? esc(cur.sign) + num(n) : COIN + num(n)}</span>`,
     text: (n) => (cur.sign ? cur.sign + num(n) : `${num(n)} ${n === 1 ? 'coin' : 'coins'}`),
     purse: (n) => (cur.sign ? `<b>${esc(cur.sign)}${num(n)}</b>` : `${COIN}<b>${num(n)}</b>`),
-    // The coins she gives change with, in gold coins, smallest first.
-    coins: () => cur.coins.map((c) => ({ n: c / cur.worth, note: !!cur.notes && c >= cur.notes })),
+    coins,
     face: (n) => esc(cur.sign) + num(n),
+    leaves: {
+      html: (n) => `<span class="price leaves">${LEAF}${num(n)}</span>`,
+      text: (n) => `${num(n)} ${num(n) === '1' ? 'leaf' : 'leaves'}`,
+      coins,
+      face: num,
+    },
   };
 })();

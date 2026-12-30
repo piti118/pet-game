@@ -5,7 +5,8 @@ import { T, PI, V, blob, cos, mat, max, min, sin } from '/src/world/scene.js';
 import { part } from '/src/world/build.js';
 import { FOODS } from '/src/world/props.js';
 import { OUT } from '/src/world/outfits.js';
-import { MIX, TOPS, TREATS } from '/src/world/kitchen.js';
+import { pet, shadeTo } from '/src/world/pets.js';
+import { LEAF, MIX, TOPS, TREATS } from '/src/world/kitchen.js';
 
 const RED = 0xf0485f,
   DEEP = 0xc92f49,
@@ -350,6 +351,17 @@ const CHEST = (open) =>
       });
     },
     [-0.32, 0.26],
+  );
+const NEIGHBOUR = (k) =>
+  is(
+    (g) => {
+      const q = pet(k);
+      q.head.position.y = q.c.base;
+      for (const a of q.arcs.concat(q.sour)) a.visible = false;
+      shadeTo(q, 1);
+      g.add(q.g);
+    },
+    [0.22, 0.06],
   );
 /** Bigger pictures. */
 const SCENERY = {
@@ -888,6 +900,12 @@ export const MODELS = {
     },
     [-0.35, 0.7],
   ),
+  leaf: is((g) => made(g, 'gloss', LEAF), [-0.2, 0.05, -0.5]),
+  bunny: NEIGHBOUR('bunny'),
+  chick: NEIGHBOUR('chick'),
+  bear: NEIGHBOUR('bear'),
+  frog: NEIGHBOUR('frog'),
+  mouse: NEIGHBOUR('mouse'),
   market: is(
     (g) => {
       made(g, 'cloth', (p) => {
