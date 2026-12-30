@@ -512,8 +512,10 @@ const scenarios = {
     assert.match(await g.page.textContent('#toast'), /Updated to version test-2/);
     await g.shot('update-done');
     const after = await g.saved();
-    for (const key of Object.keys(before).filter((k) => !['seen', 'need'].includes(k)))
+    for (const key of Object.keys(before).filter((k) => !['seen', 'need', 'bedtime'].includes(k)))
       assert.deepEqual(after[key], before[key], key);
+    const used = before.bedtime.left - after.bedtime.left;
+    assert.ok(used >= 0 && used < 6e4, 'the day of play goes on where it was');
     assert.equal(await g.page.locator('.bar .dot').count(), 0);
     return g;
   },
@@ -1139,8 +1141,8 @@ const scenarios = {
     let S = await g.saved();
     assert.equal(S.stickers.length, 4);
     assert.ok(S.stickers.every((k) => k.endsWith('-pancakes')));
-    const { stickers: _, seen: __, ...rest } = S;
-    const { stickers: ___, seen: ____, ...same } = before;
+    const { stickers: _, seen: __, bedtime: _a, ...rest } = S;
+    const { stickers: ___, seen: ____, bedtime: _b, ...same } = before;
     assert.deepEqual(rest, same, 'coins, ingredients, treats and the real market stay as they were');
 
     // Leaving halfway loses nothing, and the real market tomorrow pays real coins.
