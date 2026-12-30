@@ -1,25 +1,17 @@
 /* The puzzle board under the pet: draws a question, lets her tap or drag, and gives help.
    What is right or wrong is decided in puzzles/. Nothing here knows about coins or saves. */
 import { $ } from '../dom.js';
-import {
-  MOST_BLOCKS,
-  RULER,
-  TICKS,
-  basketTotal,
-  blocksWorth,
-  clueFits,
-  clueText,
-  hopsReach,
-  neighbours,
-} from '../puzzles/boards.js';
+import { MOST_BLOCKS, RULER, TICKS, clueFits, clueText, hopsReach, neighbours } from '../puzzles/boards.js';
+import { askHelp, freshTurn, miss } from '../puzzles/help.js';
 import { play, usesTiles } from '../puzzles/index.js';
 import { broken } from '../puzzles/tiles.js';
 import { ICON } from '../art.js';
 import { PICTURE_VIEW } from './pictures.js';
 import { pop, tone } from './sound.js';
 
-/* b: the question on screen. on: what the game wants to hear about. */
+/* b: the question on screen. turn: her tries and help for this torch. on: what the game wants to hear about. */
 let b = null;
+let turn = freshTurn();
 let on = {};
 let faces = () => '';
 const PICTURE = { berry: ICON.berry, cookie: ICON.cookies, star: ICON.star, drop: ICON.drop };
@@ -36,8 +28,7 @@ const nameFor = (kind, t) => (kind === 'lineup' ? `Friend ${t.v + 1}` : t.t);
 const tileHtml = (i, slot = null) => {
   const { q } = b;
   const t = q.tiles[i];
-  const fixed = b.kept.includes(slot);
-  return `<button class="tile ${fixed ? 'kept' : ''} ${b.fresh === i ? 'new' : ''}" data-tile="${i}" ${slot === null ? '' : `data-from="${slot}"`} ${fixed ? 'disabled' : ''} aria-label="${nameFor(q.kind, t)}">${labelOf(q.kind, t)}</button>`;
+  return `<button class="tile ${b.fresh === i ? 'new' : ''}" data-tile="${i}" ${slot === null ? '' : `data-from="${slot}"`} aria-label="${nameFor(q.kind, t)}">${labelOf(q.kind, t)}</button>`;
 };
 const cell = (i) => {
   const c = b.q.cells[i];
@@ -113,7 +104,6 @@ const drawTiles = () => {
 };
 /** Put a tile in a place. What lay there goes back, or swaps when the tile came from another place. */
 const place = (tile, slot) => {
-  if (b.kept.includes(slot)) return;
   const at = [...b.state];
   const from = at.indexOf(tile);
   const there = at[slot];
@@ -153,7 +143,7 @@ const VIEW = {
         .filter((_, i) => state[i])
         .map((n) => `<span>${n}</span>`)
         .join(' + ') || '<em>?</em>'
-    }${b.helped ? ` <small>makes ${basketTotal(q, state)}</small>` : ''}</div>${cards('pick1')}`,
+    }</div>${cards('pick1')}`,
   mystery: ({ q }) =>
     `<div class="clues">${q.clues.map((c) => `<p class="${b.badCard !== null && !clueFits(c, q.cards[b.badCard]) ? 'bad' : ''}">${clueText(c)}</p>`).join('')}</div>${cards('cross')}`,
   path: ({ q, state }) => {
@@ -183,14 +173,14 @@ const VIEW = {
       q.rule === 'visit'
         ? `<div class="sumline">Steps: <b>${state.length - 1}</b> of ${q.steps}</div>`
         : q.rule === 'sum'
-          ? `<div class="sumline"><b>${q.total}</b> = ${b.helped ? state.reduce((a, i) => a + q.cells[i], 0) : state.map((i) => q.cells[i]).join(' + ')}</div>`
+          ? `<div class="sumline"><b>${q.total}</b> = ${state.map((i) => q.cells[i]).join(' + ')}</div>`
           : '';
     return `${count}<div class="walk" style="--n:${q.size}" data-walk>${times(q.size * q.size, (i) => `<button data-cell="${i}" class="${kindOf(i)}" aria-label="Square ${i + 1}${q.cells ? ', ' + q.cells[i] : ''}">${inside(i)}</button>`)}<svg viewBox="0 0 ${q.size * 60} ${q.size * 60}" aria-hidden="true"><polyline points="${state.map(middle).join(' ')}"/></svg></div>`;
   },
   blocks: ({ q, state }) => {
     const from = 3 - q.places;
     const used = state.reduce((x, y) => x + y, 0);
-    return `<div class="sumline"><b>${q.total}</b>${q.count ? `<span>${used} of ${q.count} blocks</span>` : ''}${b.helped ? `<small>That is ${blocksWorth(state)}</small>` : ''}</div><div class="blocks">${PIECE.map((name, i) => (i < from ? '' : `<div><div class="heap ${name}">${times(state[i], () => '<i></i>')}</div><div class="nudge"><button data-block="${i}:-1" aria-label="One ${name} less" ${state[i] ? '' : 'disabled'}>−</button><em>${[100, 10, 1][i]}</em><button data-block="${i}:1" aria-label="One ${name} more" ${state[i] < MOST_BLOCKS[i] ? '' : 'disabled'}>+</button></div></div>`)).join('')}</div>`;
+    return `<div class="sumline"><b>${q.total}</b>${q.count ? `<span>${used} of ${q.count} blocks</span>` : ''}</div><div class="blocks">${PIECE.map((name, i) => (i < from ? '' : `<div><div class="heap ${name}">${times(state[i], () => '<i></i>')}</div><div class="nudge"><button data-block="${i}:-1" aria-label="One ${name} less" ${state[i] ? '' : 'disabled'}>−</button><em>${[100, 10, 1][i]}</em><button data-block="${i}:1" aria-label="One ${name} more" ${state[i] < MOST_BLOCKS[i] ? '' : 'disabled'}>+</button></div></div>`)).join('')}</div>`;
   },
   hops: ({ q, state }) => {
     const { stops, x } = lineFor(q, state);
@@ -226,7 +216,7 @@ const VIEW = {
   spot: ({ q, state }) => {
     const x = (n) => slideX('spot', n);
     const label = (i) => `<text x="${x(i)}" y="110">${q.start + i * q.unit}</text>`;
-    const ends = b.helped && q.between ? q.between.map((n) => (n - q.start) / q.unit) : [];
+    const ends = b.clue && q.between ? q.between.map((n) => (n - q.start) / q.unit) : [];
     return `<svg class="line drag" viewBox="0 0 340 118" data-slide role="img" aria-label="Marker on step ${state} of ${TICKS}"><path class="base" d="M8 78h324"/>${times(TICKS + 1, (i) => `<path d="M${x(i)} ${i % 10 ? (i % 5 ? 72 : 68) : 62}V${i % 10 ? (i % 5 ? 84 : 88) : 94}"/>`)}${[0, 10, 20].map(label).join('')}${ends.map((i) => `<circle class="end" cx="${x(i)}" cy="78" r="7"/>`).join('')}<path class="pointer" d="M${x(state)} 74l-15-26a17 17 0 1 1 30 0z"/><circle cx="${x(state)}" cy="38" r="6" fill="#fff"/></svg>${nudge(['Back', 'On'])}`;
   },
 };
@@ -263,7 +253,7 @@ const draw = () => {
   $('work').innerHTML = usesTiles(q.kind) ? drawTiles() : VIEW[q.kind](b);
   $('acts').innerHTML = demo
     ? `<button id="again" ${lock ? 'disabled' : ''}>Watch again</button><button id="serve">My turn!</button>`
-    : `<button id="hint" ${lock ? 'disabled' : ''}>${BULB}Help</button><button id="serve" ${lock || !play.ready(q, state) ? 'disabled' : ''}>${ICON.bell}Ding!</button>`;
+    : `<button id="hint" ${lock || turn.tryFirst ? 'disabled' : ''}>${BULB}${turn.tryFirst ? 'You try' : 'Help'}</button><button id="serve" ${lock || b.rung || !play.ready(q, state) ? 'disabled' : ''}>${ICON.bell}Ding!</button>`;
   $('math').classList.toggle('demo', demo);
   on.drawn();
   b.fresh = null;
@@ -271,6 +261,7 @@ const draw = () => {
 const change = (state, fresh = null) => {
   b.state = state;
   b.fresh = fresh;
+  b.rung = false;
   b.bad = [];
   b.badCard = null;
   tone(440, 0.12, 0.1, 'triangle', 560);
@@ -278,63 +269,24 @@ const change = (state, fresh = null) => {
 };
 
 /* ---------- Help, checking and the worked example ---------- */
-/* One step towards an answer. A tile the game put down stays, so help never goes round in circles. */
-const helpOnce = () => {
-  const { q, state } = b;
-  if (play.right(q, state)) return;
-  const next = play.help(q, state);
-  if (usesTiles(q.kind)) b.kept.push(next.findIndex((t, i) => t !== state[i] && t === q.answer[i]));
-  change(next);
-};
 const showWrong = () => {
   const { q, state } = b;
   if (usesTiles(q.kind)) b.bad = broken(q, state);
-  if (Number.isInteger(q.answer) && q.options) b.badCard = state;
-  if (q.kind === 'mystery' || q.kind === 'gather') b.badCard = state.findIndex((x, i) => x !== q.answer[i]);
+  if (q.options) b.badCard = state;
+  // Only what she tapped by mistake. What she missed is for her to find.
+  if (q.kind === 'mystery' || q.kind === 'gather') b.badCard = state.findIndex((x, i) => x && !q.answer[i]);
 };
-const check = () => {
-  const { q, state } = b;
-  tone(1568, 0.7, 0.1);
-  if (play.right(q, state)) {
-    b.lock = true;
-    draw();
-    on.right(b.helped);
-    return;
-  }
-  b.helped = true;
-  b.tries++;
-  on.wrong();
-  tellHer(play.tell(q, state));
-  showWrong();
-  draw();
-  if (b.tries < 2) return;
-  b.lock = true;
-  draw();
-  const mine = b;
-  on.after(1.8, () => {
-    if (b !== mine) return;
-    b.lock = false;
-    helpOnce();
-    on.say("Here's a bit of help");
-  });
-};
-const hint = () => {
-  b.helped = true;
-  helpOnce();
-  tellHer(play.right(b.q, b.state) ? 'Now ring the bell' : play.how(b.q));
-};
-
-const begin = (q, demo, helped = false) => {
+const begin = (q, { demo = false, state = play.start(q), marks = [] } = {}) => {
   b = {
     q,
     demo,
-    state: play.start(q),
-    kept: [],
+    state,
+    marks,
     bad: [],
     badCard: null,
     fresh: null,
-    helped,
-    tries: 0,
+    clue: false,
+    rung: false, // this answer was wrong: change it before ringing again
     lock: demo,
   };
   tellHer(play.ask(q), demo ? play.how(q) : '');
@@ -342,7 +294,7 @@ const begin = (q, demo, helped = false) => {
 };
 /* The game solves one like it, a step at a time, then hands over. */
 const showHow = (sample, after) => {
-  begin(sample, true);
+  begin(sample, { demo: true });
   const mine = b;
   mine.next = after;
   const step = () => {
@@ -357,17 +309,62 @@ const showHow = (sample, after) => {
   };
   on.after(1.8, step);
 };
+/* An example with other numbers. Her own work waits for her. */
+const example = () => {
+  const { q, state, marks } = b;
+  showHow(on.another(q), () => begin(q, { state, marks }));
+};
+const goOn = ({ next, example: show }) => {
+  if (next === 'same') {
+    b.lock = false;
+    if (show) example();
+    else draw();
+    return;
+  }
+  const { q, showFirst } = next === 'easier' ? on.easier() : { q: on.another(b.q) };
+  if (show || showFirst) showHow(on.another(q), () => begin(q));
+  else begin(q);
+};
+const check = () => {
+  const { q, state } = b;
+  tone(1568, 0.7, 0.1);
+  b.lock = true;
+  if (play.right(q, state)) {
+    draw();
+    on.right(turn.missed);
+    return;
+  }
+  const then = miss(turn, q);
+  on.wrong();
+  tellHer(play.tell(q, state));
+  b.rung = true;
+  showWrong();
+  draw();
+  const mine = b;
+  // Time to look at what was wrong before going on.
+  on.after(then.next === 'same' && !then.example ? 0.8 : 2.6, () => {
+    if (b === mine) goOn(then);
+  });
+};
+const help = () => {
+  if (askHelp(turn, !on.aloud() || !!voice()) === 'example') return example();
+  b.clue = true;
+  tellHer(play.how(b.q));
+  draw();
+};
 
 export const Board = {
-  /** `api`: say, after, aloud(), drawn(), right(helped), wrong(), shown(), teach(q, helped). `face(k)`: a picture of friend k. */
+  /** `api`: say, after, aloud(), drawn(), right(missed), wrong(), shown(), and for new questions another(q) and
+      easier(). `face(k)`: a picture of friend k. */
   setUp(api, face) {
     on = api;
     faces = face;
   },
-  /** Ask a question. With a sample, that one is played out first. */
-  ask(q, sample = null, helped = false) {
-    if (sample) showHow(sample, () => begin(q, false, helped));
-    else begin(q, false, helped);
+  /** Ask a question, for a new torch. With a sample, that one is played out first. */
+  ask(q, sample = null) {
+    turn = freshTurn();
+    if (sample) showHow(sample, () => begin(q));
+    else begin(q);
   },
   close() {
     b = null;
@@ -396,8 +393,16 @@ const tapTile = (d) => {
   const slot = b.state.indexOf(null);
   if (slot >= 0) place(+d.tile, slot);
 };
+/* Touching a berry ticks it off, so she can keep count herself. */
+const markOff = (i) => {
+  b.marks = b.marks.includes(i) ? b.marks.filter((x) => x !== i) : [...b.marks, i];
+  pop();
+  draw();
+};
 $('math').addEventListener('click', (e) => {
   const el = e.target.closest('button');
+  const spot = e.target.closest('[data-mark]');
+  if (b && spot && !el && !b.lock) return markOff(+spot.dataset.mark);
   if (!b || !el || el.disabled) return;
   if (el.id === 'serve') {
     if (b.demo) {
@@ -409,8 +414,8 @@ $('math').addEventListener('click', (e) => {
   if (el.id === 'again') return showHow(b.q, b.next);
   if (b.lock || b.demo) return;
   const d = el.dataset;
-  if (el.id === 'hint') hint();
-  else if (el.id === 'tell') on.teach(b.q, b.helped);
+  if (el.id === 'hint') help();
+  else if (el.id === 'tell') example();
   else if (el.id === 'read') readOut(play.ask(b.q));
   else if (d.option) change(+d.option);
   else if (d.card) change(b.state.map((x, i) => (i === +d.card ? !x : x)));
@@ -521,7 +526,7 @@ const drop = (e) => {
     return tapTile(data);
   }
   const slot = under(e, '[data-slot]');
-  if (slot && !b.kept.includes(+slot.dataset.slot)) place(+data.tile, +slot.dataset.slot);
+  if (slot) place(+data.tile, +slot.dataset.slot);
   else if (!slot && data.from !== undefined) takeOut(+data.from);
   else draw();
 };

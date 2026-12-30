@@ -77,7 +77,7 @@ const howmany = {
   tell: (q, at) =>
     q.rule === 'find'
       ? `There are ${q.options[at].length} here. We want ${q.n}`
-      : `It is not ${q.options[at]}. Let's count again`,
+      : `It is not ${q.options[at]}. Count one by one`,
 };
 
 /* ---------- Which has more? ---------- */
@@ -105,7 +105,7 @@ const most = {
   },
   how: () => 'Count each group. Big or small, each berry is one',
   ...CHOICE,
-  tell: (q, at) => `That one has ${q.options[at].spots.length}. Count the others`,
+  tell: (q, at) => `That one has ${q.options[at].spots.length}. Count each one`,
 };
 
 /* ---------- Which is longest? ---------- */
