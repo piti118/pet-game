@@ -1897,8 +1897,25 @@ const wake = () => {
     }
   }
 };
+/* A phone that is put away on the parent side comes back on hers, so nobody finds that side open. A code to copy or a
+   form to fill in may need another app for a moment, so those wait a few minutes. */
+const FORM_MS = 3e5;
+let hidAt = 0;
+const leaveParentSide = () => {
+  if (who !== 'grown') return;
+  if (trying) World.leave();
+  N = null;
+  A.kid();
+};
 document.addEventListener('visibilitychange', () => {
-  document.hidden ? save() : wake();
+  if (document.hidden) {
+    hidAt = Date.now();
+    if (!N && !$('code')) leaveParentSide();
+    save();
+    return;
+  }
+  if (Date.now() - hidAt > FORM_MS) leaveParentSide();
+  wake();
 });
 setInterval(() => {
   if (
