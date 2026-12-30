@@ -1,7 +1,7 @@
 /* The 3D side: the pet on screen and every care game. app.js decides when each one starts.
    Nothing is saved here: it reports back through World.on. */
 import { $ } from '../dom.js';
-import { pet, shadeTo, at, starM, DK, BODY, DARK } from './pets.js';
+import { pet, shadeTo, at, DK, BODY, DARK } from './pets.js';
 import {
   S,
   T,
@@ -27,10 +27,7 @@ import {
   exp,
   bgCol,
   floor,
-  shadeM,
-  floorM,
-  moon,
-  hills,
+  LIGHT,
   hemi,
   sun,
 } from './scene.js';
@@ -46,8 +43,9 @@ import {
   soap,
   towel,
   drip,
+  steam,
+  floatBubble,
   starPath,
-  leaf,
   bits,
 } from './props.js';
 import { PETS, KINDS } from '../catalog.js';
@@ -56,8 +54,14 @@ import { lookOf } from '../puzzles/index.js';
 import { Board } from './board.js';
 import { swatch } from './papers.js';
 import { createRoom, pictureOf } from './room.js';
+import { part } from './build.js';
+import { createHome } from './home.js';
+import { petShadow } from './shade.js';
+import { createPlaces } from './places.js';
+import { STEPS, createPace } from './pace.js';
+import { FINE } from './look.js';
 import { setVoice, tone, tada, squeak, wake, pop, yum, water, box, ac } from './sound.js';
-import { IC } from './icons.js';
+import { MIX, SHINY, TOPS, TREATS } from './kitchen.js';
 import { ICON } from '../art.js';
 import { Money } from '../money.js';
 
@@ -102,16 +106,6 @@ const dress = () => {
   }
   P.head.add(mark);
 };
-const sky = new T.Group();
-S.add(sky);
-const skyIn = () => {
-  for (let i = 0; i < 18; i++) {
-    const m = new T.Sprite(new T.SpriteMaterial({ map: TX.star, transparent: true }));
-    m.position.set(rnd(-3.4, 3.4), rnd(0.8, 4.6), -6);
-    m.scale.setScalar(rnd(0.14, 0.34));
-    sky.add(m);
-  }
-};
 const setPet = (k) => {
   S.remove(P.g);
   P = pet(k);
@@ -151,10 +145,20 @@ const spr = { x: 0, vx: 0, sq: 0, vs: 0, rx: 0, vr: 0 },
   plane = new T.Plane(V(0, 0, 1), -1.5),
   ray = new T.Raycaster(),
   px = { x: 0, y: 0, mv: 0 };
+/* How the picture is drawn at the moment, one of STEPS. A slow phone gets a lighter one. */
+let light = STEPS[0],
+  drawn = 0;
+const pace = createPace((step) => {
+  light = step;
+  FINE.value = step.grain;
+  sun.castShadow = !!step.shadows;
+  R.shadowMap.autoUpdate = step.shadows === 1;
+  layout();
+});
 const layout = () => {
   W = $('game').clientWidth;
   H = $('game').clientHeight;
-  R.setPixelRatio(min(devicePixelRatio, 2));
+  R.setPixelRatio(min(devicePixelRatio, light.sharp));
   R.setSize(W, H, false);
   const L = $('line'),
     d = min(devicePixelRatio, 2);
@@ -203,13 +207,85 @@ const done = (k, msg) => {
 /* ---------- The games ---------- */
 const M = {};
 
+const house = createHome(screen),
+  places = createPlaces(TX.star);
+/* Where each game happens. The rest happen at home, a little closer to the wall. */
+const WHERE = {
+  bath: 'bathroom',
+  play: 'meadow',
+  wand: 'meadow',
+  meet: 'meadow',
+  sleep: 'night',
+  cook: 'kitchen',
+  market: 'market',
+};
+const setStage = (k) => {
+  const atHome = k === 'home' || k === 'pet' || k === 'feed' || (k === 'math' && !opt.cave);
+  places.show(WHERE[k] || '');
+  house.show(atHome, k === 'home' ? {} : { size: k === 'math' ? 0.95 : 1.18, front: false });
+};
+/* The buttons on the furniture belong to the app. Here they are put where the furniture is. */
+let laid = '',
+  framed = '';
+const layButtons = () => {
+  const key = [W, H, P.kind].join(),
+    fresh = laid !== key,
+    all = [...document.querySelectorAll('[data-spot]')].filter((e) => fresh || !e.style.width);
+  if (all.length) {
+    const spots = house.spots(),
+      top = $('view').getBoundingClientRect().top - $('game').getBoundingClientRect().top;
+    for (const e of all) {
+      const [x0, y0, x1, y1] = spots[e.dataset.spot];
+      Object.assign(e.style, {
+        left: `${x0}px`,
+        top: `${y0 - top}px`,
+        width: `${x1 - x0}px`,
+        height: `${y1 - y0}px`,
+      });
+    }
+    laid = key;
+  }
+  const bubble = $('say2');
+  if (!bubble) return;
+  const [x, y] = screen(V(P.g.position.x, P.c.base * HOME.s * 2 + 0.24, 0)),
+    from = $('view').getBoundingClientRect().top - $('game').getBoundingClientRect().top;
+  bubble.style.left = `${x}px`;
+  bubble.style.top = `${y - from}px`;
+};
+
 // Home: no game here. Moko potters about, enjoys being petted, and hints at what it would like.
 let roam = 0,
   roamT = 3,
   trick = 6;
-$('back').innerHTML = IC.home + 'Home';
+$('back').innerHTML = ICON.home + 'Home';
+/* Small things that happen in the room by themselves: bubbles from the tub, and dust that shines in the window light. */
+const atHome = (dt) => {
+  if (random() < dt * 0.7) floatBubble(rnd(-1, -0.55), 0.85, 1.6);
+  if (dark < 0.2 && random() < dt * 0.9)
+    spark('gleam', rnd(-1.1, 1.1), rnd(1.1, 2.9), rnd(-1.6, -0.6), {
+      s: rnd(0.06, 0.13),
+      vx: 0.05,
+      vy: 0.06,
+      l: 1.6,
+    });
+};
 M.home = {
+  camera() {
+    const key = [W, H].join();
+    if (framed === key) return;
+    const free = $('view').getBoundingClientRect(),
+      all = $('game').getBoundingClientRect();
+    if (!free.height) return;
+    framed = key;
+    laid = '';
+    // The names hang a little below the things, so they need some room too.
+    house.camera(cam.aspect, (free.top - all.top + 22) / H, (all.bottom - free.bottom + 24) / H);
+  },
+  end() {
+    cam.clearViewOffset();
+  },
   go() {
+    laid = framed = '';
     roam = 0;
     roamT = 3;
     trick = 5;
@@ -300,7 +376,7 @@ M.pet = {
     spots = 0;
     newItch();
     dots(
-      [1, 2, 3].map(() => IC.itch),
+      [1, 2, 3].map(() => ICON.itch),
       0,
     );
   },
@@ -322,7 +398,7 @@ M.pet = {
         mark.visible = false;
         spots++;
         dots(
-          [1, 2, 3].map(() => IC.itch),
+          [1, 2, 3].map(() => ICON.itch),
           spots,
         );
         spr.vs += 2;
@@ -395,7 +471,7 @@ const serve = () => {
   wishG.scale.setScalar(0.01);
   say(k.length > 1 ? 'Moko dreams of this color' : 'Give Moko something to eat');
   dots(
-    [1, 2, 3].map(() => IC.feed),
+    [1, 2, 3].map(() => ICON.berry),
     round,
   );
 };
@@ -510,10 +586,10 @@ let step = 0,
   bt = null,
   shaken = 0;
 const FULL = [
-  [0, 'Moko is muddy! Get the shower', IC.shower],
-  [1, 'Now the soap. Make it foamy', IC.soap],
-  [0, 'Shower again. Rinse it all off', IC.shower],
-  [2, 'Towel time! Rub Moko dry', IC.towel],
+  [0, 'Moko is muddy! Get the shower', ICON.shower],
+  [1, 'Now the soap. Make it foamy', ICON.soap],
+  [0, 'Shower again. Rinse it all off', ICON.shower],
+  [2, 'Towel time! Rub Moko dry', ICON.towel],
 ];
 const NEED = FULL.map((x) => x[0]),
   BS = FULL.map((x) => x[1]),
@@ -619,6 +695,7 @@ M.bath = {
         f.castShadow = false;
         foam.push(f);
         pop();
+        if (foam.length % 2) floatBubble(l.x * size, P.c.base + l.y * size, 1.3);
         for (const m of mud) if (m.position.distanceTo(l) < 0.42) m.userData.off = 1;
       }
       prog = foam.length / 22;
@@ -768,7 +845,7 @@ M.play = {
     }
     say(P.c.hint);
     dots(
-      stars.map(() => IC.play),
+      stars.map(() => ICON.star),
       0,
     );
     chips();
@@ -832,7 +909,7 @@ M.play = {
           stars.splice(i, 1);
           got++;
           dots(
-            [1, 2, 3, 4, 5].map(() => IC.play),
+            [1, 2, 3, 4, 5].map(() => ICON.star),
             got,
           );
           box([523, 587, 659, 784, 1047][got - 1]);
@@ -886,7 +963,7 @@ let bub = null,
   blew = 0;
 const wand = new T.Group();
 {
-  const m = mat(0x3f9be0, { roughness: 0.35 }),
+  const m = mat(0x5bb0ee, { look: 'gloss', roughness: 0.3 }),
     a = new T.Mesh(new T.TorusGeometry(0.2, 0.03, 12, 36), m),
     h = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.5, 12), m);
   h.position.y = -0.45;
@@ -897,16 +974,9 @@ const wand = new T.Group();
 }
 const bubble = () => {
   const g = new T.Group();
-  blob(g, RAIN[(random() * 5) | 0], 1, 1, 1, 0, 0, 0, {
-    transparent: true,
-    opacity: 0.38,
-    roughness: 0.08,
-    depthWrite: false,
-  }).castShadow = false;
-  blob(g, 0xffffff, 0.16, 0.22, 0.05, -0.42, 0.45, 0.78, {
-    transparent: true,
-    opacity: 0.9,
-  }).castShadow = false;
+  const skin = new T.Sprite(new T.SpriteMaterial({ map: TX.bubble, depthWrite: false }));
+  skin.scale.setScalar(2.1);
+  g.add(skin);
   g.position.set(0, 0.55, 2.05);
   g.scale.setScalar(0.04);
   S.add(g);
@@ -917,7 +987,7 @@ M.wand = {
     popped = 0;
     wand.visible = true;
     say(mic.on ? 'Blow gently on the phone' : 'Press and hold to blow');
-    dots(Array(5).fill(IC.wand), 0);
+    dots(Array(5).fill(ICON.bubbles), 0);
     chips();
   },
   tick(dt, t, k) {
@@ -961,7 +1031,7 @@ M.wand = {
         S.remove(b);
         pop();
         popped++;
-        dots(Array(5).fill(IC.wand), popped);
+        dots(Array(5).fill(ICON.bubbles), popped);
         for (let j = 0; j < 5 + u.s * 20; j++)
           spark('star', b.position.x, b.position.y, 1, {
             s: 0.14 + u.s * 0.2,
@@ -1159,6 +1229,7 @@ const go = (k) => {
   M[mode].end?.();
   later.length = 0;
   mode = k;
+  pace.rest();
   busy = 0;
   face = '';
   lid = 1;
@@ -1176,6 +1247,7 @@ const go = (k) => {
   void F.offsetWidth;
   F.classList.add('go');
   $('top').className = k === 'sleep' || (k === 'math' && opt.cave) ? 'night' : '';
+  setStage(k);
   M[k].go();
   chips();
 };
@@ -1278,10 +1350,10 @@ const listen = (dt) => {
 const chips = () => {
   const c = [],
     b = (k, i, l, p) =>
-      c.push(`<button id="c-${k}" data-k="${k}" aria-pressed="${!!p}">${IC[i]}${l}</button>`);
+      c.push(`<button id="c-${k}" data-k="${k}" aria-pressed="${!!p}">${ICON[i]}${l}</button>`);
   if (!motionOff && (mode === 'play' || (mode === 'bath' && step === LAST)))
     b('tilt', 'tilt', mode === 'bath' ? 'Shake' : 'Tilt', tilt.on);
-  if (!micNo && mode === 'wand') b('mic', 'mic', 'Blow', mic.on);
+  if (!micNo && mode === 'wand') b('mic', 'blow', 'Blow', mic.on);
   $('chips').innerHTML = c.join('');
 };
 $('chips').addEventListener('click', (e) => {
@@ -1340,7 +1412,7 @@ let ses = null,
   lastN = null;
 const Q = { kind: '', n: 0, c: 0, lock: false, helped: false, given: 0, cap: 10, share: [], pile: 0 };
 /* A treat for each question, or in a cave a torch she lights. */
-const progress = () => dots(Array(ses.n).fill(opt.cave ? IC.torch : IC.feed), ses.i);
+const progress = () => dots(Array(ses.n).fill(opt.cave ? ICON.torch : ICON.berry), ses.i);
 const level = () => opt.levels[ses.at - 1];
 /* In a mix any kind may come next. When the game picks her level, older puzzles come back now and then. */
 const nextLevel = () => {
@@ -1393,9 +1465,9 @@ const ask = () => {
 };
 const draw = (o = {}) => {
   progress();
-  const berry = IC.feed;
+  const berry = ICON.berry;
   if (Q.kind === 'share') {
-    $('order').innerHTML = `<span class="pile">${IC.cookie.repeat(Q.pile)}</span>`;
+    $('order').innerHTML = `<span class="pile">${ICON.cookies.repeat(Q.pile)}</span>`;
     const others = KINDS.filter((k) => k !== SAVE.cur && k !== P.kind),
       mine = (k) => FACE[k + (SAVE.pets.includes(k) ? 1 : 0)],
       F = [
@@ -1404,9 +1476,9 @@ const draw = (o = {}) => {
         mine(others[P.kind === SAVE.cur ? 1 : 0]),
       ];
     $('work').innerHTML =
-      `<div class="plates">${Q.share.map((c, i) => `<button data-s="${i}" id="s-${i}" aria-label="Plate ${i + 1}, ${c} cookies" class="${o.bad && c !== Q.n ? 'bad' : ''}"><img src="${F[i]}" alt="">${o.bad ? ' ' + c : ''}<span>${IC.cookie.repeat(c)}</span></button>`).join('')}</div>`;
+      `<div class="plates">${Q.share.map((c, i) => `<button data-s="${i}" id="s-${i}" aria-label="Plate ${i + 1}, ${c} cookies" class="${o.bad && c !== Q.n ? 'bad' : ''}"><img src="${F[i]}" alt="">${o.bad ? ' ' + c : ''}<span>${ICON.cookies.repeat(c)}</span></button>`).join('')}</div>`;
     $('acts').innerHTML =
-      `<button id="undo">Take back</button><button id="serve" ${Q.pile ? 'disabled' : ''}>${IC.bell}Ding!</button>`;
+      `<button id="undo">Take back</button><button id="serve" ${Q.pile ? 'disabled' : ''}>${ICON.bell}Ding!</button>`;
   } else {
     $('order').innerHTML =
       `<b>${Q.n}</b>${berry}${level().dots || Q.helped ? `<span class="pips">${'<i></i>'.repeat(Q.n)}</span>` : ''}`;
@@ -1419,7 +1491,7 @@ const draw = (o = {}) => {
       }).join('')}</div>`;
     $('work').innerHTML = h;
     $('acts').innerHTML =
-      `<button id="less" aria-label="Take one off">-1</button><button id="add">${berry}+1</button><button id="serve">${IC.bell}Ding!</button>`;
+      `<button id="less" aria-label="Take one off">-1</button><button id="add">${berry}+1</button><button id="serve">${ICON.bell}Ding!</button>`;
   }
   if (Q.lock) for (const b of $('acts').children) b.disabled = true;
 };
@@ -1607,77 +1679,6 @@ $('math').addEventListener('click', (e) => {
 });
 
 /* ---------- Kitchen: mix, stir, bake, decorate. Nothing can burn or go wrong. ---------- */
-const MIX = {
-  flour: {
-    n: 'flour',
-    b: (g) => {
-      const m = new T.Mesh(new T.CylinderGeometry(0.24, 0.27, 0.42, 4, 1), mat(0xffffff));
-      m.rotation.y = PI / 4;
-      m.scale.z = 0.8;
-      m.castShadow = true;
-      const h = new T.Group();
-      h.add(m);
-      g.add(h);
-      const c = new T.Mesh(new T.BoxGeometry(0.35, 0.08, 0.32), mat(0xf0d3b0));
-      c.position.y = 0.2;
-      g.add(c);
-      blob(g, 0xff9fb4, 0.1, 0.1, 0.03, 0, -0.02, 0.18);
-    },
-  },
-  egg: {
-    n: 'egg',
-    b: (g) => {
-      blob(g, 0xffe3c4, 0.15, 0.2, 0.15);
-    },
-  },
-  butter: {
-    n: 'butter',
-    b: (g) => {
-      const m = new T.Mesh(new T.BoxGeometry(0.38, 0.18, 0.24), mat(0xffe07a));
-      m.castShadow = true;
-      g.add(m);
-    },
-  },
-  milk: {
-    n: 'milk',
-    b: (g) => {
-      const m = new T.Mesh(new T.CylinderGeometry(0.13, 0.13, 0.34, 24), mat(0xffffff));
-      m.castShadow = true;
-      g.add(m);
-      blob(g, 0x7fb2f0, 0.09, 0.07, 0.09, 0, 0.2, 0);
-      blob(g, 0x7fb2f0, 0.135, 0.05, 0.135, 0, -0.04, 0);
-    },
-  },
-};
-const TOPS = [
-  (g) => {
-    blob(g, 0xe8344e, 0.07, 0.08, 0.07);
-    leaf(g, 0x6fae58, 0.07, 4, 0.03);
-  },
-  (g) => blob(g, 0x6a55c8, 0.07, 0.065, 0.07),
-  (g) => {
-    starM(g, 0xffd34d, 0, 0, 0).scale.setScalar(0.5);
-  },
-  (g) => blob(g, 0xffffff, 0.09, 0.06, 0.09),
-];
-const TREATS = {
-  cookies: (g) => {
-    const m = blob(g, 0xe0a05a, 0.24, 0.09, 0.24);
-    m.userData.dough = 1;
-    for (let i = 0; i < 6; i++)
-      blob(g, 0x6b3a2c, 0.028, 0.02, 0.028, sin(i * 2.4) * 0.13, 0.08, cos(i * 2.4) * 0.13);
-  },
-  pancakes: (g) => {
-    for (const y of [-0.05, 0.05]) blob(g, 0xe9ab62, 0.25, 0.06, 0.25, 0, y, 0).userData.dough = 1;
-  },
-  cupcakes: (g) => {
-    const c = new T.Mesh(new T.CylinderGeometry(0.17, 0.12, 0.18, 24), mat(0xff9fc0));
-    c.position.y = -0.04;
-    c.castShadow = true;
-    g.add(c);
-    blob(g, 0xe9a25c, 0.19, 0.11, 0.19, 0, 0.07, 0).userData.dough = 1;
-  },
-};
 const RAW = lin(0xfff0cf),
   DONE_AT = 4;
 const table = new T.Group(),
@@ -1685,26 +1686,35 @@ const table = new T.Group(),
   oven = new T.Group();
 let batterM, spoon, ovenGlow;
 {
-  const top = new T.Mesh(new T.BoxGeometry(7, 0.12, 1.7), mat(0xffd9a8)),
-    front = new T.Mesh(new T.BoxGeometry(6.8, 2.4, 1.4), mat(0xff9fb4));
-  top.position.set(0, 0.5, 1.1);
-  front.position.set(0, -0.76, 1.1);
-  top.receiveShadow = front.receiveShadow = true;
-  table.add(top, front);
+  const top = part(table);
+  top.box(0xf0bd85, [7, 0.14, 1.75], [0, 0.49, 1.1], [0, 0, 0], 0.06);
+  for (let i = -6; i <= 6; i++)
+    top.box(0xe3aa70, [0.012, 0.004, 1.6], [i * 0.52, 0.562, 1.1], [0, 0, 0], 0.001);
+  top.box(0xff9fb4, [6.8, 3.2, 1.4], [0, -1.18, 1.1], [0, 0, 0], 0.05);
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 1.18;
+    top.box(0xffb7c6, [1.06, 1.5, 0.07], [x, -0.98, 1.81], [0, 0, 0], 0.03);
+    top.box(0xff9fb4, [0.82, 1.24, 0.03], [x, -0.98, 1.85], [0, 0, 0], 0.012);
+    top.heart(0xffffff, 0.8, [x, -0.95, 1.86]);
+  }
+  // A board pulled out of the counter holds what goes into the bowl.
+  top.box(0xf7d3a4, [2.72, 0.08, 0.72], [0, 0.0, 2.12], [0, 0, 0], 0.035);
+  top.box(0xe3aa70, [2.72, 0.1, 0.05], [0, 0.01, 2.48], [0, 0, 0], 0.02);
+  top.seal();
   const b = new T.Mesh(
     new T.SphereGeometry(0.56, 40, 20, 0, 2 * PI, PI / 2, PI / 2),
-    mat(0x7fb2f0, { side: T.DoubleSide, roughness: 0.4 }),
+    mat(0x86b8f4, { side: T.DoubleSide, ...SHINY }),
   );
   b.scale.y = 0.72;
   b.castShadow = true;
   b.position.y = 0.4;
-  const rim = new T.Mesh(new T.TorusGeometry(0.56, 0.035, 12, 48), mat(0xffffff));
+  const rim = new T.Mesh(new T.TorusGeometry(0.56, 0.035, 12, 48), mat(0xffffff, SHINY));
   rim.rotation.x = PI / 2;
   rim.position.y = 0.4;
   batterM = new T.Mesh(new T.CylinderGeometry(0.5, 0.42, 0.05, 40), mat(0xfff0cf));
   batterM.position.y = 0.3;
   spoon = new T.Group();
-  const s = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.8, 14), mat(0xc98a4b));
+  const s = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.8, 14), mat(0xd99a5c));
   s.position.y = 0.4;
   s.castShadow = true;
   spoon.add(s);
@@ -1712,12 +1722,25 @@ let batterM, spoon, ovenGlow;
   spoon.position.y = 0.32;
   bowl.add(b, rim, batterM, spoon);
   bowl.position.set(0, 0.56, 1.3);
-  const box = new T.Mesh(new T.BoxGeometry(2.3, 1.3, 0.7), mat(0xf6f1ff)),
-    win = new T.Mesh(new T.PlaneGeometry(1.95, 0.85), new T.MeshBasicMaterial({ color: 0x7a4a35 }));
-  win.position.set(0, -0.1, 0.36);
+  const box = part(oven, [0, 0, 0], 'shiny'),
+    win = new T.Mesh(new T.PlaneGeometry(1.95, 0.8), new T.MeshBasicMaterial({ color: 0x7a4a35 }));
+  // A frame around the window, so that the light comes out of the oven and not off its front.
+  box.box(0xfff4f8, [2.36, 1.36, 0.6], [0, 0, -0.04], [0, 0, 0], 0.12);
+  for (const s of [-1, 1]) {
+    box.box(0xffffff, [0.14, 1, 0.16], [s * 1.02, -0.1, 0.34], [0, 0, 0], 0.06);
+    box.box(0xffffff, [2.16, 0.12, 0.16], [0, -0.1 + s * 0.45, 0.34], [0, 0, 0], 0.05);
+  }
+  box.box(0xffb7c6, [1.1, 0.07, 0.1], [0, 0.35, 0.44], [0, 0, 0], 0.03);
+  for (const [x, c] of [
+    [-0.7, 0xff8fa3],
+    [-0.35, 0xffc94d],
+    [0.7, 0x86b8f4],
+  ])
+    box.ball(c, [0.085, 0.09, 0.05], [x, 0.53, 0.29]);
+  box.seal();
+  win.position.set(0, -0.1, 0.275);
   ovenGlow = win;
-  oven.add(box, win);
-  for (const x of [-0.7, -0.35, 0.7]) blob(oven, 0xff8fa3, 0.07, 0.07, 0.04, x, 0.5, 0.37);
+  oven.add(win);
   oven.position.set(0, 1.02, 1.2);
   oven.scale.set(0.9, 0.75, 1);
 }
@@ -1776,7 +1799,7 @@ const decorate = () => {
   });
   say('Tap each one to decorate it');
   dots(
-    cooked.map(() => IC.play),
+    cooked.map(() => ICON.star),
     0,
   );
 };
@@ -1846,7 +1869,7 @@ M.cook = {
       pop();
       const n = cooked.filter((q) => q.userData.m).length;
       dots(
-        cooked.map(() => IC.play),
+        cooked.map(() => ICON.star),
         n,
       );
       if (n === cooked.length) {
@@ -1948,6 +1971,10 @@ M.cook = {
         say('Golden! Tap the oven');
         chime();
       }
+    }
+    if ((stage === 'top' || (stage === 'bake' && heat >= DONE_AT)) && random() < dt * 5) {
+      const { x, y, z } = cooked[(random() * cooked.length) | 0].position;
+      steam(x, y + 0.15, z + 0.1);
     }
     if (stage === 'top' || stage === 'show')
       cooked.forEach((g) => {
@@ -2403,13 +2430,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- Frame ---------- */
-const FL = lin(0xfff0d2),
-  FN = lin(0x6a559c),
-  tmp2 = new T.Color(),
+const tmp2 = new T.Color(),
+  tmp3 = new T.Vector2(),
+  gaze = new T.Vector2(),
   day = new T.Color(0xffc9d2),
   nite = new T.Color(0x3b2a58),
-  bathBg = new T.Color(0xbfe6fa),
-  playBg = new T.Color(0xcbbcf6),
   tmp = new T.Color();
 let t0 = 0,
   blink = 2;
@@ -2420,6 +2445,7 @@ function frame(now) {
     t0 = now;
     return;
   }
+  pace.frame(now - t0);
   const dt = min(0.05, max(0, (now - t0) / 1000));
   t0 = now;
   const t = now / 1000,
@@ -2494,23 +2520,15 @@ function frame(now) {
           : 0,
     k * 0.4,
   );
-  tmp.copy(mode === 'bath' ? bathBg : mode === 'play' || mode === 'wand' ? playBg : day);
-  sky.visible = mode === 'sleep';
-  tmp.lerp(nite, min(1, dark * 1.3));
+  const cave = mode === 'math' && !!opt.cave; // the wall of a cave is a picture
+  tmp.copy(day).lerp(nite, min(1, dark * 1.3));
   bgCol.lerp(tmp, k);
-  const inRoom = mode === 'home' || (mode === 'math' && !!opt.cave); // the wall behind is a picture
-  S.background = inRoom ? null : bgCol;
-  floor.material = inRoom ? shadeM : floorM;
-  floor.visible = mode !== 'room'; // the playroom has its own floor and walls
-  const outside = !inRoom && mode !== 'room';
-  moon.visible = outside;
-  hills.forEach((h) => {
-    h.visible = outside;
-  });
-  hemi.intensity = 0.72 - 0.36 * dark;
-  sun.intensity = 0.55 - 0.36 * dark;
-  moon.position.y = mix(9, 2.1, dark);
-  floorM.color.copy(FL).lerp(FN, dark);
+  S.background = cave ? null : bgCol;
+  floor.visible = cave;
+  house.tick(dt, mode === 'home' && !dim ? 0 : dark);
+  places.tick(t);
+  hemi.intensity = LIGHT.sky * (1 - 0.5 * dark);
+  sun.intensity = LIGHT.sun * (1 - 0.65 * dark);
   joy = max(0, joy - dt * 0.4);
   tintT = max(0, tintT - dt);
   tmp2.copy(tintT > 0 ? tint : P.skin).lerp(DARK, 1 - P.shade);
@@ -2620,6 +2638,9 @@ function frame(now) {
   P.head.rotation.y = mix(P.head.rotation.y, gx * 0.4, k * 0.6);
   P.head.rotation.x = mix(P.head.rotation.x, -gy * 0.15 + nod, k * 0.6);
   P.head.rotation.z = -spr.x * 0.5 + shake;
+  gaze.lerp(tmp3.set(gx, gy), k);
+  P.gaze(gaze.x, gaze.y);
+  if (mode === 'home' && !calm) atHome(dt);
   P.feet.forEach((f, i) => {
     f.position.y =
       f.userData.y + (mode === 'pet' && i === 1 && warm > 0.15 && down ? abs(sin(thump)) * 0.16 * warm : 0);
@@ -2643,14 +2664,12 @@ function frame(now) {
   });
   P.arcs.forEach((a) => {
     a.visible = shut;
-    a.rotation.z = asleep ? PI : 0;
+    a.userData.down = asleep;
   });
   P.sour.forEach((a) => {
     a.visible = !!sour;
   });
-  P.cheeks.forEach((c) => {
-    c.material.opacity = 0.45 + min(1, joy) * 0.5;
-  });
+  P.u.uB.value = 0.42 + min(1, joy) * 0.34;
   P.ears.forEach((e) => {
     const u = e.userData;
     e.rotation.z = mix(
@@ -2670,10 +2689,13 @@ function frame(now) {
       ? 0.35 + sin(t * 20) * 0.3
       : act?.k === 'float' || act?.k === 'sneeze' || fly
         ? 0.55
-        : want;
-  P.open.scale.y = mix(P.open.scale.y, 0.001 + w * 0.1, k * 1.5);
+        : joyful
+          ? 0.8
+          : want;
+  P.open.scale.y = mix(P.open.scale.y, 0.001 + w * 1.1, k * 1.5);
+  P.open.visible = P.open.scale.y > 0.12;
   P.sm.forEach((s) => {
-    s.visible = P.open.scale.y < 0.02;
+    s.visible = !P.open.visible;
   });
   for (let i = bits.length; i--;) {
     const b = bits[i],
@@ -2681,7 +2703,8 @@ function frame(now) {
     u.l -= dt;
     u.v.y -= u.g * dt;
     b.position.addScaledVector(u.v, dt);
-    b.material.opacity = min(1, max(0, u.l * 2));
+    b.material.opacity = min(1, max(0, u.l * 2)) * (u.a ?? 1);
+    if (u.grow) b.scale.addScalar(u.grow * dt);
     if (u.l <= 0) {
       S.remove(b);
       b.material.dispose();
@@ -2695,6 +2718,9 @@ function frame(now) {
     $('hand').style.top = h[1] + 'px';
   }
   drawLine(t);
+  petShadow(P.g.position, size, P.rig.position.y, P.g.visible);
+  if (mode === 'home') layButtons();
+  if (light.shadows === 2) R.shadowMap.needsUpdate = drawn++ % 2 === 0;
   R.render(S, cam);
   document.body.dataset.s =
     mode +
@@ -2728,8 +2754,6 @@ TOOLS.forEach((g) => {
   g.visible = false;
 });
 wishG.visible = false;
-skyIn();
-sky.visible = false;
 snaps();
 S.background = null;
 setPet(SAVE.cur);
@@ -2750,6 +2774,10 @@ export const World = {
   },
   home() {
     if (mode !== 'home') go('home');
+  },
+  /** Which of her rooms home is. */
+  decorate(key) {
+    house.dress(key);
   },
   /** Show the playroom: which place, what stands where, and whether she is moving things. */
   room(next) {
@@ -2790,6 +2818,7 @@ export const World = {
     tada();
   },
   pause(p) {
+    if (paused && !p) pace.rest();
     paused = p;
   },
   dim(d) {

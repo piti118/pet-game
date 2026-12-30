@@ -1,13 +1,11 @@
 /* Drawings for the puzzles in puzzles/pictures.js. Nothing here needs reading. */
 import { HOLE_BOARD, LONGEST } from '../puzzles/pictures.js';
-import { IC } from './icons.js';
+import { inside } from '../art.js';
 
 const PAINT = { red: '#e8344e', blue: '#3f8fe0', yellow: '#f5b800', green: '#4fa34a' };
 const times = (n, make) => Array.from({ length: n }, (_, i) => make(i)).join('');
-/* The berry icon without its own frame, to place in a larger drawing. */
-const BERRY = IC.feed.replace(/^<svg[^>]*>|<\/svg>$/g, '');
 const berry = (x, y, size, extra = '') =>
-  `<g transform="translate(${x - size / 2} ${y - size / 2}) scale(${size / 32})" fill="#e8344e">${BERRY}${extra}</g>`;
+  `<g transform="translate(${x - size / 2} ${y - size / 2}) scale(${size / 32})">${inside('berry', 0, 0, 32)}${extra}</g>`;
 const number = (x, y, n) =>
   `<circle cx="${x}" cy="${y + 2}" r="8" fill="#fff"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-size="13" font-weight="900" fill="#4a2030">${n}</text>`;
 const svg = (wide, high, body, label) =>

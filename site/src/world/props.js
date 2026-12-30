@@ -9,14 +9,21 @@ const leaf = (g, c, y, n = 5, r = 0.09) => {
     l.rotation.x = cos(a) * 1.1;
   }
 };
+const GLOSS = { look: 'gloss', roughness: 0.35 };
 const FOODS = {
   berry: {
     c: 0xf0506a,
     say: 'Strawberry love!',
     act: 'love',
     b: (g) => {
-      blob(g, 0xe8344e, 0.2, 0.24, 0.2);
-      leaf(g, 0x6fae58, 0.21);
+      blob(g, 0xf0405a, 0.2, 0.24, 0.2, 0, 0, 0, GLOSS);
+      // Seeds, so that it is a strawberry from every side.
+      for (let i = 0; i < 22; i++) {
+        const y = 0.72 - i * 0.069,
+          r = Math.sqrt(1 - y * y);
+        blob(g, 0xffe08a, 0.013, 0.02, 0.013, sin(i * 2.4) * r * 0.197, y * 0.236, cos(i * 2.4) * r * 0.197);
+      }
+      leaf(g, 0x7cc36a, 0.21);
     },
   },
   lemon: {
@@ -24,7 +31,7 @@ const FOODS = {
     say: 'Sooo sour!',
     act: 'sour',
     b: (g) => {
-      blob(g, 0xffd93b, 0.24, 0.19, 0.19);
+      blob(g, 0xffdc48, 0.24, 0.19, 0.19, 0, 0, 0, { look: 'glaze', roughness: 0.5 });
       blob(g, 0xffd93b, 0.06, 0.05, 0.05, 0.24);
       blob(g, 0xffd93b, 0.06, 0.05, 0.05, -0.24);
     },
@@ -41,7 +48,7 @@ const FOODS = {
         [0, 0.14, 0],
         [0, 0.05, 0.1],
       ])
-        blob(g, 0x55a344, 0.13, 0.12, 0.12, x, y, z);
+        blob(g, 0x6bbb58, 0.13, 0.12, 0.12, x, y, z, { look: 'baked' });
     },
   },
   blue: {
@@ -49,8 +56,9 @@ const FOODS = {
     say: 'Floaty!',
     act: 'float',
     b: (g) => {
-      blob(g, 0x6a55c8, 0.22, 0.21, 0.22);
-      blob(g, 0x453492, 0.08, 0.03, 0.08, 0, 0.2, 0.03);
+      blob(g, 0x7560d8, 0.22, 0.21, 0.22, 0, 0, 0, GLOSS);
+      for (let i = 0; i < 5; i++)
+        blob(g, 0x4b3a9c, 0.035, 0.03, 0.045, sin(i * 1.257) * 0.06, 0.2, cos(i * 1.257) * 0.06);
     },
   },
   carrot: {
@@ -58,7 +66,13 @@ const FOODS = {
     say: 'Flap flap!',
     act: 'spin',
     b: (g) => {
-      blob(g, 0xff8a2b, 0.13, 0.28, 0.13, 0, -0.04, 0);
+      blob(g, 0xff9540, 0.13, 0.28, 0.13, 0, -0.04, 0, { look: 'glaze', roughness: 0.55 });
+      for (const [y, a] of [
+        [0.08, 0.4],
+        [-0.03, -0.5],
+        [-0.14, 0.3],
+      ])
+        blob(g, 0xe9752a, 0.05, 0.008, 0.012, sin(a) * 0.125, y, cos(a) * 0.122);
       leaf(g, 0x6fae58, 0.25, 4, 0.05);
     },
   },
@@ -67,7 +81,7 @@ const FOODS = {
     say: 'Streeetchy!',
     act: 'long',
     b: (g) => {
-      blob(g, 0xffffff, 0.23, 0.21, 0.13);
+      blob(g, 0xffffff, 0.23, 0.21, 0.13, 0, 0, 0, { look: 'baked' });
       blob(g, 0x2f3a34, 0.1, 0.1, 0.06, 0, -0.12, 0.09);
     },
   },
@@ -77,9 +91,9 @@ FOODS.treat = {
   say: 'We made this!',
   act: 'love',
   b: (g) => {
-    blob(g, 0xe9a25c, 0.17, 0.14, 0.17, 0, -0.08, 0);
-    blob(g, 0xffb3cf, 0.2, 0.12, 0.2, 0, 0.06, 0);
-    blob(g, 0xe8344e, 0.07, 0.07, 0.07, 0, 0.18, 0);
+    blob(g, 0xe9a25c, 0.17, 0.14, 0.17, 0, -0.08, 0, { look: 'baked' });
+    blob(g, 0xffb3cf, 0.2, 0.12, 0.2, 0, 0.06, 0, { look: 'glaze' });
+    blob(g, 0xf0405a, 0.07, 0.07, 0.07, 0, 0.18, 0, GLOSS);
   },
 };
 const wishG = new T.Group();
@@ -101,22 +115,29 @@ wishR.position.z = 0.02;
 wishG.add(wishR);
 const shower = new T.Group();
 {
-  const h = new T.Mesh(new T.CylinderGeometry(0.16, 0.3, 0.16, 28), mat(0x7cc4f2, { roughness: 0.35 }));
+  const h = new T.Mesh(new T.CylinderGeometry(0.16, 0.3, 0.16, 28), mat(0x7cc4f2, GLOSS));
   h.castShadow = true;
   shower.add(h);
-  const p = blob(shower, 0xffffff, 0.07, 0.34, 0.07, 0.22, 0.3, 0);
+  const p = blob(shower, 0xffffff, 0.07, 0.34, 0.07, 0.22, 0.3, 0, GLOSS);
   p.rotation.z = -0.7;
 }
 const soap = new T.Group();
-blob(soap, 0xff9fb6, 0.3, 0.17, 0.16, 0, 0, 0, { roughness: 0.4 });
+blob(soap, 0xff9fb6, 0.3, 0.17, 0.16, 0, 0, 0, GLOSS);
 blob(soap, 0xffd3dd, 0.2, 0.09, 0.05, 0, 0.01, 0.13).castShadow = false;
-const towel = new T.Mesh(new T.PlaneGeometry(1, 0.75, 14, 8), mat(0xffd76a, { side: T.DoubleSide }));
+const towel = new T.Mesh(
+  new T.PlaneGeometry(1, 0.75, 14, 8),
+  mat(0xffdc7c, { side: T.DoubleSide, look: 'cloth' }),
+);
 towel.castShadow = true;
 S.add(shower, soap, towel);
-const tex = (f) => {
+const tex = (f, fine = 1) => {
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
+  c.width = c.height = 128 * fine;
   const x = c.getContext('2d');
+  x.scale(2 * fine, 2 * fine);
+  // Not quite clear, so that the edge of a drawing fades to white and not to black.
+  x.fillStyle = '#ffffff01';
+  x.fillRect(0, 0, 64, 64);
   f(x);
   const q = new T.CanvasTexture(c);
   q.encoding = T.sRGBEncoding;
@@ -131,22 +152,37 @@ const starPath = (x, cx, cy, r) => {
   }
   x.closePath();
 };
+/* Colors that get deeper towards the bottom, and a white glint. */
+const glaze = (x, top, bottom) => {
+  const g = x.createLinearGradient(0, 8, 0, 58);
+  g.addColorStop(0, top);
+  g.addColorStop(1, bottom);
+  return g;
+};
+const shine = (x, cx, cy) => {
+  x.fillStyle = '#ffffffb0';
+  x.beginPath();
+  x.ellipse(cx, cy, 6, 3.6, -0.6, 0, 7);
+  x.fill();
+};
 const TX = {
   heart: tex((x) => {
-    x.fillStyle = '#f04a68';
+    x.fillStyle = glaze(x, '#ff7d96', '#ee4668');
     x.beginPath();
     x.moveTo(32, 56);
     x.bezierCurveTo(-8, 28, 10, 4, 32, 20);
     x.bezierCurveTo(54, 4, 72, 28, 32, 56);
     x.fill();
+    shine(x, 19, 23);
   }),
   star: tex((x) => {
     x.lineJoin = 'round';
-    x.lineWidth = 8;
-    x.strokeStyle = x.fillStyle = '#ffc21f';
-    starPath(x, 32, 34, 24);
+    x.lineWidth = 11;
+    x.strokeStyle = x.fillStyle = glaze(x, '#ffdf6b', '#ffb51c');
+    starPath(x, 32, 34, 21);
     x.fill();
     x.stroke();
+    shine(x, 25, 24);
   }),
   z: tex((x) => {
     x.fillStyle = '#fff';
@@ -192,12 +228,60 @@ const TX = {
     x.fillRect(0, 0, 64, 64);
   }),
 };
+/* A soap bubble: clear in the middle, all colors at the edge. */
+TX.bubble = tex((x) => {
+  const g = x.createRadialGradient(32, 32, 10, 32, 32, 30);
+  [
+    [0, '#ffffff14'],
+    [0.55, '#dff3ff30'],
+    [0.76, '#b9e6ff8c'],
+    [0.86, '#e3c8ffbf'],
+    [0.94, '#ffc6e6e6'],
+    [1, '#ffffff00'],
+  ].forEach(([at, c]) => g.addColorStop(at, c));
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  x.fillStyle = '#ffffffeb';
+  for (const [cx, cy, w, h] of [
+    [20, 19, 6.5, 3.6],
+    [45, 46, 3, 1.8],
+  ]) {
+    x.beginPath();
+    x.ellipse(cx, cy, w, h, -0.75, 0, 7);
+    x.fill();
+  }
+}, 2);
+/* A twinkle with four points. */
+TX.gleam = tex((x) => {
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 30);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.3, '#fff6c8');
+  g.addColorStop(1, '#ffe88a00');
+  x.fillStyle = g;
+  x.beginPath();
+  x.moveTo(32, 2);
+  for (const [ax, ay] of [
+    [62, 32],
+    [32, 62],
+    [2, 32],
+    [32, 2],
+  ])
+    x.quadraticCurveTo(32, 32, ax, ay);
+  x.fill();
+});
 const bits = [];
+/* `a` is how solid it is, `grow` how much bigger it gets in a second. */
 const spark = (k, x, y, z, o = {}) => {
   const s = new T.Sprite(new T.SpriteMaterial({ map: TX[k], transparent: true }));
   s.position.set(x, y, z);
   s.scale.setScalar(o.s || 0.28);
-  s.userData = { v: V(o.vx ?? rnd(-0.5, 0.5), o.vy ?? rnd(0.6, 1.3), 0), l: o.l || 1.3, g: o.g || 0 };
+  s.userData = {
+    v: V(o.vx ?? rnd(-0.5, 0.5), o.vy ?? rnd(0.6, 1.3), 0),
+    l: o.l || 1.3,
+    g: o.g || 0,
+    a: o.a ?? 1,
+    grow: o.grow || 0,
+  };
   S.add(s);
   bits.push(s);
 };
@@ -207,6 +291,18 @@ const burst = (k, n = 10) => {
     spark(k, sin(a) * 0.9, 1.2 + cos(a) * 0.8, 1, { vx: sin(a) * 1.6, vy: cos(a) * 1.4 + 0.7, g: 1 });
   }
 };
+/* Steam from something warm. */
+const steam = (x, y, z, s = 0.3) =>
+  spark('puff', x + rnd(-0.06, 0.06), y, z, {
+    s,
+    vx: rnd(-0.08, 0.08),
+    vy: rnd(0.3, 0.45),
+    l: 1.4,
+    a: 0.5,
+    grow: 0.25,
+  });
+const floatBubble = (x, y, z, s = rnd(0.07, 0.16)) =>
+  spark('bubble', x, y, z, { s, vx: rnd(-0.1, 0.1), vy: rnd(0.2, 0.36), l: 3.2 });
 const drip = (x, y) => {
   const m = blob(S, 0x7cc9f5, 0.035, 0.075, 0.035, x, y, 1.15, {
     transparent: true,
@@ -229,4 +325,21 @@ const jet = (at, color, o) => {
   bits.push(m);
 };
 
-export { jet, TX, burst, spark, FOODS, wishC, wishG, shower, soap, towel, drip, starPath, leaf, bits };
+export {
+  steam,
+  floatBubble,
+  jet,
+  TX,
+  burst,
+  spark,
+  FOODS,
+  wishC,
+  wishG,
+  shower,
+  soap,
+  towel,
+  drip,
+  starPath,
+  leaf,
+  bits,
+};
