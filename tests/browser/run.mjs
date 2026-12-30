@@ -375,7 +375,12 @@ const scenarios = {
     await g.act('pin');
     await g.pin('4821');
     await g.act('tab:lessons');
+    // A lesson from before the map, and any new one, follows where she is on the map.
+    assert.match(await g.page.textContent('#ui'), /Follows her map, 1C now/);
     await g.act('draft:0');
+    await g.shot('lesson-follows');
+    assert.equal(await g.page.locator('[data-a="fit"][aria-pressed="true"]').count(), 1);
+    await g.act('stage:');
     await g.shot('lesson-first-steps');
     await g.act('stage:2A');
     await g.act('lv:puzzle-2a-compare:0');
@@ -391,6 +396,8 @@ const scenarios = {
     await g.act('num:3');
     await g.act('save');
     await g.shot('lessons-list');
+    // One a parent picked on purpose stays, with a word about the difference.
+    assert.match(await g.page.textContent('#ui'), /Harder than where she is now, 1C/);
     S = await g.saved();
     assert.deepEqual(
       S.tasks.slice(0, -1),
@@ -410,6 +417,41 @@ const scenarios = {
     S = await g.saved();
     assert.equal(S.pts, start + pts + 2, 'coins, and 2 for every one right the first time');
     assert.deepEqual(S.met, ['spot-half']);
+    return g;
+  },
+
+  async 'extra lessons follow her on the map, and one a parent fixed can be made to follow'() {
+    const old = JSON.parse(readFileSync(join(root, 'tests/saves/v2-adventure.json'), 'utf8'));
+    const g = await open(site, played({ ...old, day: today, last: today, stampedDay: today, paid: [] }));
+    await g.act('pin');
+    await g.pin(old.pin);
+    await g.act('tab:lessons');
+    const stage = (await g.page.textContent('#ui')).match(/Follows her map, (\w+) now/)[1];
+    const fixed = (await g.saved()).tasks;
+    assert.ok(await g.page.locator('[data-a^="follow:"]').count(), 'one of them is for another level');
+    await g.page.locator('[data-a^="follow:"]').first().scrollIntoViewIfNeeded();
+    await g.shot('lessons-other-level');
+    const id = +(await g.page.locator('[data-a^="follow:"]').first().getAttribute('data-a')).split(':')[1];
+    await g.act(`follow:${id}`);
+    const now = (await g.saved()).tasks;
+    assert.deepEqual(
+      now.map((t) => t.id),
+      fixed.map((t) => t.id),
+      'no lesson is lost',
+    );
+    const [was, is] = [fixed, now].map((list) => list.find((t) => t.id === id));
+    assert.deepEqual([is.pack, is.lv, is.n, is.pts, is.rep], ['basic-math', 0, was.n, was.pts, was.rep]);
+    // She moves on, and the lesson with her.
+    for (let i = 0; i < 4; i++) await g.act('move:1');
+    const later = (await g.page.textContent('#ui')).match(/Follows her map, (\w+) now/)[1];
+    assert.notEqual(later, stage);
+    await g.act('kid');
+    await g.act('tab:desk');
+    await g.act('extras');
+    assert.match(await g.page.textContent('#sheet'), new RegExp(`Practice.*, ${later}`));
+    await g.act('lesson:1');
+    await finishPuzzle(g);
+    await g.shot('lesson-practice');
     return g;
   },
 

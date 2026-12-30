@@ -342,6 +342,12 @@ h2 {
   font-size: 14px;
   color: var(--soft);
 }
+.job em {
+  display: block;
+  font-style: normal;
+  font-weight: 800;
+  color: var(--red);
+}
 .job.done {
   background: #ffffff80;
 }
