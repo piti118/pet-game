@@ -641,7 +641,7 @@ h2 {
   flex: 1;
   font-size: 22px;
 }
-.up {
+.bar .up {
   width: 44px;
   height: 44px;
   margin-left: -10px;
@@ -2276,17 +2276,17 @@ textarea {
 .left .used {
   opacity: 0.2;
 }
-.keys {
+.hops {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
 }
-.keys > div {
+.hops > div {
   display: flex;
   gap: 8px;
 }
-.keys button {
+.hops button {
   min-width: 74px;
   height: 50px;
   padding: 0 12px;
@@ -2294,11 +2294,12 @@ textarea {
   background: #ffd36b;
   font-size: 21px;
   font-weight: 900;
+  box-shadow: var(--puff);
 }
-.keys > div + div button {
+.hops > div + div button {
   background: #cfe6ff;
 }
-.keys > button {
+.hops > button {
   background: #f1e6e8;
   font-size: 16px;
 }

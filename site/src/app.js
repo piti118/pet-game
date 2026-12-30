@@ -919,7 +919,7 @@ const closing = () => {
 
 /* ---------- Her turn: the rules are in turn.js ----------
    Its end never cuts anything off. A lesson, cooking or a market round goes on to its end, and a sheet stays until she
-   closes it. Then the pet falls asleep. Math stays open if a parent chose that, and the coins from it wait. */
+   closes it, except one that only shows the time. Then the pet falls asleep. Math stays open if a parent chose that, and the coins from it wait. */
 const NEAR = 5; // minutes before the end that the pet begins to yawn
 const IDLE_MS = 12e4; // a phone that lies there untouched for this long isn't being played with
 const WIND_DOWN_MS = 12e4; // how long a care game without an end may go on after her turn
@@ -928,6 +928,7 @@ const asleep = () => isOver(S.turn),
   canExplore = () => !asleep() || S.turn.math,
   nearEnd = () => minutesLeft(S.turn) <= NEAR,
   inGame = () => $('ui').classList.contains('off'),
+  showsTime = () => !!($('dial') || $('playleft')), // the big clock or the hourglass is open
   minutes = (n) => `${n} minute${n === 1 ? '' : 's'}`;
 let lastRoom = false; // the one room she may still do for her trail when math is closed too
 /* Once the pet is asleep only math may start, and what she had begun may go on. */
@@ -954,9 +955,10 @@ const glassButton = () => {
   if (left === Infinity) return '';
   return `<button class="pill round glass ${nearEnd() ? 'near' : ''}" data-a="glass" style="--v:${Math.round((left / S.turn.given) * 100)}%" aria-label="${minutes(left)} of play left">${ICON.hourglass}</button>`;
 };
+const playLeft = () => `${minutes(minutesLeft(S.turn))} of play left`;
 const glass = () =>
   open(
-    `${mid(big('hourglass'), `<h1>${minutes(minutesLeft(S.turn))} of play left</h1>`, p(`Then ${pet()} falls asleep.${S.turn.math ? ' Exploring uses no minutes.' : ''}`))}${back}`,
+    `${mid(big('hourglass'), `<h1 id="playleft">${playLeft()}</h1>`, p(`Then ${pet()} falls asleep.${S.turn.math ? ' Exploring uses no minutes.' : ''}`))}${back}`,
   );
 
 /* Time counts while her side is on the screen and she is touching it. */
@@ -969,7 +971,8 @@ for (const name of ['pointerdown', 'pointermove', 'keydown'])
 const warn = (before) => {
   const after = minutesLeft(S.turn);
   const passed = (n) => before > n && after <= n;
-  if (after ? passed(NEAR) || passed(1) : before && !isIdle())
+  const busy = inGame() || (sheet && !showsTime());
+  if (after ? passed(NEAR) || passed(1) : before && busy)
     toast(
       after
         ? `${pet()} is getting sleepy. ${after} more minute${after === 1 ? '' : 's'}`
@@ -982,6 +985,7 @@ const countPlay = (ms) => {
   const before = minutesLeft(S.turn);
   spend(S.turn, ms);
   World.turn(minutesLeft(S.turn));
+  if ($('playleft')) $('playleft').textContent = playLeft();
   unsaved += ms;
   if (unsaved > 1e4 || asleep()) {
     unsaved = 0;
@@ -991,6 +995,7 @@ const countPlay = (ms) => {
 };
 const goToBed = (ms) => {
   if (inGame()) lateMs += ms;
+  if (showsTime()) close();
   const settled = shown === 'bed' || (tab === 'desk' && canExplore());
   if (inGame() && CARE.includes(World.mode()) && lateMs > WIND_DOWN_MS) World.leave();
   else if (!inGame() && !sheet && !settled) render();

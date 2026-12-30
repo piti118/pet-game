@@ -211,7 +211,7 @@ const VIEW = {
     // Labels sit on two rows, so a flag close by stays readable.
     const mark = (n, y, name) =>
       `<g class="${name}"><path d="M${x(n)} 68v12"/><text x="${x(n)}" y="${y}">${n}</text></g>`;
-    return `<svg class="line" viewBox="0 0 340 118" role="img" aria-label="At ${now}, going to ${q.target}"><path class="base" d="M6 74h328"/>${arcs.join('')}${mark(q.target, 112, 'goal')}${now === q.target ? '' : mark(now, 94, 'now')}<circle cx="${x(now)}" cy="74" r="7"/></svg><div class="left">${times(q.most, (i) => `<i class="${i < state.length ? 'used' : ''}">${ICON['red-paw']}</i>`)}</div><div class="keys">${[1, -1].map((sign) => `<div>${q.sizes.map((h) => `<button data-hop="${h * sign}" ${state.length >= q.most || now + h * sign < 0 ? 'disabled' : ''}>${sign > 0 ? '+' : '−'}${h}</button>`).join('')}</div>`).join('')}<button data-undo ${state.length ? '' : 'disabled'}>Take back</button></div>`;
+    return `<svg class="line" viewBox="0 0 340 118" role="img" aria-label="At ${now}, going to ${q.target}"><path class="base" d="M6 74h328"/>${arcs.join('')}${mark(q.target, 112, 'goal')}${now === q.target ? '' : mark(now, 94, 'now')}<circle cx="${x(now)}" cy="74" r="7"/></svg><div class="left">${times(q.most, (i) => `<i class="${i < state.length ? 'used' : ''}">${ICON['red-paw']}</i>`)}</div><div class="hops">${[1, -1].map((sign) => `<div>${q.sizes.map((h) => `<button data-hop="${h * sign}" ${state.length >= q.most || now + h * sign < 0 ? 'disabled' : ''}>${sign > 0 ? '+' : '−'}${h}</button>`).join('')}</div>`).join('')}<button data-undo ${state.length ? '' : 'disabled'}>Take back</button></div>`;
   },
   clock: ({ q, state }) => {
     const turn = Math.PI * 2;
