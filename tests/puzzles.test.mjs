@@ -21,7 +21,9 @@ const seeded = (seed) => () => {
 const LEVELS = allPacks()
   .filter((pack) => !pack.mix)
   .flatMap((pack) =>
-    [...pack.levels, ...pack.practice].filter(isPuzzle).map((level) => [`${pack.id}: ${level.name}`, level]),
+    [...pack.levels, ...pack.practice, ...pack.boss]
+      .filter(isPuzzle)
+      .map((level) => [`${pack.id}: ${level.name}`, level]),
   );
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const permutations = (list) =>
@@ -64,7 +66,60 @@ const follows = {
 const repeats = (list) =>
   [1, 2, 3, 4].some((size) => list.every((x, i) => i < size || x === list[i - size]) && size < list.length);
 
+/* Word problems, solved the long way from what she can read and see: every possibility is tried. */
+const numbersIn = (text) => (text.match(/\d+/g) || []).map(Number);
+const subsets = (list, size) =>
+  size ? list.flatMap((n, i) => subsets(list.slice(i + 1), size - 1).map((rest) => [n, ...rest])) : [[]];
+const smallest = new Map();
+const smallestSum = (cards, width) => {
+  const key = `${cards}/${width}`;
+  if (smallest.has(key)) return smallest.get(key);
+  let best = Infinity;
+  const lay = (left, digits) => {
+    if (digits.length === width * 2) {
+      if (!digits[0] || !digits[width]) return;
+      const [a, b] = [digits.slice(0, width), digits.slice(width)].map((row) => Number(row.join('')));
+      best = Math.min(best, a + b);
+      return;
+    }
+    left.forEach((n, i) => lay([...left.slice(0, i), ...left.slice(i + 1)], [...digits, n]));
+  };
+  lay(cards, []);
+  smallest.set(key, best);
+  return best;
+};
+const STORY = {
+  boxes: ({ bags }, n) =>
+    sum(bags) === (n * bags.length) / 2 && bags.every((x) => bags.some((y) => x !== y && x + y === n)),
+  share: ({ bags }, n) =>
+    sum(bags) === n * 2 && bags.some((_, size) => subsets(bags, size).some((some) => sum(some) === n)),
+  match: ({ lines }, n) => {
+    const [count, each] = numbersIn(lines[0]);
+    return count * each === n * 2;
+  },
+  train: ({ bags }, n) => sum(bags) === n,
+  ends({ bags, lines }, n) {
+    const [take] = numbersIn(lines[0]);
+    const [end] = numbersIn(lines[1]);
+    const ways = subsets(bags, take).filter((some) => sum(some) % 10 === end);
+    assert.equal(ways.length, 1, 'only one way fits the story');
+    return sum(ways[0]) === n;
+  },
+  last({ lines }, n) {
+    const [count, each] = numbersIn(lines[0]);
+    return (count * each) % 10 === n;
+  },
+  ways({ lines }, n) {
+    const [all] = numbersIn(lines[0]);
+    const least = numbersIn(lines[1])[0] || 1;
+    let count = 0;
+    for (let red = least; all - red >= least; red++) count++;
+    return count === n;
+  },
+  small: ({ bags, lines }, n) => smallestSum(bags, numbersIn(lines[0])[0]) === n,
+};
 const JUDGE = {
+  story: (q, [n]) => STORY[q.rule](q, n),
   grid: (q, at) => {
     const n = shown(q, at).map(Number);
     const rows = Array.from({ length: q.size }, (_, r) => sum(n.slice(r * q.size, (r + 1) * q.size)));
@@ -280,6 +335,8 @@ const attempt = (q, random) => {
       }
       return way;
     }
+    case 'story':
+      return [Math.max(0, q.answer[0] + any(7) - 3)];
     case 'cross':
       return q.answer.map((n) => (any(4) ? n : Math.max(0, n + 10 * (any(3) - 1) + any(3) - 1)));
     case 'blocks':
@@ -399,6 +456,26 @@ test('cross-numbers: typing and taking back digits', () => {
   assert.deepEqual([typed(0, 4), erased(765), erased(7), erased(null)], [4, 76, null, null]);
 });
 
+test('word problems: a wrong answer is never told the right one, and smaller ones keep the idea', () => {
+  const ideas = new Set();
+  for (const q of questions('story', 60)) {
+    ideas.add(q.rule);
+    const [n] = q.answer;
+    const said = numbersIn(play.tell(q, [n + 1]) + play.how(q));
+    assert.ok(!said.includes(n), `${play.tell(q, [n + 1])} ${JSON.stringify(q)}`);
+    assert.ok(!numbersIn(play.ask(q)).length);
+    for (const line of [...q.lines, q.ask]) assert.ok(line.length < 90, line);
+    const level = play.easier(q);
+    if (q.size === 1) assert.equal(level, null);
+    else {
+      const smaller = makePuzzle(level.type, level, seeded(n));
+      assert.equal(smaller.rule, q.rule);
+      assert.ok(smaller.size < q.size);
+    }
+  }
+  assert.deepEqual([...ideas].sort(), Object.keys(STORY).sort());
+});
+
 test('mystery number: one number is left, and every clue is needed', () => {
   for (const q of questions('mystery')) {
     const left = (clues) => q.cards.filter((n) => clues.every((c) => saysTrue(clueText(c), n))).length;
@@ -491,6 +568,9 @@ test('puzzle levels that make no sense are refused', () => {
   refused({ type: 'cross', numbers: [1, 9], back: 5 });
   refused({ type: 'cross', numbers: [10, 50], big: 7 });
   refused({ type: 'cross', numbers: [60, 69], carry: false });
+  refused({ type: 'story', about: [], size: 1 });
+  refused({ type: 'story', about: ['boxes', 'constructor'], size: 1 });
+  refused({ type: 'story', about: ['boxes'], size: 6 });
   refused({ type: 'tower', numbers: [1, 9], shown: 6 });
   refused({ type: 'equation', template: 'alert(1)', numbers: [1, 9] });
   refused({ type: 'equation', template: '_ + _ = ! + 1', numbers: [1, 9] });

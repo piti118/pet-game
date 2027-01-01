@@ -1,5 +1,6 @@
 /* The parent's side of the math map: three questions, a suggested start, and moving her along. */
 import { ICON } from './art.js';
+import { LOCK_PAY } from './boss.js';
 import { esc } from './dom.js';
 import { getPack } from './exercises.js';
 import {
@@ -146,6 +147,7 @@ export const howItWorks = (pay) =>
     `The daily quest pays ${pay(QUEST_PAY)} extra. Missing it costs nothing.`,
     'Help gives a clue, and after a real try it shows how to solve another one like it. It never fills in the answer. After three wrong tries she gets an easier puzzle. Only puzzles right the first time count for stars.',
     'After a room with mistakes, a practice room comes next. When every puzzle is right the first time she can skip it. Old puzzles come back after a day, 3 days, a week, 3 weeks and 2 months.',
+    `Crystal Mines has a super boss, for a child who wants something hard. It is optional. Every two rooms of Tricky stories give a key, each key opens a lock, and a lock pays ${pay(LOCK_PAY)}. After the last one a big toy moves into her playroom. It can't be bought.`,
     '"Remembers it" means she was right the first time on three later days.',
   ]
     .map((text) => `<p class="note">${text}</p>`)

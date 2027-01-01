@@ -11,6 +11,7 @@
 import { clueFits, clueText, clockText } from './boards.js';
 import { nextLine, typed } from './cross.js';
 import { play } from './index.js';
+import { storySteps } from './stories.js';
 import { evaluate, fits, valuesOf } from './tiles.js';
 
 const signed = (by) => (by < 0 ? `- ${-by}` : `+ ${by}`);
@@ -351,6 +352,19 @@ const typeIn = (q) => {
   return steps;
 };
 
+/* The thinking first, then the number it leads to. */
+const tellStory = (q) => {
+  const steps = storySteps(q);
+  const { say } = steps.at(-1);
+  steps.push({ say, touch: { box: 0 }, quick: true, box: 0 });
+  let n = null;
+  for (const digit of String(q.answer[0])) {
+    n = typed(n, +digit);
+    steps.push({ say, state: [n], touch: { digit }, quick: true, box: 0 });
+  }
+  return steps;
+};
+
 const SHOW = {
   grid: byParts,
   tower: byParts,
@@ -369,6 +383,7 @@ const SHOW = {
   ribbon: cut,
   spot: findSpot,
   cross: typeIn,
+  story: tellStory,
 };
 /* A picture puzzle is one or two taps, and its picture says the rest. */
 const plainSteps = (q) => {

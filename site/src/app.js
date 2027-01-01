@@ -1,5 +1,5 @@
 /* The app around the pet: home, math map, shop, market and the parent side. The pet itself lives in world/. */
-import { caveView, caveWall, mapView, openChest, shutChest } from './adventure.js';
+import { bossLocks, caveView, caveWall, mapView, openChest, shutChest } from './adventure.js';
 import { ICON } from './art.js';
 import {
   AISLES,
@@ -22,6 +22,7 @@ import {
   slotOf,
   stickerOf,
 } from './catalog.js';
+import { LOCK_PAY, bossBehind, bossOf, lockLevel, openLock, prizesOf } from './boss.js';
 import { advance, dayOf, now } from './clock.js';
 import {
   COSTS,
@@ -33,6 +34,7 @@ import {
   costOfDecor,
   hasPlace,
   inBag,
+  isForSale,
   isToy,
   placeAnywhere,
   placeAt,
@@ -119,6 +121,7 @@ let who = 'kid',
   Q = null,
   cave = null, // the cave she is looking into
   room = null, // the room she is playing
+  duel = '', // the land whose super boss she is at
   chest = null, // treasure she hasn't put away yet
   quiz = null, // a parent's answers about her level
   resetting = false,
@@ -329,6 +332,7 @@ const play = (k, o) => {
   close();
   if (!mayStart(k, o)) {
     C = room = null;
+    duel = '';
     render();
     return;
   }
@@ -399,6 +403,7 @@ World.on({
   },
   lesson(x) {
     if (trying) tried();
+    else if (duel) lockOpened();
     else treasure(x);
   },
   sold(x) {
@@ -428,7 +433,7 @@ World.on({
   home() {
     if (trying) return tried();
     C = room = null;
-    render();
+    duel ? backToBoss() : render();
     if (pretending && stall.cooked) readyToSell();
   },
 });
@@ -517,24 +522,27 @@ const treasure = ({ stars }) => {
   const { stop, room: number } = room;
   room = null;
   const before = S.path.at;
+  const behind = bossBehind(stop);
+  const keys = behind ? bossOf(S.path, behind).keys : 0;
   const prize = finishRoom(S.path, stop, number, stars, { day: today(), old: S.path.now?.old });
   const bonus = finishQuest(S.path, stop, number);
   if (prize.moved) cave = null;
   render();
   S.pts += prize.pay + bonus;
   save();
-  chest = { ...prize, bonus, stop, number, news: S.path.at === before ? '' : NEWS[prize.moved] || '' };
+  const found = behind ? bossOf(S.path, behind).keys - keys : 0;
+  chest = { ...prize, bonus, found, stop, number, news: S.path.at === before ? '' : NEWS[prize.moved] || '' };
   open(shutChest(prize.stars));
 };
 const showTreasure = () => {
   if (!chest) return;
-  const { stars, pay, bonus, stop, number, news } = chest;
+  const { stars, pay, bonus, found, stop, number, news } = chest;
   const next = news ? null : nextRoom(S.path, stop);
   render();
   bump();
   World.coin();
   open(
-    `${openChest(stars, `+${coins(pay + bonus)}`, [bonus ? `Daily quest: ${coins(bonus)} extra!` : '', news].filter(Boolean).join('<br>'))}${!canExplore() ? '<button class="go" data-a="onward:home">Good night</button>' : `<button class="go" data-a="${next === null || next === undefined ? 'onward' : `onward:${stop}:${next}`}">${next === null || next === undefined ? 'To the map' : 'Next room'}</button><div class="row"><button class="go alt" data-a="onward:${stop}:${number}">Play again</button><button class="go alt" data-a="onward:home">Go home</button></div>`}`,
+    `${openChest(stars, `+${coins(pay + bonus)}`, [found ? `<span class="found">${ICON.key}You found ${found === 1 ? 'a key' : `${found} keys`}!</span>` : '', bonus ? `Daily quest: ${coins(bonus)} extra!` : '', news].filter(Boolean).join('<br>'))}${!canExplore() ? '<button class="go" data-a="onward:home">Good night</button>' : `<button class="go" data-a="${next === null || next === undefined ? 'onward' : `onward:${stop}:${next}`}">${next === null || next === undefined ? 'To the map' : 'Next room'}</button><div class="row"><button class="go alt" data-a="onward:${stop}:${number}">Play again</button><button class="go alt" data-a="onward:home">Go home</button></div>`}`,
   );
 };
 /* The first room of a day also moves the trail, which may bring a present to look at first. */
@@ -546,6 +554,96 @@ const onward = (stop, number) => {
   if (!stamped()) cheer();
   else render();
   if (number !== undefined && !sheet && !$('ui').classList.contains('off')) enterRoom(stop, +number);
+};
+/* ---------- The super boss of a land: the rules are in boss.js ---------- */
+const bossSheet = (id) => {
+  const boss = bossOf(S.path, id);
+  if (!boss) return;
+  const { prize, locks, open: opened, keys, won, canPlay, rooms, isNear } = boss;
+  const who = `the ${titled(prize).toLowerCase()}`;
+  const words = won
+    ? 'All locks are open. You did it!'
+    : canPlay
+      ? 'You have a key! This one is hard. Take your time.'
+      : isNear
+        ? `Every ${rooms} rooms in ${stopName(boss.stop)} give a key.`
+        : `The keys are in ${stopName(boss.stop)}.`;
+  const buttons = won
+    ? `${asleep() ? '' : `<button class="go" data-a="visit:${prize}">Play together</button>`}<button class="go alt" data-a="fight:${id}">One more puzzle</button>`
+    : canPlay
+      ? `<button class="go" data-a="fight:${id}">${ICON.key}Open lock ${opened + 1}</button>`
+      : isNear
+        ? `<button class="go" data-a="find:${boss.stop}">${ICON.key}Find a key</button>`
+        : '';
+  open(
+    mid(
+      `<div class="bossface">${ICON[prize]}${bossLocks(boss)}</div>`,
+      `<h1>Super boss</h1>`,
+      won
+        ? ''
+        : `<h2>Open ${locks - opened === 1 ? 'the last lock' : `${locks - opened} locks`} and ${who} moves in!</h2>`,
+      p(words),
+    ) +
+      buttons +
+      back,
+  );
+};
+const fight = (id) => {
+  const boss = bossOf(S.path, id);
+  if (!boss?.canPlay) return;
+  close();
+  tab = 'desk';
+  cave = room = null;
+  duel = id;
+  $('room').innerHTML = caveWall(boss.stop, boss.prize);
+  wall = '';
+  const more = { cave: true, levels: [lockLevel(S.path, id)], boss: { locks: boss.locks, open: boss.open } };
+  if (boss.won) more.boss = { locks: 1, open: 0 };
+  startMath({ pack: boss.stop, lv: 1, n: 1, i: 0, stars: 0 }, more);
+};
+/* The map again, where the boss is. */
+const backToBoss = () => {
+  const at = `[data-a="boss:${duel}"]`;
+  duel = '';
+  render();
+  document.querySelector(at)?.scrollIntoView({ block: 'center' });
+};
+/* What is behind the locks is hers from the moment the last one opens. The sheet only tells her. */
+const lockOpened = () => {
+  const id = duel;
+  const { pay, won } = openLock(S.path, id);
+  S.pts += pay;
+  givePrizes();
+  backToBoss();
+  bump();
+  World.coin();
+  const boss = bossOf(S.path, id);
+  const more = boss.canPlay && !boss.won && canExplore();
+  const title = won
+    ? `The ${titled(boss.prize).toLowerCase()} is yours!`
+    : pay < LOCK_PAY
+      ? 'You solved it!'
+      : 'The lock is open!';
+  open(
+    `<div class="treasure"><h1>${title}</h1><div class="bossface">${ICON[boss.prize]}${bossLocks(boss)}</div><h2>+${coins(pay)}</h2></div>${
+      won && !asleep()
+        ? `<button class="go" data-a="afterboss:visit:${boss.prize}">Play together</button>`
+        : more
+          ? `<button class="go" data-a="afterboss:fight:${id}">${ICON.key}Next lock</button>`
+          : ''
+    }<button class="go ${won || more ? 'alt' : ''}" data-a="afterboss">To the map</button>`,
+  );
+};
+/* Also for who won before the prize was something else. */
+const givePrizes = () => {
+  for (const prize of prizesOf(S.path)) if (!has(prize)) S.decor.own.push(prize);
+};
+/* As after any other room, the trail comes first and may bring a present. */
+const afterBoss = (then, k) => {
+  close();
+  if (!stamped()) cheer();
+  else render();
+  if (then && !sheet && !$('ui').classList.contains('off')) A[then](k);
 };
 /* A parent tries one question from her skill list. It earns nothing and saves nothing. */
 let trying = false;
@@ -667,7 +765,12 @@ const rows = (groups) =>
 const decorBy = (test) => Object.keys(DECOR).filter(test);
 const wares = () => {
   if (aisle === 'toys')
-    return rows(SHELVES.map(({ id, name }) => [name, decorBy((k) => isToy(k) && shelfOf(k) === id)]));
+    return rows(
+      SHELVES.map(({ id, name }) => [
+        name,
+        decorBy((k) => isToy(k) && shelfOf(k) === id && (isForSale(k) || has(k))),
+      ]),
+    );
   if (aisle === 'rooms')
     return rows(
       [
@@ -712,7 +815,7 @@ const item = (k) => {
 };
 const buy = (k) => {
   const c = priceOf(k);
-  if (S.pts < c || has(k)) return;
+  if (S.pts < c || has(k) || (isDecor(k) && !isForSale(k))) return;
   S.pts -= c;
   const q = ITEMS[k]?.[3];
   World.coin();
@@ -1157,7 +1260,7 @@ const dayCost = () => Math.round(S.price.berry + S.price.soap / 5 + S.price.powe
 /* What the playroom costs, told in puzzles, because that is what a parent can judge. */
 const inPuzzles = ({ id, name }) => {
   const puzzles = Object.keys(DECOR)
-    .filter((k) => shelfOf(k) === id)
+    .filter((k) => shelfOf(k) === id && isForSale(k))
     .map((k) => Math.max(1, Math.round((priceOf(k) / ROOM_COINS) * PUZZLES_IN_ROOM)));
   return `<tr><td>${name}</td><td style="text-align:right">${Math.min(...puzzles)} to ${Math.max(...puzzles)} puzzles</td></tr>`;
 };
@@ -1548,6 +1651,13 @@ const A = {
   },
   chest: showTreasure,
   onward,
+  boss: bossSheet,
+  fight,
+  find(stop) {
+    close();
+    A.cave(stop);
+  },
+  afterboss: afterBoss,
   pin() {
     isSetup = false;
     pin = first = '';
@@ -1962,6 +2072,7 @@ export const onUpdateReady = () => {
 
 Money.use(S.money, S.ownMoney);
 lookIn(S.turn, Date.now());
+givePrizes();
 clock();
 render();
 if (!S.picked) welcome();

@@ -164,6 +164,15 @@ const box = (i) => {
   const bad = b.bad.some((p) => p.cells.includes(i)) ? 'bad' : b.light?.cells?.includes(i) ? 'lit' : '';
   return `<button class="box ${bad}" data-box="${slot}" aria-pressed="${(b.light?.box ?? b.box) === slot}" aria-label="Box ${slot + 1}, ${n ?? 'empty'}">${n ?? ''}</button>`;
 };
+/* The desk of a story: bags she can push together, and a pencil. All of it is scratch work and never judged. */
+const freshDesk = () => ({ moved: {}, ink: [], pencil: false });
+const inkLine = (points) => `<polyline points="${points.map((p) => p.join(',')).join(' ')}"/>`;
+const bagHtml = (n, i) => {
+  const [x, y] = b.desk.moved[i] || [0, 0];
+  const lit = b.light?.bags?.includes(i) ? 'lit' : '';
+  const colour = b.q.rule === 'ways' ? ['red', 'blue'][i] : '';
+  return `<span class="bag ${lit} ${colour}" data-bag="${i}" style="translate:${x}px ${y}px">${n}${b.q.rule === 'small' ? '' : ICON[b.q.picture]}</span>`;
+};
 const nudge = (label) =>
   `<div class="nudge"><button data-by="-1" aria-label="${label[0]}">−</button><button data-by="1" aria-label="${label[1]}">+</button></div>`;
 
@@ -177,6 +186,8 @@ const VIEW = {
       if (x % 2 || y % 2) return `<i>${Math.max(x % 2 ? x : 0, y % 2 ? y : 0) === 1 ? '+' : '='}</i>`;
       return box((y / 2) * 3 + x / 2);
     })}</div>${numberKeys()}`,
+  story: ({ q, state, desk, light }) =>
+    `<div class="story"><p class="${b.demo ? '' : voice() ? 'two' : 'one'}">${q.lines.join(' ')} <b>${q.ask}</b></p><div class="desk ${desk.pencil ? 'pencil' : ''}" data-desk>${q.bags.map(bagHtml).join('')}<svg aria-hidden="true">${desk.ink.map(inkLine).join('')}</svg></div><div class="reply"><button data-pencil aria-pressed="${desk.pencil}" aria-label="Pencil">${ICON.write}</button><button class="box ${b.rung ? 'bad' : ''}" data-box="0" aria-pressed="${light?.box === 0 || b.box === 0}" aria-label="Your answer, ${state[0] ?? 'empty'}">${state[0] ?? '?'}</button><button data-wipe aria-label="Clean the desk" ${desk.ink.length || Object.keys(desk.moved).length ? '' : 'disabled'}>${ICON.help}</button></div></div>${numberKeys()}`,
   basket: ({ q, state }) =>
     `<div class="sumline"><b>${q.total}</b> = ${
       q.cards
@@ -290,6 +301,7 @@ const draw = () => {
   $('order').innerHTML = demo
     ? `<p class="how">${minus(play.how(q))}${b.steps.some((step) => step.say) ? `<b class="step">${minus(b.light?.say || '')}</b>` : ''}</p>`
     : `${voice() ? `<button id="read" aria-label="Read it to me">${SPEAKER}</button>` : ''}<button id="tell" aria-label="Show me how">?</button>`;
+  $('math').classList.toggle('reading', q.kind === 'story');
   $('work').innerHTML = usesTiles(q.kind) ? drawTiles() : VIEW[q.kind](b);
   $('acts').innerHTML = demo
     ? `<button id="again" ${lock ? 'disabled' : ''}>Watch again</button><button id="serve">My turn!</button>`
@@ -316,7 +328,7 @@ const showWrong = () => {
   // Only what she tapped by mistake. What she missed is for her to find.
   if (q.kind === 'mystery' || q.kind === 'gather') b.badCard = state.findIndex((x, i) => x && !q.answer[i]);
 };
-const begin = (q, { steps = null, state = play.start(q), marks = [] } = {}) => {
+const begin = (q, { steps = null, state = play.start(q), marks = [], desk = freshDesk() } = {}) => {
   Guide.hide();
   b = {
     q,
@@ -324,6 +336,7 @@ const begin = (q, { steps = null, state = play.start(q), marks = [] } = {}) => {
     demo: !!steps,
     state,
     marks,
+    desk, // where she pushed things, and what she drew
     bad: [],
     good: [],
     light: null,
@@ -409,8 +422,8 @@ const showHow = (sample, after) => {
 };
 /* An example with other numbers. Her own work waits for her. */
 const example = () => {
-  const { q, state, marks } = b;
-  showHow(on.another(q), () => begin(q, { state, marks }));
+  const { q, state, marks, desk } = b;
+  showHow(on.another(q), () => begin(q, { state, marks, desk }));
 };
 const goOn = ({ next, example: show }) => {
   if (next === 'same') {
@@ -506,6 +519,11 @@ const eraseDigit = () => {
   b.over = false;
   change(b.state.map((n, i) => (i === b.box ? erased(n) : n)));
 };
+const usePencil = (pencil) => {
+  b.desk.pencil = pencil;
+  pop();
+  draw();
+};
 const tapTile = (d) => {
   if (d.from !== undefined) return takeOut(+d.from);
   const slot = b.state.indexOf(null);
@@ -534,7 +552,7 @@ $('math').addEventListener('click', (e) => {
   const d = el.dataset;
   if (el.id === 'hint') help();
   else if (el.id === 'tell') example();
-  else if (el.id === 'read') readOut(play.ask(b.q));
+  else if (el.id === 'read') readOut(play.aloud(b.q));
   else if (d.option) change(+d.option);
   else if (d.card) change(b.state.map((x, i) => (i === +d.card ? !x : x)));
   else if (d.block) {
@@ -547,6 +565,12 @@ $('math').addEventListener('click', (e) => {
   else if (d.box) pickBox(+d.box);
   else if (d.digit) typeDigit(+d.digit);
   else if (d.erase !== undefined) eraseDigit();
+  else if (d.pencil !== undefined) usePencil(!b.desk.pencil);
+  else if (d.wipe !== undefined) {
+    b.desk = { ...freshDesk(), pencil: b.desk.pencil };
+    pop();
+    draw();
+  }
   // Fingers go through the pointer events below. These two are for a keyboard or a screen reader.
   else if (d.tile && !e.detail) tapTile(d);
   else if (d.cell && !e.detail) walkTo(+d.cell);
@@ -589,6 +613,47 @@ const turnTo = (e) => {
       : hour * 60 + ((Math.round((part * 60) / b.q.snap) * b.q.snap) % 60);
   if (next !== b.state) change(next);
 };
+/* On the desk of a story a finger draws with the pencil, or pushes a bag. Neither draws the board again. */
+const onDesk = (e) => {
+  const r = onBoard('[data-desk]').getBoundingClientRect();
+  return [e.clientX - r.left, e.clientY - r.top].map(Math.round);
+};
+const startDesk = (e, start) => {
+  if (b.desk.pencil) {
+    drag = { ...start, what: 'ink', points: [onDesk(e)] };
+    b.desk.ink.push(drag.points);
+    onBoard('[data-desk] svg').insertAdjacentHTML('beforeend', inkLine(drag.points));
+    return;
+  }
+  const bag = e.target.closest('[data-bag]');
+  if (!bag) return;
+  const i = +bag.dataset.bag;
+  const desk = onBoard('[data-desk]').getBoundingClientRect();
+  const r = bag.getBoundingClientRect();
+  drag = {
+    ...start,
+    what: 'bag',
+    i,
+    bag,
+    from: b.desk.moved[i] || [0, 0],
+    // How far it can go before it leaves the desk.
+    low: [desk.left - r.left, desk.top - r.top],
+    high: [desk.right - r.right, desk.bottom - r.bottom],
+  };
+};
+const pushBag = (e) => {
+  const by = [e.clientX - drag.x, e.clientY - drag.y];
+  const to = by.map((n, k) => Math.round(drag.from[k] + Math.max(drag.low[k], Math.min(drag.high[k], n))));
+  b.desk.moved[drag.i] = to;
+  drag.bag.style.translate = `${to[0]}px ${to[1]}px`;
+};
+const inkTo = (e) => {
+  drag.points.push(onDesk(e));
+  onBoard('[data-desk] svg').lastElementChild.setAttribute(
+    'points',
+    drag.points.map((p) => p.join(',')).join(' '),
+  );
+};
 const lift = (e, tile) => {
   const r = tile.getBoundingClientRect();
   const ghost = tile.cloneNode(true);
@@ -617,7 +682,8 @@ $('math').addEventListener('pointerdown', (e) => {
   } else if (e.target.closest('[data-slide]')) {
     drag = { ...start, what: 'slide' };
     slideTo(e);
-  } else if (e.target.closest('[data-clock]')) drag = { ...start, what: 'clock', hand: handAt(e) };
+  } else if (e.target.closest('[data-desk]')) startDesk(e, start);
+  else if (e.target.closest('[data-clock]')) drag = { ...start, what: 'clock', hand: handAt(e) };
   if (!drag) return;
   e.preventDefault();
   $('math').setPointerCapture(e.pointerId);
@@ -633,6 +699,8 @@ window.addEventListener('pointermove', (e) => {
     const c = under(e, '[data-cell]');
     if (c) walkTo(+c.dataset.cell);
   } else if (drag.what === 'slide') slideTo(e);
+  else if (drag.what === 'bag') pushBag(e);
+  else if (drag.what === 'ink') inkTo(e);
   else turnTo(e);
 });
 const drop = (e) => {
@@ -640,6 +708,7 @@ const drop = (e) => {
   const { ghost, data, what, board } = drag;
   drag = null;
   ghost?.remove();
+  if ((what === 'bag' || what === 'ink') && b === board) return draw();
   if (what !== 'tile' || b !== board || b.lock) return;
   if (e.type === 'pointercancel') return draw();
   if (!ghost) {

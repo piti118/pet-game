@@ -2,7 +2,7 @@
    No screens here (see map.js), and no lessons either: a cave is an exercise pack, a room is one of its levels.
    Rooms 1 to 20 teach. Rooms 21 to 40 practise rooms 1 to 20, and only wait in her way after a room with mistakes.
    Room 0 is a mix of the whole pack. It is the only room of a gate, and of a cave a parent marked as easy. */
-import { getPack } from './exercises.js';
+import { MOST_LOCKS, getPack } from './exercises.js';
 import {
   addOld,
   dueOn,
@@ -45,7 +45,14 @@ export const LANDS = [
     id: 'mines',
     name: 'Crystal Mines',
     stage: '2A',
-    stops: ['puzzle-2a-add', 'puzzle-2a-compare', 'puzzle-2a-places', 'puzzle-2a-cross', 'puzzle-2a-mix'],
+    stops: [
+      'puzzle-2a-add',
+      'puzzle-2a-compare',
+      'puzzle-2a-places',
+      'puzzle-2a-cross',
+      'puzzle-2a-story',
+      'puzzle-2a-mix',
+    ],
   },
   {
     id: 'castle',
@@ -71,7 +78,10 @@ export const SKILLS = {
   patterns: ['Patterns', ['puzzle-1c-patterns']],
   measure: ['Clocks and rulers', ['puzzle-1d-measure']],
   numbers: ['Big numbers', ['puzzle-1d-numbers', 'puzzle-2a-places']],
-  logic: ['Puzzles', ['puzzle-1b-sort', 'puzzle-1d-solve', 'puzzle-2b-expressions', 'puzzle-2b-solve']],
+  logic: [
+    'Puzzles',
+    ['puzzle-1b-sort', 'puzzle-1d-solve', 'puzzle-2a-story', 'puzzle-2b-expressions', 'puzzle-2b-solve'],
+  ],
 };
 
 export const PUZZLES_IN_ROOM = 5;
@@ -92,6 +102,7 @@ export const freshPath = () => ({
   quest: null, // the daily quest, see quest.js
   check: [], // stars of her first new rooms, or null once the check is over
   now: null, // a room she left halfway
+  boss: {}, // how many locks of each land's super boss are open, see boss.js
   today: { rooms: 0, puzzles: 0, first: 0 },
 });
 
@@ -136,6 +147,8 @@ export const mendPath = (saved) => {
         // Old puzzles in this room that needed another try.
         old: isCount(now.old) ? Math.min(now.old, now.i) : 0,
       };
+  for (const [id, open] of Object.entries(saved.boss || {}).slice(0, 50))
+    if (/^[a-z0-9-]{1,60}$/.test(id) && isCount(open)) path.boss[id] = Math.min(open, MOST_LOCKS);
   for (const key in path.today) if (isCount(today?.[key])) path.today[key] = today[key];
   return path;
 };
@@ -165,7 +178,7 @@ export const doorsOf = (path, stop) =>
   teaching(path, stop).flatMap((room) =>
     room && starsOf(path, stop, room) && getPack(stop).practice[room - 1] ? [room, practiceOf(room)] : [room],
   );
-const isDone = (path, stop) => roomsOf(path, stop).every((room) => starsOf(path, stop, room));
+export const isDone = (path, stop) => roomsOf(path, stop).every((room) => starsOf(path, stop, room));
 export const doneIn = (path, stop) => roomsOf(path, stop).filter((room) => starsOf(path, stop, room)).length;
 /** The door that is next for her, or undefined when every room of the cave is done. */
 export const nextRoom = (path, stop) => roomsOf(path, stop).find((room) => !starsOf(path, stop, room));

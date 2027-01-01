@@ -23,6 +23,7 @@ export const BUILT_IN = [
   'puzzle-2a-compare',
   'puzzle-2a-add',
   'puzzle-2a-cross',
+  'puzzle-2a-story',
   'puzzle-2b-take',
   'puzzle-2b-expressions',
   'puzzle-2b-solve',
@@ -34,6 +35,7 @@ export const BUILT_IN = [
   'puzzle-2b-mix',
 ];
 const TRAYS = [10, 20];
+export const MOST_LOCKS = 6;
 
 const packs = new Map();
 
@@ -104,6 +106,9 @@ export const checkPack = (raw) => {
   // One more level beside each, for whoever needs another go. A pack may leave them out.
   const practice = mix || !Array.isArray(raw.practice) ? [] : raw.practice.map(checkLevel);
   if (practice.length && (practice.length !== levels.length || practice.includes(null))) return null;
+  // One level for each lock of a super boss.
+  const boss = mix || !Array.isArray(raw.boss) ? [] : raw.boss.map(checkLevel);
+  if (boss.length > MOST_LOCKS || boss.includes(null)) return null;
   const tags = (Array.isArray(raw.tags) ? raw.tags : []).map((tag) => text(tag, 30)).filter(Boolean);
   return {
     id: raw.id,
@@ -116,6 +121,7 @@ export const checkPack = (raw) => {
     aloud: raw.aloud === true,
     levels,
     practice,
+    boss,
   };
 };
 

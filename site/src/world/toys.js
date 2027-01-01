@@ -2278,6 +2278,94 @@ export const TOYS = {
       };
     },
   },
+  /* Won from a super boss. The pet rides on its back, and every tap is a beat of its wings. */
+  bigunicorn: {
+    size: 1.05,
+    build(part) {
+      const s = part([0, 0, 0]);
+      for (const x of [-0.42, 0.34])
+        for (const z of [-0.23, 0.23]) {
+          s.tube(WHITE, [0.15, 0.14, 0.5], [x, 0.34, z]);
+          s.ball(0xffb3cf, [0.16, 0.11, 0.16], [x, 0.11, z]);
+        }
+      s.ball(WHITE, [0.74, 0.44, 0.45], [-0.02, 0.8, 0]).ball(
+        WHITE,
+        [0.3, 0.46, 0.3],
+        [0.52, 1.14, 0],
+        [0, 0, -0.4],
+      );
+      s.ball(WHITE, [0.44, 0.38, 0.38], [0.74, 1.56, 0]).ball(0xffe3ec, [0.19, 0.18, 0.25], [1.08, 1.44, 0]);
+      for (const z of [-1, 1]) {
+        s.ball(0x3a1a26, [0.05, 0.075, 0.035], [0.93, 1.62, z * 0.315]);
+        s.ball(WHITE, [0.018, 0.024, 0.014], [0.95, 1.65, z * 0.348]);
+        s.ball(0xff9fb0, [0.07, 0.045, 0.03], [0.98, 1.47, z * 0.29]);
+        s.ball(WHITE, [0.07, 0.16, 0.06], [0.58, 1.95, z * 0.2], [z * 0.25, 0, 0.2]);
+      }
+      PASTEL.forEach((c, i) => {
+        s.ball(c, [0.19, 0.17, 0.17], [0.72 - i * 0.1, 1.94 - i * 0.17 - (i > 3 ? 0.02 : 0), 0]);
+        s.ball(c, [0.16, 0.17, 0.13], [-0.74 - sin(i * 0.6) * 0.16, 0.98 - i * 0.13, 0]);
+      });
+      const horn = part([0.86, 1.88, 0], 'gloss');
+      horn.tube(0xfff0c4, [0.005, 0.085, 0.5], [0, 0.22, 0]);
+      for (let i = 0; i < 4; i++)
+        horn.ring(GOLD, [0.08 * (1 - i * 0.2), 0.014], [0, 0.02 + i * 0.1, 0], [PI / 2, 0, 0]);
+      horn.g.rotation.z = -0.35;
+      s.g.add(horn.g);
+      const wings = [-1, 1].map((side) => {
+        const w = part([0.08, 1.02, side * 0.36]);
+        PASTEL.forEach((c, i) =>
+          w.ball(
+            c,
+            [0.44 - i * 0.045, 0.1, 0.06],
+            [-0.3 + i * 0.02, 0.42 - i * 0.1, side * 0.05],
+            [0, 0, -0.75 + i * 0.16],
+          ),
+        );
+        s.g.add(w.g);
+        return w.g;
+      });
+      s.ball(0xff8fab, [0.3, 0.06, 0.34], [-0.08, 1.22, 0]);
+      const seat = part([-0.08, 1.24, 0]);
+      s.g.add(seat.g);
+      s.g.rotation.y = -0.35;
+      return { unicorn: s.g, wings, seat: seat.g };
+    },
+    play(t, r) {
+      let high = 0,
+        speed = 0,
+        beat = 0,
+        song = 0;
+      return {
+        tap() {
+          if (!r.pet.isOn(t)) return r.pet.hop(t, t.seat, () => r.pet.sit(t.seat, { size: 0.72, face: 0.3 }));
+          speed = min(3.4, speed + 2.4);
+          beat = 1;
+          r.whoosh();
+          r.box(note(song++), 0.08);
+          for (let i = 0; i < 10; i++)
+            r.jet(r.at(t.unicorn, rnd(-0.9, -0.5), rnd(0.5, 1.1), rnd(-0.2, 0.2)), PASTEL[i % 6], {
+              ...{ vx: rnd(-1.6, -0.5), vy: rnd(-0.6, 0.5), vz: 0, g: 0.5, l: 1.3, s: 0.05 },
+            });
+          r.spark('star', r.at(t.unicorn, 0.86, 2.3, 0));
+          r.pet.joy();
+        },
+        idle(dt) {
+          speed -= 4.2 * dt;
+          high += speed * dt;
+          if (high < 0) high = speed = 0;
+          if (high > 1.5) {
+            high = 1.5;
+            speed = min(0, speed);
+          }
+          beat = max(0, beat - dt * 0.9);
+          t.unicorn.position.y = high;
+          t.unicorn.rotation.z = speed * 0.05;
+          const flap = sin(r.time * (high ? 13 : 2)) * (high ? 0.55 : 0.07) + beat * 0.2;
+          t.wings.forEach((w, i) => (w.rotation.x = (i ? 1 : -1) * (0.3 + flap)));
+        },
+      };
+    },
+  },
   castle: {
     size: 1.1,
     build(part) {
