@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { BASIC, allPacks, checkPack, getPack, isPuzzle } from '../site/src/exercises.js';
 import { PUZZLES, lookOf, makePuzzle, play, usesTiles } from '../site/src/puzzles/index.js';
 import { clueText } from '../site/src/puzzles/boards.js';
+import { erased, typed } from '../site/src/puzzles/cross.js';
 import { loadBuiltInPacks } from './packs.mjs';
 
 loadBuiltInPacks();
@@ -113,6 +114,13 @@ const JUDGE = {
   lineup: (q, at) => {
     const row = at.map((t) => q.tiles[t].v);
     return q.parts.every((clue) => isTrueClue(row, clue));
+  },
+  cross: (q, state) => {
+    const n = q.cells.map((c) => (c.slot === undefined ? +c.t : state[c.slot]));
+    const down = [0, 3, 6, 1, 4, 7, 2, 5, 8].map((i) => n[i]);
+    return [n, down].every((grid) =>
+      [0, 3, 6].every((i) => calculate(`${grid[i]} + ${grid[i + 1]}`) === grid[i + 2]),
+    );
   },
   basket: (q, on) => sum(q.cards.filter((_, i) => on[i])) === q.total,
   mystery: (q, on) => q.cards.every((n, i) => on[i] !== q.clues.every((c) => saysTrue(clueText(c), n))),
@@ -272,6 +280,8 @@ const attempt = (q, random) => {
       }
       return way;
     }
+    case 'cross':
+      return q.answer.map((n) => (any(4) ? n : Math.max(0, n + 10 * (any(3) - 1) + any(3) - 1)));
     case 'blocks':
       return q.answer.map((n) => Math.max(0, n + any(3) - 1));
     case 'hops':
@@ -345,6 +355,50 @@ test('secret numbers: only one set of numbers works, even beyond the tiles', () 
   }
 });
 
+/* The size of a square table of numbers, by rows. Not zero means its four lines really say four different things. */
+const determinant = (m) =>
+  m.length === 1
+    ? m[0][0]
+    : sum(
+        m[0].map(
+          (x, i) => (i % 2 ? -x : x) * determinant(m.slice(1).map((r) => r.filter((_, j) => j !== i))),
+        ),
+      );
+
+test('cross-numbers: the four given numbers leave exactly one way to fill the rest', () => {
+  // Every number as a sum of the four in the corner: first row, then the second, then the totals.
+  const [a, b, d, e] = [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => +(i === j)));
+  const plus = (...rows) => rows[0].map((_, i) => sum(rows.map((r) => r[i])));
+  const made = [a, b, plus(a, b), d, e, plus(d, e), plus(a, d), plus(b, e), plus(a, b, d, e)];
+  for (const q of questions('cross')) {
+    const given = made.filter((_, i) => q.cells[i].slot === undefined);
+    assert.equal(given.length, 4);
+    assert.notEqual(determinant(given), 0, JSON.stringify(q));
+    assert.ok(
+      q.answer.every((n) => n > 0 && n < 1000),
+      'three digits fit in a box',
+    );
+  }
+});
+
+test('cross-numbers: a wrong line is named, but never what it should be', () => {
+  for (const q of questions('cross', 50)) {
+    const said = play.tell(
+      q,
+      q.answer.map((n, i) => (i ? n : n + 1)),
+    );
+    const onScreen = q.cells.filter((c) => c.slot === undefined).map((c) => c.t);
+    const typedIn = [String(q.answer[0] + 1), ...q.answer.slice(1).map(String)];
+    for (const n of said.match(/\d+/g)) assert.ok([...onScreen, ...typedIn].includes(n), said);
+  }
+});
+
+test('cross-numbers: typing and taking back digits', () => {
+  assert.deepEqual([typed(null, 7), typed(7, 6), typed(76, 5), typed(765, 1)], [7, 76, 765, 765]);
+  assert.equal(typed(76, 5, true), 5, 'a box she taps again starts over');
+  assert.deepEqual([typed(0, 4), erased(765), erased(7), erased(null)], [4, 76, null, null]);
+});
+
 test('mystery number: one number is left, and every clue is needed', () => {
   for (const q of questions('mystery')) {
     const left = (clues) => q.cards.filter((n) => clues.every((c) => saysTrue(clueText(c), n))).length;
@@ -412,13 +466,13 @@ test('packs load whatever order the files arrive in', async (t) => {
   assert.equal(fresh.allPacks().length, allPacks().length);
 });
 
-test('every level has four packs with their own titles', () => {
+test('every level has at least four packs with their own titles', () => {
   const stages = [...new Set(allPacks().map((pack) => pack.stage))];
   assert.deepEqual(stages, ['', '1A', '1B', '1C', '1D', '2A', '2B']);
   for (const stage of stages.slice(1)) {
     const packs = allPacks().filter((pack) => pack.stage === stage);
-    assert.equal(packs.length, 4);
-    assert.equal(new Set(packs.map((pack) => pack.title)).size, 4);
+    assert.ok(packs.length >= 4);
+    assert.equal(new Set(packs.map((pack) => pack.title)).size, packs.length);
     for (const pack of packs) assert.ok(pack.about && pack.tags.includes(stage.toLowerCase()), pack.id);
   }
   assert.equal(getPack(BASIC).stage, '');
@@ -433,6 +487,10 @@ test('puzzle levels that make no sense are refused', () => {
     );
   refused({ type: 'grid', size: 9, numbers: [1, 9] });
   refused({ type: 'grid', size: 3, numbers: [1, 4] });
+  refused({ type: 'cross', numbers: [1, 900] });
+  refused({ type: 'cross', numbers: [1, 9], back: 5 });
+  refused({ type: 'cross', numbers: [10, 50], big: 7 });
+  refused({ type: 'cross', numbers: [60, 69], carry: false });
   refused({ type: 'tower', numbers: [1, 9], shown: 6 });
   refused({ type: 'equation', template: 'alert(1)', numbers: [1, 9] });
   refused({ type: 'equation', template: '_ + _ = ! + 1', numbers: [1, 9] });

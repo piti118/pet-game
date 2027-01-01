@@ -6,5 +6,5 @@
   "language": "en",
   "stage": "2A",
   "tags": ["math", "puzzles", "2a", "mix"],
-  "mix": ["puzzle-2a-places", "puzzle-2a-compare", "puzzle-2a-add"]
+  "mix": ["puzzle-2a-places", "puzzle-2a-compare", "puzzle-2a-add", "puzzle-2a-cross"]
 }

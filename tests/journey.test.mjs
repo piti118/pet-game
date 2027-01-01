@@ -226,6 +226,23 @@ test('doors that were open before practice rooms came stay open, and a finished 
   assert.equal(path.at, COMPARE);
 });
 
+test('a cave that came later closes nothing for a child who is already past it', () => {
+  const CROSS = 'puzzle-2a-cross';
+  const before = STOPS.filter((stop) => stop !== CROSS);
+  const rooms = { 'puzzle-2a-places': [0, 3, 2, 3], 'puzzle-2a-mix': [3], 'puzzle-2b-take': [0, 2] };
+  for (const at of before) {
+    const path = mendPath({ at, from: ADD, asked: true, check: null, rooms });
+    assert.equal(path.at, at);
+    assert.deepEqual(path.rooms, rooms);
+    for (const stop of before.slice(0, before.indexOf(at) + 1)) assert.ok(isOpen(path, stop), stop);
+    for (const stop of Object.keys(rooms)) assert.ok(isOpen(path, stop), stop);
+    const isPast = STOPS.indexOf(at) > STOPS.indexOf(CROSS);
+    assert.equal(canPlayRoom(path, CROSS, 1), isPast, 'open when she is past it, waiting when she is not');
+    if (isPast) assert.equal(finishRoom(path, CROSS, 1, 5).pay, 10);
+    assert.equal(path.at, at, 'and it never pulls her back');
+  }
+});
+
 test('old puzzles come back in new rooms, wait longer each time, and return soon after a miss', () => {
   const path = checked();
   let day = 100;

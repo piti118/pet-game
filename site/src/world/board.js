@@ -2,6 +2,7 @@
    What is right or wrong is decided in puzzles/. Nothing here knows about coins or saves. */
 import { $ } from '../dom.js';
 import { MOST_BLOCKS, RULER, TICKS, clueFits, clueText, hopsReach, neighbours } from '../puzzles/boards.js';
+import { erased, typed } from '../puzzles/cross.js';
 import { askHelp, freshTurn, miss } from '../puzzles/help.js';
 import { play, usesTiles } from '../puzzles/index.js';
 import { goodParts, showSteps } from '../puzzles/show.js';
@@ -150,11 +151,32 @@ const fromSvg = (el, x, y) => {
   const view = el.viewBox.baseVal;
   return [r.left + (x / view.width) * r.width, r.top + (y / view.height) * r.height];
 };
+/* Two rows of keys, with the one that takes a digit back at the end. */
+const KEYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+const ERASE =
+  '<svg viewBox="0 0 40 30" aria-hidden="true"><path d="M13 3h22a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H13L2 15z"/><path d="m18 10 10 10m0-10L18 20"/></svg>';
+const numberKeys = () =>
+  `<div class="keys">${KEYS.map((n) => `<button data-digit="${n}">${n}</button>`).join('')}<button data-erase aria-label="Take a digit back">${ERASE}</button></div>`;
+const box = (i) => {
+  const { slot } = b.q.cells[i];
+  if (slot === undefined) return cell(i);
+  const n = b.state[slot];
+  const bad = b.bad.some((p) => p.cells.includes(i)) ? 'bad' : b.light?.cells?.includes(i) ? 'lit' : '';
+  return `<button class="box ${bad}" data-box="${slot}" aria-pressed="${(b.light?.box ?? b.box) === slot}" aria-label="Box ${slot + 1}, ${n ?? 'empty'}">${n ?? ''}</button>`;
+};
 const nudge = (label) =>
   `<div class="nudge"><button data-by="-1" aria-label="${label[0]}">−</button><button data-by="1" aria-label="${label[1]}">+</button></div>`;
 
 const VIEW = {
   ...PICTURE_VIEW,
+  // Numbers stand on every other place, with the signs between them.
+  cross: () =>
+    `<div class="crossing">${times(25, (i) => {
+      const [x, y] = [i % 5, Math.floor(i / 5)];
+      if (x % 2 && y % 2) return '<i class="stone"></i>';
+      if (x % 2 || y % 2) return `<i>${Math.max(x % 2 ? x : 0, y % 2 ? y : 0) === 1 ? '+' : '='}</i>`;
+      return box((y / 2) * 3 + x / 2);
+    })}</div>${numberKeys()}`,
   basket: ({ q, state }) =>
     `<div class="sumline"><b>${q.total}</b> = ${
       q.cards
@@ -289,7 +311,7 @@ const change = (state, fresh = null) => {
 /* ---------- Help, checking and the worked example ---------- */
 const showWrong = () => {
   const { q, state } = b;
-  if (usesTiles(q.kind)) b.bad = broken(q, state);
+  if (q.parts) b.bad = broken(q, state);
   if (q.options) b.badCard = state;
   // Only what she tapped by mistake. What she missed is for her to find.
   if (q.kind === 'mystery' || q.kind === 'gather') b.badCard = state.findIndex((x, i) => x && !q.answer[i]);
@@ -308,6 +330,8 @@ const begin = (q, { steps = null, state = play.start(q), marks = [] } = {}) => {
     badCard: null,
     fresh: null,
     clue: false,
+    box: null, // the box she types in, and whether the next digit starts a new number there
+    over: false,
     rung: false, // this answer was wrong: change it before ringing again
     lock: !!steps,
   };
@@ -463,6 +487,25 @@ const walkTo = (i) => {
   } else if (neighbours(q.size, state.at(-1), i) && !q.puddles?.includes(i) && state.at(-1) !== q.end)
     change([...state, i]);
 };
+const pickBox = (slot) => {
+  b.box = slot;
+  b.over = true;
+  pop();
+  draw();
+};
+const typeDigit = (digit) => {
+  const slot = b.box ?? b.state.indexOf(null);
+  if (slot < 0) return;
+  const n = typed(b.state[slot], digit, b.over);
+  b.box = slot;
+  b.over = false;
+  change(b.state.map((old, i) => (i === slot ? n : old)));
+};
+const eraseDigit = () => {
+  if (b.box === null) return;
+  b.over = false;
+  change(b.state.map((n, i) => (i === b.box ? erased(n) : n)));
+};
 const tapTile = (d) => {
   if (d.from !== undefined) return takeOut(+d.from);
   const slot = b.state.indexOf(null);
@@ -501,6 +544,9 @@ $('math').addEventListener('click', (e) => {
   else if (d.undo !== undefined) change(b.state.slice(0, -1));
   else if (d.turn) change((b.state + +d.turn + 720) % 720);
   else if (d.by) slideBy(+d.by);
+  else if (d.box) pickBox(+d.box);
+  else if (d.digit) typeDigit(+d.digit);
+  else if (d.erase !== undefined) eraseDigit();
   // Fingers go through the pointer events below. These two are for a keyboard or a screen reader.
   else if (d.tile && !e.detail) tapTile(d);
   else if (d.cell && !e.detail) walkTo(+d.cell);

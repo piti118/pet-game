@@ -1,0 +1,88 @@
+{
+  "format": 1,
+  "id": "puzzle-2a-cross",
+  "title": "Cross-numbers",
+  "about": "Sums that cross: every row and every column has to be true.",
+  "language": "en",
+  "stage": "2A",
+  "tags": ["math", "puzzles", "2a", "adding", "taking away", "three-digit"],
+  "levels": [
+    {
+      "name": "Cross sums",
+      "type": "cross",
+      "numbers": [10, 49],
+      "carry": false
+    },
+    {
+      "name": "Cross sums past ten",
+      "type": "cross",
+      "numbers": [12, 69]
+    },
+    {
+      "name": "Crossing the hundreds",
+      "type": "cross",
+      "numbers": [10, 90],
+      "big": [101, 299]
+    },
+    {
+      "name": "One is missing",
+      "type": "cross",
+      "numbers": [10, 59],
+      "back": 1
+    },
+    {
+      "name": "Work backwards",
+      "type": "cross",
+      "numbers": [1, 15],
+      "step": 10,
+      "back": 2
+    },
+    {
+      "name": "Hidden in three places",
+      "type": "cross",
+      "numbers": [10, 89],
+      "big": [101, 299],
+      "carry": false,
+      "back": 3
+    }
+  ],
+  "practice": [
+    {
+      "name": "Cross sums",
+      "type": "cross",
+      "numbers": [11, 69],
+      "carry": false
+    },
+    {
+      "name": "Cross sums past ten",
+      "type": "cross",
+      "numbers": [25, 99]
+    },
+    {
+      "name": "Crossing the hundreds",
+      "type": "cross",
+      "numbers": [25, 99],
+      "big": [125, 399]
+    },
+    {
+      "name": "One is missing",
+      "type": "cross",
+      "numbers": [15, 99],
+      "back": 1
+    },
+    {
+      "name": "Work backwards",
+      "type": "cross",
+      "numbers": [3, 25],
+      "step": 10,
+      "back": 2
+    },
+    {
+      "name": "Hidden in three places",
+      "type": "cross",
+      "numbers": [15, 99],
+      "big": [101, 299],
+      "back": 3
+    }
+  ]
+}

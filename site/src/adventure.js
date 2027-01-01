@@ -26,6 +26,14 @@ const drawn = (width, shapes) =>
 const ring = (x) => `<circle cx="${x}" cy="12" r="9"/>`;
 const dot = (x) => `<circle cx="${x}" cy="12" r="7" fill="#fff" stroke="none"/>`;
 const triangle = (x) => `<path d="M${x} 3l10 18h-20z"/>`;
+/* A small cross-number: three lines across, three down. */
+const CROSSING = drawn(
+  40,
+  [0, 1, 2]
+    .flatMap((y) => [0, 1, 2, 3, 4].filter((x) => y !== 1 || x % 2 === 0).map((x) => [x, y]))
+    .map(([x, y]) => `<path d="M${x * 8 + 1} ${y * 8 + 1}h6v6h-6z" fill="#fff" stroke="none"/>`)
+    .join(''),
+);
 const SIGN = {
   'puzzle-1a-count': '1 2 3',
   'puzzle-1a-shapes': drawn(54, ring(12) + triangle(40)),
@@ -42,6 +50,7 @@ const SIGN = {
   'puzzle-2a-add': '12+9',
   'puzzle-2a-compare': '0–9',
   'puzzle-2a-places': '1 10',
+  'puzzle-2a-cross': CROSSING,
   'puzzle-2b-take': '32−8',
   'puzzle-2b-expressions': '□+2',
   'puzzle-2b-solve': '?!',
@@ -63,6 +72,7 @@ const hills = [
   [40, 330, 250, 100],
   [360, 520, 250, 110],
   [60, 720, 280, 110],
+  [350, 850, 260, 110],
 ]
   .map(([x, y, w, h], i) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" class="hill${i % 2}"/>`)
   .join('');
@@ -92,14 +102,20 @@ const SCENE = {
     stand('crystal', 340, 226, 126) +
     stand('crystal', 38, 400, 140) +
     stand('crystal', 344, 580, 150) +
-    stand('crystal', 42, 660, 96),
+    stand('crystal', 42, 660, 120) +
+    stand('crystal', 346, 800, 104),
   castle:
     '<g fill="#ffe9a0"><circle cx="60" cy="90" r="4"/><circle cx="215" cy="150" r="4"/><circle cx="185" cy="350" r="3"/><circle cx="50" cy="470" r="4"/><circle cx="300" cy="60" r="3"/><circle cx="240" cy="470" r="3"/></g>' +
     stand('tower', 344, 240, 160) +
     stand('tower', 36, 410, 170) +
     stand('tower', 344, 640, 200),
 };
-const ROAD = 'M195 0v50c0 60-100 40-100 110 0 80 200 50 200 140s-190 60-190 140c0 70 90 60 90 130v130';
+/* The road past four stops, and past five. */
+const ROADS = {
+  4: 'M195 0v50c0 60-100 40-100 110 0 80 200 50 200 140s-190 60-190 140c0 70 90 60 90 130v130',
+  5: 'M195 0v50c0 60-100 40-100 110 0 80 200 50 200 140s-190 60-190 140 190 60 190 140c0 70-100 60-100 130v130',
+};
+const HEIGHTS = { 4: 700, 5: 840 };
 
 /* The present on the room, and on the cave, of the daily quest. */
 const PRESENT = `<span class="present">${ICON.gift}</span>`;
@@ -115,10 +131,11 @@ const stopButton = (path, stop, face, quest) => {
   return `<div class="stop ${here ? 'here' : ''} ${isGate(stop) ? 'gate' : ''}">${here ? `<img class="face" src="${face}" alt="">` : ''}<button data-a="cave:${stop}" class="${open ? '' : 'shut'}" aria-label="${esc(name)}, ${state}${quest?.stop === stop ? ', daily quest' : ''}">${sign}</button>${quest?.stop === stop ? PRESENT : ''}<p><b>${esc(name)}</b>${note}</p></div>`;
 };
 export const mapView = (path, face, quest) =>
-  LANDS.map(
-    (land) =>
-      `<section class="land ${land.id}"><svg viewBox="0 0 390 700" preserveAspectRatio="none" aria-hidden="true">${hills}<path class="road under" d="${ROAD}"/><path class="road" d="${ROAD}"/>${SCENE[land.id]}</svg><h2>${land.name}<small>Level ${land.stage}</small></h2>${land.stops.map((stop) => stopButton(path, stop, face, quest)).join('')}</section>`,
-  ).join('') + (isFinished(path) ? '<p class="mapend">You finished the whole map!</p>' : '');
+  LANDS.map((land) => {
+    const many = land.stops.length;
+    const [road, height] = [ROADS[many], HEIGHTS[many]];
+    return `<section class="land ${land.id} ${many > 4 ? 'long' : ''}"><svg viewBox="0 0 390 ${height}" preserveAspectRatio="none" aria-hidden="true">${hills}<path class="road under" d="${road}"/><path class="road" d="${road}"/>${SCENE[land.id]}</svg><h2>${land.name}<small>Level ${land.stage}</small></h2>${land.stops.map((stop) => stopButton(path, stop, face, quest)).join('')}</section>`;
+  }).join('') + (isFinished(path) ? '<p class="mapend">You finished the whole map!</p>' : '');
 
 export const caveView = (path, stop, face, quest) => {
   const next = nextRoom(path, stop);

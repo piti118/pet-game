@@ -1861,6 +1861,77 @@ textarea {
   place-items: center;
   gap: 8px;
 }
+/* A cross-number: wide places for numbers, narrow ones for the signs between them. */
+.crossing {
+  --number: 66px;
+  --sign: 24px;
+  display: grid;
+  grid-template-columns: var(--number) var(--sign) var(--number) var(--sign) var(--number);
+  grid-template-rows: 46px 22px 46px 22px 46px;
+  justify-content: center;
+  place-items: center;
+  gap: 3px;
+  margin-top: 4px;
+}
+.crossing i {
+  font-size: 21px;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 1;
+}
+.crossing .stone {
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  background: #d9a7b2;
+}
+.crossing :is(.cell, .box) {
+  width: 100%;
+  height: 100%;
+  border-radius: 13px;
+  font-size: 25px;
+  font-weight: 900;
+  line-height: 1;
+}
+.box {
+  padding: 0;
+  border: 3px dashed #d9a7b2;
+  background: #fff;
+}
+.crossing .box[aria-pressed='true'] {
+  border: 3px solid var(--blue);
+  background: #e4effc;
+}
+.keys {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+  margin: 12px 0 14px;
+}
+.keys button {
+  height: 50px;
+  border-radius: 14px;
+  background: #ffd36b;
+  box-shadow: 0 3px 0 #d99b1f;
+  font-size: 25px;
+  font-weight: 900;
+}
+.keys [data-erase] {
+  display: grid;
+  place-items: center;
+  grid-area: 1 / 6 / 3 / 7;
+  height: auto;
+  background: var(--blush);
+  box-shadow: 0 3px 0 #d9a7b2;
+}
+.keys svg {
+  width: 34px;
+  fill: none;
+  stroke: #4a2030;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .tower {
   display: grid;
   gap: 6px;
@@ -2351,6 +2422,10 @@ textarea {
   color: #1d4680;
 }
 @media (max-width: 350px) {
+  .crossing {
+    --number: 54px;
+    --sign: 17px;
+  }
   .tile,
   .slot,
   .cell,
@@ -2365,6 +2440,15 @@ textarea {
   }
 }
 @media (max-height: 700px) {
+  .crossing {
+    grid-template-rows: 42px 18px 42px 18px 42px;
+  }
+  .keys {
+    margin: 8px 0;
+  }
+  .keys button {
+    height: 44px;
+  }
   .tray2 {
     margin-top: 8px;
     padding: 7px;
@@ -2695,6 +2779,17 @@ textarea {
   left: 50%;
   top: 530px;
 }
+.land.long {
+  height: 840px;
+}
+.long .stop:nth-of-type(4) {
+  left: 74%;
+  top: 532px;
+}
+.stop:nth-of-type(5) {
+  left: 50%;
+  top: 670px;
+}
 .stop button,
 .door button {
   display: grid;
@@ -2763,7 +2858,8 @@ textarea {
   pointer-events: none;
   animation: peek 1.6s ease-in-out infinite;
 }
-.stop:nth-of-type(2) .face {
+.stop:nth-of-type(2) .face,
+.long .stop:nth-of-type(4) .face {
   left: -42px;
 }
 @keyframes peek {
