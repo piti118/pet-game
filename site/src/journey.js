@@ -45,7 +45,7 @@ export const LANDS = [
     id: 'mines',
     name: 'Crystal Mines',
     stage: '2A',
-    stops: ['puzzle-2a-add', 'puzzle-2a-compare', 'puzzle-2a-places', 'puzzle-2a-mix'],
+    stops: ['puzzle-2a-add', 'puzzle-2a-compare', 'puzzle-2a-places', 'puzzle-2a-cross', 'puzzle-2a-mix'],
   },
   {
     id: 'castle',
@@ -65,7 +65,7 @@ export const isGate = (stop) => landOf(stop).stops.at(-1) === stop;
 export const SKILLS = {
   count: ['Counting', ['puzzle-1a-count']],
   shapes: ['Shapes', ['puzzle-1a-shapes']],
-  add: ['Adding', ['puzzle-1b-add', 'puzzle-1c-add', 'puzzle-2a-add']],
+  add: ['Adding', ['puzzle-1b-add', 'puzzle-1c-add', 'puzzle-2a-add', 'puzzle-2a-cross']],
   take: ['Taking away', ['puzzle-1b-take', 'puzzle-1c-add', 'puzzle-2b-take']],
   compare: ['Comparing', ['puzzle-1a-compare', 'puzzle-1c-compare', 'puzzle-2a-compare']],
   patterns: ['Patterns', ['puzzle-1c-patterns']],

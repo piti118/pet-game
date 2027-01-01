@@ -1195,6 +1195,91 @@ const scenarios = {
     return g;
   },
 
+  async 'a cross-number: keys fill the boxes, a mistake is easy to fix, and it fits the smallest phone'() {
+    const g = await open(site, played());
+    const { page } = g;
+    const state = () => page.evaluate(() => Board.peek().state);
+    const press = async (...digits) => {
+      for (const digit of digits) await page.click(`[data-digit="${digit}"]`);
+    };
+    await startPuzzle(g, 'puzzle-2a-cross', 3);
+    const q = await puzzleOnScreen(g);
+    await press(4, 2);
+    assert.equal((await state())[0], 42, 'without choosing a box, the first empty one is filled');
+    await page.click('[data-erase]');
+    assert.equal((await state())[0], 4);
+    await press(1, 7, 9);
+    assert.equal((await state())[0], 417, 'never more than three digits');
+    await page.click('[data-box="2"]');
+    await press(5);
+    await page.click('[data-box="0"]');
+    await press(8);
+    assert.deepEqual((await state()).slice(0, 3), [8, null, 5], 'tapping a full box starts it over');
+    await enter(g, { ...q, answer: q.answer.map((n, i) => (i ? n : n + 1)) });
+    await page.click('#serve');
+    assert.ok(await page.locator('.crossing .bad').count());
+    assert.match(await page.textContent('#say'), /^\d+ \+ \d+ is not \d+$/);
+    await g.shot('cross-wrong');
+    await page.waitForFunction(() => !Board.peek().lock);
+    await enter(g, q);
+    assert.equal(await page.locator('.crossing .bad').count(), 0);
+    await page.setViewportSize({ width: 320, height: 568 });
+    const hidden = await page.evaluate(() => {
+      const panel = document.getElementById('math');
+      const help = document.getElementById('tell').getBoundingClientRect();
+      const over = (r) => r.right > help.left && r.top < help.bottom;
+      const small = [...document.querySelectorAll('.box, .keys button')].filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width < 38 || r.height < 40;
+      });
+      const covered = [...document.querySelectorAll('.crossing > *')].filter((el) =>
+        over(el.getBoundingClientRect()),
+      );
+      return [panel.scrollHeight - panel.clientHeight, small.length, covered.length];
+    });
+    assert.deepEqual(hidden, [0, 0, 0], 'nothing to scroll, no tiny keys, nothing under the question mark');
+    await g.shot('cross-small');
+    await page.click('#serve');
+    await page.waitForFunction(() => document.body.dataset.s.endsWith('order1'));
+    return g;
+  },
+
+  async 'an example of a cross-number types every digit, then hands over an empty one'() {
+    const g = await open(site, played());
+    await g.page.evaluate(async () => {
+      const { World } = await import('/src/world/index.js');
+      const { getPack } = await import('/src/exercises.js');
+      globalThis.Board = (await import('/src/world/board.js')).Board;
+      document.getElementById('ui').className = 'off';
+      const { levels } = getPack('puzzle-2a-cross');
+      World.play('math', { n: 2, lv: 4, levels, met: [], friend: 'mint', fill: 1 });
+    });
+    await g.page.waitForFunction(() => Board.peek()?.state.filter((n) => n !== null).length === 2, null, {
+      timeout: 90000,
+    });
+    assert.equal(await g.page.locator('#guide').count(), 1);
+    await g.shot('cross-example');
+    await g.page.waitForSelector('#again:enabled', { timeout: 90000 });
+    assert.ok(await g.page.evaluate(() => Board.peek().state.join() === Board.peek().q.answer.join()));
+    await g.page.click('#serve');
+    await puzzleOnScreen(g);
+    assert.ok(await g.page.evaluate(() => Board.peek().state.every((n) => n === null)));
+    return g;
+  },
+
+  async 'the map has room for a fifth cave, and it can be played from there'() {
+    const at = 'puzzle-2a-cross';
+    const g = await open(site, played({ stampedDay: today, last: today, path: { ...ownPath, at } }));
+    await g.act('tab:desk');
+    await g.page.waitForTimeout(500);
+    await g.shot('cross-map');
+    await g.act(`cave:${at}`);
+    await g.shot('cross-cave');
+    await g.act(`room:${at}:1`);
+    await finishPuzzle(g);
+    return g;
+  },
+
   async 'help never solves a puzzle, and a stuck child gets an example and then an easier one'() {
     const g = await open(site, played());
     const peek = () =>
@@ -1683,6 +1768,11 @@ const enter = async (g, q) => {
   if (q.options) await tap(`[data-option="${q.answer}"]`);
   else if (q.tiles) for (const tile of q.answer) await tap(`.tray2 [data-tile="${tile}"]`);
   else if (q.cards) for (const [i, yes] of q.answer.entries()) yes && (await tap(`[data-card="${i}"]`));
+  else if (q.kind === 'cross')
+    for (const [i, n] of q.answer.entries()) {
+      await tap(`[data-box="${i}"]`);
+      for (const digit of String(n)) await tap(`[data-digit="${digit}"]`);
+    }
   else if (q.kind === 'path') {
     for (const [i, cell] of q.answer.entries()) {
       const box = await page.locator(`[data-cell="${cell}"]`).boundingBox();
@@ -1757,7 +1847,7 @@ const CAVES = {
   '1b': ['add', 'take', 'sort'],
   '1c': ['add', 'compare', 'patterns'],
   '1d': ['numbers', 'measure', 'solve'],
-  '2a': ['places', 'compare', 'add'],
+  '2a': ['places', 'compare', 'add', 'cross'],
   '2b': ['take', 'expressions', 'solve'],
 };
 for (const [stage, topics] of Object.entries(CAVES))

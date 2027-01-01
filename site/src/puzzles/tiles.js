@@ -39,9 +39,12 @@ const some = (count, from, random) =>
     .slice(0, count)
     .sort((a, b) => a - b);
 
-/** What each cell holds now: a number, or null while its place is empty. */
+/** What each cell holds now: a number, or null while its place is empty. Without tiles she typed the number itself. */
 export const valuesOf = (q, at) =>
-  q.cells.map((c) => (c.slot === undefined ? c.v : at[c.slot] === null ? null : q.tiles[at[c.slot]].v));
+  q.cells.map(({ slot, v }) => {
+    if (slot === undefined) return v;
+    return q.tiles && at[slot] !== null ? q.tiles[at[slot]].v : at[slot];
+  });
 
 /* Reads tokens such as 12 - ( _ + 3 ). `seen` collects the results on the way. */
 export const evaluate = (tokens, vals, seen = []) => {

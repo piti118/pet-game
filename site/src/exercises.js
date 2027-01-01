@@ -22,6 +22,7 @@ export const BUILT_IN = [
   'puzzle-2a-places',
   'puzzle-2a-compare',
   'puzzle-2a-add',
+  'puzzle-2a-cross',
   'puzzle-2b-take',
   'puzzle-2b-expressions',
   'puzzle-2b-solve',

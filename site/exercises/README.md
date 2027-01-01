@@ -38,6 +38,7 @@ are filled in already. Fields in brackets can be left out.
 | ---------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `grid`     | Make every row and column add up                | `numbers`, [`size` 2 or 3], [`shown`], [`extra`]                                           |
 | `tower`    | Make each box from the two below                | `numbers`, [`rows` 3 or 4], [`op` `add` or `take`], [`shown`], [`extra`]                   |
+| `cross`    | Type the numbers that make every line a sum     | `numbers`, [`big`: a range for two of the four], [`step`], [`carry`], [`back`]             |
 | `corners`  | Find corners that make the numbers between them | `numbers`, [`corners` 3 or 4], [`op`], [`shown`], [`extra`]                                |
 | `equation` | Fill the gaps so it is true                     | `template`, `numbers`, `shown` (a range, for `?`), [`step`], [`extra`]                     |
 | `pattern`  | Find what is missing                            | `rule`, `start`, `step`, [`length`], [`blanks`], [`times`], [`down`], [`extra`]            |
@@ -60,6 +61,7 @@ are filled in already. Fields in brackets can be left out.
 | `gather`   | Tap all that match                              | [`traits` 1 or 2], [`not`]                                                                 |
 | `spot`     | Find a number, or the middle of two, on a line  | `start` (in tens of a unit), [`unit` 1, 5 or 10], [`half`]                                 |
 
+- `back`: how many boxes (0 to 4) she can only find by taking away. `carry`: `false` keeps every sum without carrying.
 - `template`: words with a space between. `_` is a gap for a tile, `__` a two-digit number made of digit cards, `?` a
   number the game picks, `!` the result (last, after `=`). Also `+ - ( ) = < >`. Example: `? - ( _ + _ ) = !`
 - `rule` of a pattern: `shapes`, `step` (same jump), `grow` (each jump one more), `two` (add the last two), `double`

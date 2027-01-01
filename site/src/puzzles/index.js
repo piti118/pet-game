@@ -1,6 +1,7 @@
 /* Every kind of puzzle a pack can ask for (see exercises/README.md). Rules only, nothing about the screen:
    the boards she touches are drawn in world/board.js. */
 import { BOARDS } from './boards.js';
+import { CROSS } from './cross.js';
 import { PICTURES } from './pictures.js';
 import { TILES, broken, tellTiles } from './tiles.js';
 
@@ -19,6 +20,7 @@ const TILE_PLAY = {
 export const PUZZLES = {
   ...Object.fromEntries(Object.entries(TILES).map(([kind, rules]) => [kind, { ...TILE_PLAY, ...rules }])),
   ...BOARDS,
+  ...CROSS,
   ...PICTURES,
 };
 export const usesTiles = (kind) => Object.hasOwn(TILES, kind);
@@ -45,6 +47,7 @@ export const lookOf = (q) =>
     q.later && 'later',
     q.other && 'than',
     q.between && 'half',
+    q.back && 'back',
   ]
     .concat(q.to !== undefined && q.to !== null ? 'near' : [])
     .concat(q.tokens && !q.tokens.some((t) => t.op === '=') ? 'true' : [])

@@ -2,12 +2,15 @@
    Rules only: world/board.js plays the steps with a hand, some light and a short line of words.
    A step has `say`, and whatever else it needs:
      state   the board after this step
-     touch   what the hand does to get there: { tile, slot } or one of { card, cell, block, hop, turn, slide, clock }
+     touch   what the hand does to get there: { tile, slot } or one of { card, cell, block, hop, turn, slide, clock, box,
+             digit }
      cells, parts, card, clue, tile   what to light up
+     box     the box she would be typing in
      notes   what each tile turned out to be worth
      quick   one of many small steps in a row */
 import { clueFits, clueText, clockText } from './boards.js';
-import { play, usesTiles } from './index.js';
+import { nextLine, typed } from './cross.js';
+import { play } from './index.js';
 import { evaluate, fits, valuesOf } from './tiles.js';
 
 const signed = (by) => (by < 0 ? `- ${-by}` : `+ ${by}`);
@@ -322,6 +325,32 @@ const findSpot = (q) => {
   return steps;
 };
 
+/* One line at a time, and each number typed digit by digit. */
+const typeIn = (q) => {
+  const steps = [];
+  let state = play.start(q);
+  while (state.includes(null)) {
+    const vals = valuesOf(q, state);
+    const { part, cell, back } = nextLine(vals);
+    const box = q.cells[cell].slot;
+    const on = { cells: part.cells, parts: [part], box };
+    const ask = PART_TEXT.stack(part, vals);
+    steps.push({ say: ask, cells: part.cells, parts: [part] });
+    if (back) {
+      const [total, known] = [vals[part.cells[0]], vals[part.cells.find((c, i) => i && c !== cell)]];
+      steps.push({ say: `${total} - ${known} = ?`, cells: part.cells, parts: [part] });
+    }
+    const { say } = steps.at(-1);
+    steps.push({ say, touch: { box }, quick: true, ...on });
+    for (const digit of String(q.answer[box])) {
+      state = put(state, box, typed(state[box], +digit));
+      steps.push({ say, state, touch: { digit }, quick: true, ...on });
+    }
+    steps.push({ say: PART_TEXT.stack(part, valuesOf(q, state)), cells: part.cells, parts: [part] });
+  }
+  return steps;
+};
+
 const SHOW = {
   grid: byParts,
   tower: byParts,
@@ -339,6 +368,7 @@ const SHOW = {
   clock: setClock,
   ribbon: cut,
   spot: findSpot,
+  cross: typeIn,
 };
 /* A picture puzzle is one or two taps, and its picture says the rest. */
 const plainSteps = (q) => {
@@ -352,9 +382,9 @@ const plainSteps = (q) => {
 };
 /** Every step from an empty board to a right answer. */
 export const showSteps = (q) => (SHOW[q.kind] || plainSteps)(q);
-/** The parts of a tile puzzle that are full and true, to colour in. */
+/** The parts of a puzzle that are full and true, to colour in. */
 export const goodParts = (q, at) => {
-  if (!usesTiles(q.kind) || q.kind === 'lineup') return [];
+  if (!q.parts || q.kind === 'lineup') return [];
   const vals = valuesOf(q, at);
   return q.parts.filter((part) => part.cells.every((c) => vals[c] !== null) && fits(part, vals));
 };
