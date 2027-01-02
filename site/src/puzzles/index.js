@@ -3,6 +3,7 @@
 import { BOARDS } from './boards.js';
 import { CROSS } from './cross.js';
 import { PICTURES } from './pictures.js';
+import { STORIES } from './stories.js';
 import { TILES, broken, tellTiles } from './tiles.js';
 
 /* All tile puzzles share one way to play: `state[slot]` is the tile lying there, or null. */
@@ -22,6 +23,7 @@ export const PUZZLES = {
   ...BOARDS,
   ...CROSS,
   ...PICTURES,
+  ...STORIES,
 };
 export const usesTiles = (kind) => Object.hasOwn(TILES, kind);
 
@@ -61,4 +63,11 @@ export const play = {
   right: (q, state) => PUZZLES[q.kind].right(q, state),
   help: (q, state) => PUZZLES[q.kind].help(q, state),
   tell: (q, state) => PUZZLES[q.kind].tell(q, state),
+  /** What is read out loud: everything there is to read. */
+  aloud: (q) => PUZZLES[q.kind].aloud?.(q) ?? PUZZLES[q.kind].ask(q),
+  /** A level with the same idea and smaller numbers, null when there is none, undefined when the kind has no such thing. */
+  easier: (q) => {
+    const level = PUZZLES[q.kind].easier?.(q);
+    return level && { type: q.kind, ...level };
+  },
 };

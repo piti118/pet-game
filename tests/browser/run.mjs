@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { serve } from '../../scripts/serve.mjs';
 import { COOK } from '../../site/src/catalog.js';
 import { DECOR, SLOTS, costOfDecor, isToy } from '../../site/src/decor.js';
+import { STORY_IDEAS } from '../../site/src/puzzles/stories.js';
 import { toCode } from '../../site/src/storage.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -1410,6 +1411,151 @@ const scenarios = {
     return g;
   },
 
+  async 'a word problem: bags move, the pencil draws, and it fits the smallest phone'() {
+    const g = await open(site, played());
+    const { page } = g;
+    await page.setViewportSize({ width: 320, height: 568 });
+    const tight = [];
+    for (const rule of STORY_IDEAS)
+      for (const size of [5, 5, 5]) {
+        await page.evaluate(
+          async (level) => {
+            const { World } = await import('/src/world/index.js');
+            document.getElementById('ui').className = 'off';
+            World.play('math', { n: 1, lv: 1, levels: [level], boss: { locks: 3, open: 0 } });
+          },
+          { name: rule, type: 'story', about: [rule], size },
+        );
+        await puzzleOnScreen(g);
+        const over = await page.evaluate(() => {
+          const panel = document.getElementById('math');
+          return panel.scrollHeight - panel.clientHeight;
+        });
+        await g.shot(`story-small-${rule}-${size}`);
+        if (over > 0) tight.push(`${rule} ${size} scrolls by ${over}`);
+      }
+    assert.deepEqual(tight, []);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await startPuzzle(g, 'puzzle-2a-story', 2);
+    await puzzleOnScreen(g);
+    const drag = async (selector, dx, dy) => {
+      const box = await page.locator(selector).first().boundingBox();
+      await page.mouse.move(box.x + 20, box.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 20 + dx, box.y + 20 + dy, { steps: 5 });
+      await page.mouse.up();
+      return [box, await page.locator(selector).first().boundingBox()];
+    };
+    const [from, to] = await drag('[data-bag]', 30, 25);
+    assert.ok(to.x - from.x > 20 && to.y - from.y > 3, 'the bag stays where she left it');
+    await drag('[data-bag]', -900, -900);
+    const inside = await page.evaluate(() => {
+      const [desk, bag] = ['[data-desk]', '[data-bag]'].map((s) =>
+        document.querySelector(s).getBoundingClientRect(),
+      );
+      return bag.left >= desk.left - 1 && bag.top >= desk.top - 1;
+    });
+    assert.ok(inside, 'and never leaves the desk');
+    await page.click('[data-pencil]');
+    await drag('[data-desk]', 150, 60);
+    await page.click('[data-digit="9"]');
+    await g.shot('story-desk');
+    assert.equal(await page.locator('.desk polyline').count(), 1, 'typing keeps what she drew');
+    await page.click('[data-wipe]');
+    assert.equal(await page.locator('.desk polyline').count(), 0);
+    assert.equal(await page.evaluate(() => Board.peek().state[0]), 9, 'cleaning the desk keeps her answer');
+    return g;
+  },
+
+  async 'super boss: a key opens a lock, being stuck trains her, and the friend moves in'() {
+    const stop = 'puzzle-2a-story';
+    const path = { ...ownPath, at: stop, rooms: { [stop]: [0, 3] } };
+    const g = await open(site, played({ stampedDay: today, last: today, pts: 50, path }));
+    const { page } = g;
+    await g.act('tab:desk');
+    await page.locator('.boss').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await g.shot('boss-map');
+    await g.act('boss:mines');
+    await g.shot('boss-no-key');
+    assert.equal(await page.locator('[data-a="fight:mines"]').count(), 0, 'no key, no lock');
+    await g.act(`find:${stop}`);
+    await g.act(`room:${stop}:2`);
+    for (let i = 0; i < 5; i++) await finishPuzzle(g);
+    await g.act('chest');
+    await page.waitForTimeout(400);
+    await g.shot('boss-key');
+    assert.match(await page.textContent('#sheet'), /You found a key!/);
+    await g.act('onward:home');
+    await g.reopenWith({
+      path: { ...(await g.saved()).path, now: { stop, room: 3, i: 2, stars: 1, old: 0 } },
+    });
+    const before = await g.saved();
+    await g.act('tab:desk');
+    await g.act('boss:mines');
+    await g.shot('boss-ready');
+    await g.act('fight:mines');
+    const q = await puzzleOnScreen(g);
+    assert.equal(q.size, 5);
+    await g.shot('boss-lock');
+    for (let i = 0; i < 3; i++) {
+      await page.waitForFunction(() => !Board.peek().lock || Board.peek().demo);
+      if (await page.evaluate(() => Board.peek().demo)) {
+        assert.ok(await page.evaluate(() => Board.peek().q.size < 5), 'the example is a smaller one');
+        await g.shot('boss-example');
+        await page.click('#serve');
+        await page.waitForFunction(() => !Board.peek().lock);
+        assert.deepEqual(await page.evaluate(() => Board.peek().q), q, 'and her own puzzle waits');
+      }
+      await enter(g, { ...q, answer: [q.answer[0] + 1] });
+      await page.click('#serve');
+    }
+    await page.waitForFunction(() => !Board.peek().lock && Board.peek().q.size < 5, null, { timeout: 20000 });
+    await g.shot('boss-training');
+    const small = await puzzleOnScreen(g);
+    assert.equal(small.rule, q.rule, 'she trains on the same idea');
+    await finishPuzzle(g);
+    await page.waitForFunction(() => !Board.peek().lock && Board.peek().q.size === 5, null, {
+      timeout: 20000,
+    });
+    const again = await puzzleOnScreen(g);
+    assert.equal(again.rule, q.rule);
+    assert.notDeepEqual(again.lines.concat(again.bags), q.lines.concat(q.bags), 'with new numbers');
+    await enter(g, again);
+    await page.click('#serve');
+    await page.waitForSelector('[data-a="afterboss"]');
+    await g.shot('boss-open');
+    assert.ok(
+      await page.evaluate(() => document.querySelector('#view').scrollTop > 2000),
+      'the map is where she left it',
+    );
+    let S = await g.saved();
+    assert.deepEqual([S.path.boss, S.pts], [{ mines: 1 }, before.pts + 10]);
+    assert.deepEqual(S.path.now, before.path.now, 'a room she left halfway is still waiting');
+    assert.ok(!S.decor.own.includes('bigunicorn'));
+
+    await g.reopenWith({ path: { ...S.path, boss: { mines: 2 }, rooms: { [stop]: [0, 1, 1, 1, 1, 1, 1] } } });
+    await g.act('tab:desk');
+    await g.act('boss:mines');
+    await g.act('fight:mines');
+    await enter(g, await puzzleOnScreen(g));
+    await page.click('#serve');
+    await page.waitForSelector('[data-a="afterboss:visit:bigunicorn"]');
+    await g.shot('boss-won');
+    S = await g.saved();
+    assert.deepEqual([S.path.boss, S.decor.own.includes('bigunicorn')], [{ mines: 3 }, true]);
+    await g.act('afterboss:visit:bigunicorn');
+    await page.waitForTimeout(1500);
+    const { spots } = await playroomOf(page);
+    await page.touchscreen.tap(...spots.bigunicorn);
+    await page.waitForTimeout(1500);
+    await g.shot('boss-ride');
+    await page.touchscreen.tap(...spots.bigunicorn);
+    await page.waitForTimeout(350);
+    await g.shot('boss-fly');
+    return g;
+  },
+
   async 'she moves toys, puts them away and gets them out again'() {
     const decor = { own: ['ball', 'swing', 'drums'], at: { play: { f0: 'swing', f4: 'drums' } } };
     const g = await open(site, played({ decor }));
@@ -1773,6 +1919,7 @@ const enter = async (g, q) => {
       await tap(`[data-box="${i}"]`);
       for (const digit of String(n)) await tap(`[data-digit="${digit}"]`);
     }
+  else if (q.kind === 'story') for (const digit of String(q.answer[0])) await tap(`[data-digit="${digit}"]`);
   else if (q.kind === 'path') {
     for (const [i, cell] of q.answer.entries()) {
       const box = await page.locator(`[data-cell="${cell}"]`).boundingBox();
@@ -1847,7 +1994,7 @@ const CAVES = {
   '1b': ['add', 'take', 'sort'],
   '1c': ['add', 'compare', 'patterns'],
   '1d': ['numbers', 'measure', 'solve'],
-  '2a': ['places', 'compare', 'add', 'cross'],
+  '2a': ['places', 'compare', 'add', 'cross', 'story'],
   '2b': ['take', 'expressions', 'solve'],
 };
 for (const [stage, topics] of Object.entries(CAVES))

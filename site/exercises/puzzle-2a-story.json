@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "puzzle-2a-story",
+  "title": "Tricky stories",
+  "about": "Word problems that take a few steps: read, plan, then work it out.",
+  "language": "en",
+  "stage": "2A",
+  "tags": ["math", "puzzles", "2a", "word problems", "problem solving"],
+  "levels": [
+    {
+      "name": "Fair shares",
+      "type": "story",
+      "about": ["boxes", "share", "match"],
+      "size": 1
+    },
+    {
+      "name": "Fair shares, bigger",
+      "type": "story",
+      "about": ["boxes", "share", "match"],
+      "size": 3
+    },
+    {
+      "name": "Smart adding",
+      "type": "story",
+      "about": ["train", "ends", "last"],
+      "size": 1
+    },
+    {
+      "name": "Smart adding, bigger",
+      "type": "story",
+      "about": ["train", "ends", "last"],
+      "size": 3
+    },
+    {
+      "name": "Every way",
+      "type": "story",
+      "about": ["ways", "small"],
+      "size": 1
+    },
+    {
+      "name": "Every way, bigger",
+      "type": "story",
+      "about": ["ways", "small"],
+      "size": 3
+    }
+  ],
+  "practice": [
+    {
+      "name": "Fair shares",
+      "type": "story",
+      "about": ["boxes", "share", "match"],
+      "size": 2
+    },
+    {
+      "name": "Fair shares, bigger",
+      "type": "story",
+      "about": ["boxes", "share", "match"],
+      "size": 4
+    },
+    {
+      "name": "Smart adding",
+      "type": "story",
+      "about": ["train", "ends", "last"],
+      "size": 2
+    },
+    {
+      "name": "Smart adding, bigger",
+      "type": "story",
+      "about": ["train", "ends", "last"],
+      "size": 4
+    },
+    {
+      "name": "Every way",
+      "type": "story",
+      "about": ["ways", "small"],
+      "size": 2
+    },
+    {
+      "name": "Every way, bigger",
+      "type": "story",
+      "about": ["ways", "small"],
+      "size": 4
+    }
+  ],
+  "boss": [
+    {
+      "name": "Fair shares",
+      "type": "story",
+      "about": ["boxes", "share", "match"],
+      "size": 5
+    },
+    {
+      "name": "Smart adding",
+      "type": "story",
+      "about": ["train", "ends", "last"],
+      "size": 5
+    },
+    {
+      "name": "Every way",
+      "type": "story",
+      "about": ["ways", "small"],
+      "size": 5
+    }
+  ]
+}

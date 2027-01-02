@@ -1932,6 +1932,124 @@ textarea {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* A word problem: the story, a desk to push bags around and draw on, and one box for the answer. */
+.story p {
+  margin: 0 4px 8px;
+  font-size: 18px;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+/* The words run around the buttons in the corner. */
+.story :is(.one, .two)::before {
+  content: '';
+  float: right;
+  width: 46px;
+  height: 40px;
+}
+.story .two::before {
+  width: 96px;
+}
+.reading #read {
+  right: 62px;
+  left: auto;
+}
+.desk {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 132px;
+  padding: 10px;
+  border-radius: 18px;
+  background: #fff6ea;
+  box-shadow: inset 0 0 0 2px #f1dcc8;
+  touch-action: none;
+}
+.desk > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  fill: none;
+  stroke: #2f6fc4;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.bag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 58px;
+  height: 46px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 2px #e7c3a0,
+    0 3px 0 #e0b88f;
+  font-size: 22px;
+  font-weight: 900;
+  cursor: grab;
+}
+.bag svg {
+  width: 24px;
+  height: 24px;
+}
+.bag.red {
+  background: #ffd3d8;
+}
+.bag.blue {
+  background: #d2e7ff;
+}
+.bag.lit {
+  background: #fff3b0;
+  box-shadow:
+    inset 0 0 0 3px #ffcf4d,
+    0 3px 0 #e0a21f;
+}
+.pencil .bag {
+  pointer-events: none;
+}
+.story .reply {
+  display: grid;
+  grid-template-columns: 52px 116px 52px;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+}
+.story .box {
+  height: 50px;
+  border-radius: 14px;
+  font-size: 26px;
+  font-weight: 900;
+}
+.story .box[aria-pressed='true'] {
+  border: 3px solid var(--blue);
+  background: #e4effc;
+}
+.story .reply :is([data-pencil], [data-wipe]) {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  padding: 0;
+  border-radius: 14px;
+  background: var(--blush);
+}
+.story .reply [data-pencil][aria-pressed='true'] {
+  background: #cfe3fb;
+  box-shadow: inset 0 0 0 3px var(--blue);
+}
+.story .reply svg {
+  width: 34px;
+  height: 34px;
+}
 .tower {
   display: grid;
   gap: 6px;
@@ -2440,6 +2558,42 @@ textarea {
   }
 }
 @media (max-height: 700px) {
+  .story p {
+    margin-bottom: 5px;
+    font-size: 15.5px;
+    line-height: 1.2;
+  }
+  .desk {
+    min-height: 64px;
+    gap: 5px;
+    padding: 5px;
+  }
+  .reading .keys button {
+    height: 40px;
+  }
+  .reading .keys [data-erase] {
+    height: auto;
+  }
+  .bag {
+    gap: 1px;
+    height: 36px;
+    min-width: 46px;
+    padding: 0 4px;
+    font-size: 18px;
+  }
+  .bag svg {
+    width: 19px;
+    height: 19px;
+  }
+  .story .reply {
+    margin-top: 5px;
+  }
+  .story .box {
+    height: 44px;
+  }
+  .story .reply :is([data-pencil], [data-wipe]) {
+    height: 42px;
+  }
   .crossing {
     grid-template-rows: 42px 18px 42px 18px 42px;
   }
@@ -2789,6 +2943,102 @@ textarea {
 .stop:nth-of-type(5) {
   left: 50%;
   top: 670px;
+}
+.land.longer {
+  height: 980px;
+}
+.longer .stop:nth-of-type(5) {
+  left: 28%;
+  top: 672px;
+}
+.stop:nth-of-type(6) {
+  left: 50%;
+  top: 810px;
+}
+/* A super boss and its locks, at the top of its land from the first day. */
+.boss {
+  position: absolute;
+  z-index: 1;
+  top: 88px;
+  right: 18px;
+  display: grid;
+  justify-items: center;
+  width: 150px;
+  padding: 0;
+  background: none;
+}
+.boss > svg {
+  width: 112px;
+  height: 112px;
+}
+.boss:not(.won) > svg {
+  filter: brightness(0.82) saturate(0.75);
+}
+.boss.ready > svg {
+  filter: none;
+  animation: peek 1.6s ease-in-out infinite;
+}
+.boss b {
+  margin-top: 2px;
+  font-size: 15px;
+}
+.locks {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  margin-top: -10px;
+}
+.locks i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--deep);
+  box-shadow: inset 0 0 0 3px #ffffff59;
+}
+.locks .key {
+  background: #fff3b0;
+  box-shadow: inset 0 0 0 3px #ffcf4d;
+}
+.locks .open {
+  background: #fff;
+}
+.locks svg {
+  width: 20px;
+  height: 20px;
+  fill: #fff;
+}
+.bossface {
+  --deep: #2c6079;
+  display: grid;
+  justify-items: center;
+}
+.bossface > svg {
+  width: min(190px, 50vw);
+  height: auto;
+}
+.bossface .locks {
+  gap: 10px;
+}
+.bossface .locks i {
+  width: 46px;
+  height: 46px;
+}
+.bossface .locks svg {
+  width: 30px;
+  height: 30px;
+}
+.found {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+  font-weight: 900;
+}
+.found svg {
+  width: 40px;
+  height: 40px;
 }
 .stop button,
 .door button {

@@ -13,6 +13,7 @@ import {
   costOfDecor,
   freshDecor,
   inBag,
+  isForSale,
   isToy,
   mendDecor,
   placeAnywhere,
@@ -37,7 +38,7 @@ test('a room of the map pays what prices are based on', () => {
 test('every shelf costs clearly more math than the one before it', () => {
   const average = SHELVES.map(({ id }) => {
     const rooms = Object.keys(DECOR)
-      .filter((key) => shelfOf(key) === id)
+      .filter((key) => shelfOf(key) === id && isForSale(key))
       .map((key) => DECOR[key].rooms);
     return rooms.reduce((a, b) => a + b) / rooms.length;
   });

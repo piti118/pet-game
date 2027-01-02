@@ -51,6 +51,7 @@ export const DECOR = {
   carousel: toy('Unicorn carousel', 38, { magic: true }),
   rocket: toy('Rocket', 40),
   castle: toy('Castle bed', 45, { magic: true }),
+  bigunicorn: toy('Rainbow unicorn', 45, { prize: true }), // behind a super boss, see boss.js
 
   garden: { name: 'Garden', rooms: 10, spot: 'place' },
   sky: { name: 'Cloud land', rooms: 35, spot: 'place', magic: true },
@@ -82,6 +83,8 @@ export const SLOTS = {
 /* Everyone starts with something to play with. */
 const STARTER = 'ball';
 
+/* A prize is won, never sold. Its `rooms` only tell how much it is worth. */
+export const isForSale = (key) => !DECOR[key].prize;
 export const isToy = (key) => Object.hasOwn(SLOTS, DECOR[key]?.spot);
 export const costOfDecor = (key, cost) =>
   Math.max(1, Math.round(DECOR[key].rooms * ROOM_COINS * COSTS[cost]));

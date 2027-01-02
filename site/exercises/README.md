@@ -11,6 +11,7 @@ A pack is one JSON file: data only, never code. The pet, the coins and the saves
 | `tags`     | Words a parent might look for                                                                 |
 | `levels`   | 1 to 20 levels, easiest first. Saves store the position, so only add new ones at the end.     |
 | `practice` | Optional. One more level for each of `levels`, in the same order: the same idea, a bit harder |
+| `boss`     | Optional. One big puzzle for each lock of a super boss, see `site/src/boss.js`                |
 | `stage`    | Optional. How far along: grade and quarter, such as `1C`. Parents choose this first           |
 | `about`    | Optional. One line for parents                                                                |
 | `aloud`    | Optional. `true` says every question out loud by itself, for children who can't read yet      |
@@ -39,6 +40,7 @@ are filled in already. Fields in brackets can be left out.
 | `grid`     | Make every row and column add up                | `numbers`, [`size` 2 or 3], [`shown`], [`extra`]                                           |
 | `tower`    | Make each box from the two below                | `numbers`, [`rows` 3 or 4], [`op` `add` or `take`], [`shown`], [`extra`]                   |
 | `cross`    | Type the numbers that make every line a sum     | `numbers`, [`big`: a range for two of the four], [`step`], [`carry`], [`back`]             |
+| `story`    | Read a word problem and type its answer         | `about`: a list of ideas, `size` 1 to 5                                                    |
 | `corners`  | Find corners that make the numbers between them | `numbers`, [`corners` 3 or 4], [`op`], [`shown`], [`extra`]                                |
 | `equation` | Fill the gaps so it is true                     | `template`, `numbers`, `shown` (a range, for `?`), [`step`], [`extra`]                     |
 | `pattern`  | Find what is missing                            | `rule`, `start`, `step`, [`length`], [`blanks`], [`times`], [`down`], [`extra`]            |
@@ -62,6 +64,9 @@ are filled in already. Fields in brackets can be left out.
 | `spot`     | Find a number, or the middle of two, on a line  | `start` (in tens of a unit), [`unit` 1, 5 or 10], [`half`]                                 |
 
 - `back`: how many boxes (0 to 4) she can only find by taking away. `carry`: `false` keeps every sum without carrying.
+- `about` of a story: `boxes` (pairs with equal sums), `share` (two equal halves), `match` (many small bags are two big
+  ones), `train` (a long sum with friendly pairs), `ends` and `last` (last digits), `ways` (count every way), `small` (the
+  smallest sum from digit cards). Sizes 1 to 4 are for rooms, 5 is for a boss. She only ever gets help with a smaller one.
 - `template`: words with a space between. `_` is a gap for a tile, `__` a two-digit number made of digit cards, `?` a
   number the game picks, `!` the result (last, after `=`). Also `+ - ( ) = < >`. Example: `? - ( _ + _ ) = !`
 - `rule` of a pattern: `shapes`, `step` (same jump), `grow` (each jump one more), `two` (add the last two), `double`

@@ -10,7 +10,9 @@ loadBuiltInPacks();
 const LEVELS = allPacks()
   .filter((pack) => !pack.mix)
   .flatMap((pack) =>
-    [...pack.levels, ...pack.practice].filter(isPuzzle).map((level) => [`${pack.id}: ${level.name}`, level]),
+    [...pack.levels, ...pack.practice, ...pack.boss]
+      .filter(isPuzzle)
+      .map((level) => [`${pack.id}: ${level.name}`, level]),
   );
 const ROUNDS = 25;
 const worked = (side) => {

@@ -554,6 +554,61 @@ const SCENERY = {
 };
 for (const model of Object.values(SCENERY)) model.size = 256;
 
+/* The friend behind the locks in Crystal Mines. It is shown big, so its picture is too. */
+const WINGS = [0xff9fc0, 0xffc48a, 0xffe58a, 0xa9e6b0, 0x9fd4ff, 0xcdb4ff];
+const bigUnicorn = (g) => {
+  const s = part(g, [0, 0, 0], 'toy');
+  // wings behind
+  for (const k of [-1, 1])
+    WINGS.forEach((c, i) =>
+      s.ball(
+        c,
+        [0.5 - i * 0.045, 0.13, 0.07],
+        [k * (0.95 + cos(i * 0.33) * 0.22), 0.35 + 0.62 - i * 0.2, -0.35],
+        [0, k * 0.2, k * (0.95 - i * 0.3)],
+      ),
+    );
+  // body, legs, tail
+  s.ball(WHITE, [0.78, 0.72, 0.66], [0, -0.1, 0]);
+  s.ball(0xfff0f5, [0.5, 0.48, 0.2], [0, -0.14, 0.52]);
+  for (const k of [-1, 1]) {
+    s.ball(WHITE, [0.24, 0.3, 0.26], [k * 0.42, -0.66, 0.42]);
+    s.ball(0xffb3cf, [0.2, 0.13, 0.21], [k * 0.42, -0.84, 0.48]);
+    s.ball(WHITE, [0.17, 0.28, 0.18], [k * 0.5, -0.12, 0.52], [0, 0, k * 0.5]);
+  }
+  WINGS.forEach((c, i) =>
+    s.ball(c, [0.17, 0.2, 0.15], [0.72 + sin(i * 0.5) * 0.28, -0.72 + i * 0.13, -0.25]),
+  );
+  // head
+  s.ball(WHITE, [0.74, 0.66, 0.62], [0, 0.92, 0.12]);
+  s.ball(0xffe3ec, [0.34, 0.22, 0.2], [0, 0.72, 0.62]);
+  for (const k of [-1, 1]) {
+    s.ball(0x3a1a26, [0.075, 0.11, 0.05], [k * 0.31, 0.95, 0.68]);
+    s.ball(WHITE, [0.028, 0.035, 0.02], [k * 0.31 + 0.025, 1, 0.728]);
+    s.ball(0xff9fb0, [0.12, 0.07, 0.04], [k * 0.47, 0.77, 0.6], [0, k * 0.6, 0]);
+    s.ball(0xe88aa5, [0.03, 0.02, 0.02], [k * 0.1, 0.76, 0.815]);
+    s.ball(WHITE, [0.13, 0.24, 0.08], [k * 0.5, 1.5, 0.05], [0, 0, -k * 0.35]);
+    s.ball(0xffb3cf, [0.07, 0.15, 0.04], [k * 0.5, 1.49, 0.11], [0, 0, -k * 0.35]);
+  }
+  // mane and horn
+  WINGS.forEach((c, i) => {
+    const a = -0.95 + i * 0.38;
+    s.ball(c, [0.19, 0.22, 0.18], [sin(a) * 0.58, 1.5 - Math.abs(a) * 0.14, 0.2], [0, 0, -a * 0.7]);
+  });
+  [0, 1, 2, 3].forEach((i) => {
+    s.ball(WINGS[i], [0.17, 0.21, 0.17], [-0.7 - 0.04 * i, 1.2 - i * 0.25, 0.1]);
+    s.ball(WINGS[5 - i], [0.17, 0.21, 0.17], [0.7 + 0.04 * i, 1.2 - i * 0.25, 0.1]);
+  });
+  const h = part(g, [0, 1.58, 0.34], 'gloss');
+  h.tube(0xfff0c4, [0.005, 0.14, 0.72], [0, 0.3, 0]);
+  for (let i = 0; i < 5; i++) {
+    const q = i * 0.12;
+    h.ring(0xffc94d, [0.135 * (1 - q / 0.72) + 0.006, 0.018], [0, -0.02 + q, 0], [PI / 2 + 0.2, 0, 0]);
+  }
+  h.seal();
+  s.seal();
+};
+
 export const MODELS = {
   ...SCENERY,
   // Things she cooks with and cooks.
@@ -1448,5 +1503,18 @@ export const MODELS = {
       });
     },
     [-0.4, 0.25],
+  ),
+  bigunicorn: Object.assign(is(bigUnicorn, [-0.12, 0.06]), { size: 320 }),
+  key: is(
+    (g) => {
+      made(g, 'gloss', (p) => {
+        p.ring(0xffc53d, [0.36, 0.13], [0, 0.62, 0]);
+        p.tube(0xffc53d, [0.12, 0.12, 1.3], [0, -0.3, 0]);
+        p.ring(0xe79a12, [0.13, 0.05], [0, 0.16, 0], [PI / 2, 0, 0]);
+        p.box(0xffc53d, [0.42, 0.18, 0.18], [0.22, -0.82, 0], [0, 0, 0], 0.07);
+        p.box(0xffc53d, [0.3, 0.18, 0.18], [0.17, -0.5, 0], [0, 0, 0], 0.07);
+      });
+    },
+    [-0.3, 0.05, -0.6],
   ),
 };

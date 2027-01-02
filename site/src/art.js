@@ -28,7 +28,19 @@ const FILES = [
   ], // signs
   ...['math', 'read', 'write', 'tidy', 'help', 'shirt', 'bath', 'star', 'teeth'], // lessons and habits
   ...['drop', 'torch', 'bell', 'itch', 'shower', 'towel', 'coin', 'tilt', 'blow', 'bulb', 'sound'], // the games
-  ...['tree', 'palm', 'shell', 'mesa', 'dial', 'crystal', 'tower', 'chest', 'chest-open'], // the map
+  ...[
+    'tree',
+    'palm',
+    'shell',
+    'mesa',
+    'dial',
+    'crystal',
+    'tower',
+    'chest',
+    'chest-open',
+    'key',
+    'bigunicorn',
+  ], // the map
   ...['daisy-pink', 'daisy-violet', 'daisy-orange'],
 ];
 export const ICON = Object.fromEntries(FILES.map((name) => [name, pic(name)]));

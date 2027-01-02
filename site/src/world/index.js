@@ -51,7 +51,7 @@ import {
 import { PETS, KINDS, NEIGHBOURS } from '../catalog.js';
 import { isPuzzle, makeQuestion, nextPuzzle } from '../exercises.js';
 import { anotherLike } from '../puzzles/help.js';
-import { lookOf } from '../puzzles/index.js';
+import { lookOf, play } from '../puzzles/index.js';
 import { Board } from './board.js';
 import { swatch } from './papers.js';
 import { createRoom, pictureOf } from './room.js';
@@ -1435,9 +1435,12 @@ let ses = null,
   lastN = null;
 const Q = { kind: '', n: 0, c: 0, lock: false, helped: false, given: 0, cap: 10, share: [], pile: 0 };
 /* A treat for each question, or in a cave a torch she lights. */
-const progress = () => dots(Array(ses.n).fill(opt.cave ? ICON.torch : ICON.berry), ses.i);
-/* `ses.old` is a puzzle from an earlier room that came back. */
-const level = () => ses.old?.level || opt.levels[ses.at - 1];
+const progress = () =>
+  opt.boss
+    ? dots(Array(opt.boss.locks).fill(ICON.key), opt.boss.open + ses.i)
+    : dots(Array(ses.n).fill(opt.cave ? ICON.torch : ICON.berry), ses.i);
+/* `ses.old` is a puzzle from an earlier room that came back, `ses.now` a level just for this question. */
+const level = () => ses.now || ses.old?.level || opt.levels[ses.at - 1];
 /* In a mix any kind may come next. When the game picks her level, older puzzles come back now and then. */
 const nextLevel = () => {
   const any = (n) => 1 + Math.floor(random() * n);
@@ -1463,11 +1466,20 @@ const standBehind = () => {
 let asked = 0;
 const newPuzzle = () => {
   const q = nextPuzzle(level());
-  return { q, isNew: !(opt.met || []).includes(lookOf(q)) };
+  // A super boss never shows how.
+  return { q, isNew: !opt.boss && !(opt.met || []).includes(lookOf(q)) };
 };
-const anotherPuzzle = (q) => anotherLike(q, () => nextPuzzle(level()));
+/* Another one like it, for an example. What a super boss asks is only ever shown with smaller numbers. */
+const anotherPuzzle = (q) =>
+  anotherLike(q, () => nextPuzzle((opt.boss && !ses.training && play.easier(q)) || level()));
 /* She is stuck: one level down, or in a mix something else. At the lowest level she sees an example again. */
 const easierPuzzle = () => {
+  const smaller = play.easier(Board.peek().q);
+  if (smaller !== undefined) {
+    if (opt.boss) ses.training = true;
+    if (smaller) ses.now = smaller;
+    return { q: newPuzzle().q, showFirst: !smaller };
+  }
   if (ses.old) {
     ses.old = { ...ses.old, level: ses.old.easier };
     return { q: newPuzzle().q, showFirst: true };
@@ -1488,6 +1500,7 @@ const askPuzzle = () => {
 };
 const ask = () => {
   ses.old = opt.old?.find(({ i }) => i === ses.i) || null;
+  ses.now = null;
   ses.at = nextLevel();
   asked = ses.at;
   if (isPuzzle(level())) return askPuzzle();
@@ -1555,8 +1568,20 @@ const deal = (i, d) => {
   draw({ bad: Q.helped && !Q.pile });
 };
 const fill = () => shadeTo(P, SAVE.pets.includes(P.kind) ? 1 : min(1, opt.fill || 0));
+/* Warmed up on a smaller one. The lock asks the same thing again, with new numbers. */
+const trained = () => {
+  const { rule } = Board.peek().q;
+  act = { k: 'hop', t: 0 };
+  ses.training = false;
+  say('You can do it! Now the lock again');
+  after(1.8, () => {
+    ses.now = { ...opt.levels[ses.at - 1], about: [rule] };
+    askPuzzle();
+  });
+};
 /* She got it. A star when it was right the first time; the level moves after a few in a row. */
 const treat = (helped) => {
+  if (ses.training) return trained();
   const counts = ses.auto && !opt.mix && asked === SAVE.lv;
   act = { k: helped ? 'hop' : 'love', t: 0 };
   if (helped) {
@@ -1585,7 +1610,7 @@ const treat = (helped) => {
   });
   if (isPuzzle(level())) progress();
   else draw();
-  const word = opt.cave ? 'A torch is lit!' : 'Yum!';
+  const word = opt.boss ? 'A lock is open!' : opt.cave ? 'A torch is lit!' : 'Yum!';
   say(`${word} ${helped ? 'You fixed it' : 'Just right'}`);
   if (ses.i < ses.n) {
     after(1.8, ask);
@@ -1639,7 +1664,7 @@ const ring = () => {
 const finish = () => {
   burst('heart', 14);
   tada();
-  say(opt.cave ? 'All lit! Look, treasure' : 'All yummy!');
+  say(opt.boss ? 'Click! It opens' : opt.cave ? 'All lit! Look, treasure' : 'All yummy!');
   act = { k: 'spin', t: 0 };
   after(1.4, () => {
     const x = ses;

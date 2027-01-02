@@ -119,6 +119,7 @@ test('a pack is checked before use: only known fields get through, and bad ones 
     'aloud',
     'levels',
     'practice',
+    'boss',
   ]);
   assert.deepEqual(checkPack({ ...good, practice: good.levels }).practice, pack.levels);
   assert.equal(
