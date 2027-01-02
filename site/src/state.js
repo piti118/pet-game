@@ -14,6 +14,7 @@ import { BASIC, canPlay, getPack } from './exercises.js';
 import { freshPath, mendPath } from './journey.js';
 import { Money } from './money.js';
 import { picksFrom } from './quest.js';
+import { mendTickets } from './tickets.js';
 import { freshTurn, mendTurn } from './turn.js';
 
 export const SAVE_VERSION = 3;
@@ -93,6 +94,7 @@ export const fresh = () => ({
   ask: 'auto',
   mkt: 'day',
   stickers: [], // from the play market
+  ...mendTickets(), // tickets for it, and `playing`: what she paid for and hasn't sold yet
   rest: 0,
   turn: freshTurn(), // the minutes a parent gave her
 });
@@ -175,6 +177,7 @@ export const mend = (o) => {
   b.path = mendPath(o.path);
   if (!Array.isArray(o.path?.picks)) b.path.picks = picksFrom(b.tasks);
   b.turn = mendTurn(o.turn);
+  Object.assign(b, mendTickets(o));
   b.sell = clamp(b.sell, 1, 3);
   if (['auto', 'on', 'off'].includes(o.ask)) b.ask = o.ask;
   if (['day', 'after', 'off'].includes(o.mkt)) b.mkt = o.mkt;

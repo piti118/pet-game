@@ -1,0 +1,290 @@
+{
+  "v": 3,
+  "pts": 214,
+  "stock": {
+    "berry": 4,
+    "rice": 1,
+    "blue": 0,
+    "carrot": 6,
+    "lemon": 2,
+    "broc": 1,
+    "soap": 7,
+    "rain": 3,
+    "power": 9,
+    "bubbles": 2,
+    "treat": 1
+  },
+  "own": ["bow", "sailor", "wings", "stars"],
+  "wear": {
+    "head": "sailor",
+    "back": "wings"
+  },
+  "room": "stars",
+  "goal": "rocket",
+  "decor": {
+    "own": ["ball", "cushion", "pinwheel", "swing", "clock", "drums", "carousel", "garden", "hearts", "wood"],
+    "at": {
+      "play": {
+        "f0": "swing",
+        "f1": "carousel",
+        "f3": "ball",
+        "w1": "clock"
+      },
+      "garden": {
+        "f2": "pinwheel"
+      },
+      "sky": {}
+    },
+    "paper": "hearts",
+    "carpet": "plain",
+    "cost": "high"
+  },
+  "need": {
+    "eat": 29.998609722222223,
+    "wash": 49.99902680555556,
+    "play": 44.99860972222222,
+    "sleep": 79.99888777777778,
+    "brush": 59.999165833333336
+  },
+  "seen": 1798430262881,
+  "price": {
+    "berry": 3,
+    "rice": 3,
+    "blue": 3,
+    "carrot": 2,
+    "lemon": 2,
+    "broc": 2,
+    "soap": 5,
+    "rain": 8,
+    "power": 5,
+    "bubbles": 6,
+    "horn": 20,
+    "dress": 35,
+    "unicorn": 50,
+    "tiara": 45,
+    "rwings": 65,
+    "bow": 10,
+    "specs": 12,
+    "scarf": 15,
+    "crown": 25,
+    "stars": 30,
+    "tie": 16,
+    "party": 18,
+    "hearts2": 24,
+    "ears": 28,
+    "phones": 36,
+    "cape": 48
+  },
+  "path": {
+    "at": "puzzle-2a-story",
+    "from": "puzzle-1c-add",
+    "asked": true,
+    "easy": ["puzzle-1c-compare", "puzzle-2a-compare"],
+    "rooms": {
+      "puzzle-1c-add": [0, 3, 2, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3],
+      "puzzle-2a-add": [0, 3, 2, 3],
+      "puzzle-2a-story": [0, 3, 2, 3]
+    },
+    "owed": {},
+    "review": {
+      "puzzle-1c-add/1": {
+        "step": 0,
+        "due": 20816,
+        "misses": 0
+      }
+    },
+    "picks": ["puzzle-1c-add/0", "puzzle-2a-mix/0", "puzzle-2b-take/4"],
+    "quest": {
+      "day": 20815,
+      "stop": "puzzle-1c-add",
+      "room": 21,
+      "skill": "puzzle-1c-add/1",
+      "why": "pick",
+      "done": true
+    },
+    "check": null,
+    "now": null,
+    "today": {
+      "rooms": 5,
+      "puzzles": 23,
+      "first": 18
+    },
+    "boss": {
+      "mines": 1
+    }
+  },
+  "tasks": [
+    {
+      "id": 1,
+      "pack": "basic-math",
+      "lv": 0,
+      "n": 3,
+      "pts": 10,
+      "rep": true,
+      "done": false,
+      "i": 0,
+      "stars": 0
+    },
+    {
+      "id": 22,
+      "pack": "basic-math",
+      "lv": 5,
+      "n": 10,
+      "pts": 20,
+      "rep": false,
+      "done": true,
+      "i": 10,
+      "stars": 8
+    },
+    {
+      "id": 24,
+      "pack": "puzzle-1c-add",
+      "lv": 0,
+      "n": 5,
+      "pts": 10,
+      "rep": true,
+      "done": false,
+      "i": 2,
+      "stars": 1
+    },
+    {
+      "id": 25,
+      "pack": "puzzle-2a-mix",
+      "lv": 0,
+      "n": 3,
+      "pts": 12,
+      "rep": true,
+      "done": true,
+      "i": 3,
+      "stars": 3
+    },
+    {
+      "id": 26,
+      "pack": "puzzle-2b-take",
+      "lv": 4,
+      "n": 10,
+      "pts": 15,
+      "rep": false,
+      "done": false,
+      "i": 0,
+      "stars": 0
+    }
+  ],
+  "habits": [
+    {
+      "id": 2,
+      "name": "Got dressed",
+      "ic": "shirt",
+      "pts": 3,
+      "n": 0
+    },
+    {
+      "id": 3,
+      "name": "Took a bath",
+      "ic": "bath",
+      "pts": 4,
+      "n": 0
+    },
+    {
+      "id": 4,
+      "name": "Brushed teeth",
+      "ic": "teeth",
+      "pts": 2,
+      "n": 0
+    },
+    {
+      "id": 5,
+      "name": "Helped at home",
+      "ic": "help",
+      "pts": 5,
+      "n": 0
+    },
+    {
+      "id": 6,
+      "name": "Tidied up",
+      "ic": "tidy",
+      "pts": 4,
+      "n": 0
+    },
+    {
+      "id": 7,
+      "name": "School homework",
+      "ic": "write",
+      "pts": 6,
+      "n": 0
+    },
+    {
+      "id": 21,
+      "name": "Watered the plants <3",
+      "ic": "help",
+      "pts": 5,
+      "n": 1
+    }
+  ],
+  "paid": [
+    {
+      "why": "Watered the plants <3",
+      "pts": 5,
+      "ic": "help",
+      "id": 21
+    }
+  ],
+  "nid": 27,
+  "levels": {
+    "basic-math": 6,
+    "puzzle-1c-add": 3,
+    "puzzle-2b-solve": 7,
+    "puzzle-1d-mix": 1
+  },
+  "met": ["corners-add", "hops", "path-visit", "equation-true"],
+  "pets": ["nori", "mint"],
+  "cur": "nori",
+  "friend": "moko",
+  "picked": true,
+  "trail": 4,
+  "last": 20814,
+  "lost": 0,
+  "quilt": false,
+  "stampedDay": 0,
+  "day": 20815,
+  "shift": 0,
+  "pin": "7302",
+  "money": "baht",
+  "ownMoney": {
+    "name": "Shells",
+    "sign": "\u00a7",
+    "worth": 5,
+    "coins": [5, 10, 50]
+  },
+  "batch": {
+    "r": "pancakes",
+    "n": 3,
+    "cooked": true
+  },
+  "stall": {
+    "r": "pancakes",
+    "day": 20815,
+    "served": 2,
+    "got": 6,
+    "sold": 2,
+    "price": 3,
+    "done": false
+  },
+  "sells": 5,
+  "sell": 2,
+  "good": 1,
+  "ask": "on",
+  "mkt": "after",
+  "stickers": ["bunny-cookies", "mouse-cookies", "frog-cupcakes"],
+  "rest": 1798430000000,
+  "turn": {
+    "given": 20,
+    "left": 431000,
+    "math": false
+  },
+  "tickets": 3,
+  "playing": {
+    "r": "pancakes",
+    "cooked": true
+  }
+}

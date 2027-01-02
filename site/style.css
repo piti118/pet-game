@@ -1436,17 +1436,41 @@ h1 {
 .pick.leafy button {
   background: linear-gradient(#f0fbe8, #d8f2ca);
 }
-.stickers {
-  display: flex;
+.tickets,
+.got {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
   font-style: normal;
   font-size: 19px;
   font-weight: 900;
 }
-.stickers svg {
-  width: 26px;
-  height: 26px;
+.tickets svg {
+  width: 40px;
+  height: 40px;
+}
+.tickets.none svg,
+.pocket i:not(.on) svg {
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+.got {
+  margin-left: 10px;
+  font-size: inherit;
+}
+.got svg {
+  width: 44px;
+  height: 44px;
+}
+.pocket {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.pocket svg {
+  display: block;
+  width: 46px;
+  height: 46px;
 }
 .took .price {
   font-size: 34px;

@@ -59,6 +59,7 @@ import {
   nextRoom,
   oldPuzzles,
   roomsOf,
+  starsOf,
   taughtIn,
   startAt,
 } from './journey.js';
@@ -82,6 +83,7 @@ import {
 import { reviewed, skillOf } from './review.js';
 import { KEY, createStorage, fromCode, toCode } from './storage.js';
 import { TURNS, canAdd, endTurn, isMathOpen, isOver, lookIn, minutesLeft, spend, startTurn } from './turn.js';
+import { MOST_TICKETS, addTickets, ticketsFor, useTicket } from './tickets.js';
 import { justUpdated, offlineReady, updateNow, updateReady } from './updates.js';
 import { versionName } from './version.js';
 import { paintClock } from './world/clockface.js';
@@ -370,7 +372,8 @@ World.on({
   },
   done(k) {
     if (pretending) {
-      stall.cooked = true;
+      stall.cooked = S.playing.cooked = true;
+      save();
       return;
     }
     const n = GAIN[k];
@@ -524,25 +527,36 @@ const treasure = ({ stars }) => {
   const before = S.path.at;
   const behind = bossBehind(stop);
   const keys = behind ? bossOf(S.path, behind).keys : 0;
+  const isNew = !starsOf(S.path, stop, number);
   const prize = finishRoom(S.path, stop, number, stars, { day: today(), old: S.path.now?.old });
   const bonus = finishQuest(S.path, stop, number);
   if (prize.moved) cave = null;
   render();
   S.pts += prize.pay + bonus;
+  const tickets =
+    S.mkt === 'off' ? 0 : addTickets(S, ticketsFor({ isNew, stars: prize.stars, isQuest: bonus > 0 }));
   save();
   const found = behind ? bossOf(S.path, behind).keys - keys : 0;
-  chest = { ...prize, bonus, found, stop, number, news: S.path.at === before ? '' : NEWS[prize.moved] || '' };
+  chest = {
+    ...prize,
+    bonus,
+    tickets,
+    found,
+    stop,
+    number,
+    news: S.path.at === before ? '' : NEWS[prize.moved] || '',
+  };
   open(shutChest(prize.stars));
 };
 const showTreasure = () => {
   if (!chest) return;
-  const { stars, pay, bonus, found, stop, number, news } = chest;
+  const { stars, pay, bonus, tickets, found, stop, number, news } = chest;
   const next = news ? null : nextRoom(S.path, stop);
   render();
   bump();
   World.coin();
   open(
-    `${openChest(stars, `+${coins(pay + bonus)}`, [found ? `<span class="found">${ICON.key}You found ${found === 1 ? 'a key' : `${found} keys`}!</span>` : '', bonus ? `Daily quest: ${coins(bonus)} extra!` : '', news].filter(Boolean).join('<br>'))}${!canExplore() ? '<button class="go" data-a="onward:home">Good night</button>' : `<button class="go" data-a="${next === null || next === undefined ? 'onward' : `onward:${stop}:${next}`}">${next === null || next === undefined ? 'To the map' : 'Next room'}</button><div class="row"><button class="go alt" data-a="onward:${stop}:${number}">Play again</button><button class="go alt" data-a="onward:home">Go home</button></div>`}`,
+    `${openChest(stars, `+${coins(pay + bonus)}${tickets ? ` <span class="got">+${tickets}${ICON.ticket}</span>` : ''}`, [found ? `<span class="found">${ICON.key}You found ${found === 1 ? 'a key' : `${found} keys`}!</span>` : '', bonus ? `Daily quest: ${coins(bonus)} extra!` : '', news].filter(Boolean).join('<br>'))}${!canExplore() ? '<button class="go" data-a="onward:home">Good night</button>' : `<button class="go" data-a="${next === null || next === undefined ? 'onward' : `onward:${stop}:${next}`}">${next === null || next === undefined ? 'To the map' : 'Next room'}</button><div class="row"><button class="go alt" data-a="onward:${stop}:${number}">Play again</button><button class="go alt" data-a="onward:home">Go home</button></div>`}`,
   );
 };
 /* The first room of a day also moves the trail, which may bring a present to look at first. */
@@ -904,14 +918,26 @@ const recipe = (k) => {
       back,
   );
 };
-/* ---------- Play market: the same cooking and selling, as often as she likes, for leaves ----------
-   Nothing here touches her coins, her ingredients or the day's real market. All that stays is the stickers. */
+/* ---------- Play market: the same cooking and selling, for leaves, whenever she has a ticket ----------
+   Tickets come from math rooms, see tickets.js. Nothing here touches her coins, her ingredients or the day's real
+   market. All that stays is the stickers. A ticket is for one whole game: what she left halfway waits for her. */
 let pretending = false, // whether the game on screen is a pretend one
   stall = null, // the pretend stall: { r, cooked, got, sold, helped, right, fresh }
   turn = Math.floor(Math.random() * 15), // who comes, and what they want
   skill = 0; // how hard the change is, from her level at the real market
-const playCard = () =>
-  `<button class="job playmarket" data-a="playmarket">${ICON.leaf}<span><b>Play market</b>Just for fun, always open</span><i class="stickers">${ICON.star}${S.stickers.length}</i></button>`;
+const playCard = () => {
+  const { playing, tickets } = S;
+  const note = playing
+    ? `${COOK[playing.r].n} to ${playing.cooked ? 'sell' : 'cook'}`
+    : tickets
+      ? 'Just for fun'
+      : 'Explore to get a ticket';
+  return `<button class="job playmarket" data-a="playmarket">${ICON.leaf}<span><b>Play market</b>${note}</span><i class="tickets ${tickets ? '' : 'none'}" role="img" aria-label="${tickets} ticket${tickets === 1 ? '' : 's'}">${tickets}${ICON.ticket}</i></button>`;
+};
+/* Her pocket: the tickets she has, and the places that are still empty. */
+const pocket = () =>
+  `<div class="pocket" role="img" aria-label="${S.tickets} of ${MOST_TICKETS} tickets">${Array.from({ length: MOST_TICKETS }, (_, i) => `<i class="${i < S.tickets ? 'on' : ''}">${ICON.ticket}</i>`).join('')}</div>`;
+const explore = `<button class="go" data-a="tab:desk">${ICON.map}Go exploring</button>`;
 const album = (fresh = []) =>
   `<div class="album" role="img" aria-label="${S.stickers.length} of ${STICKERS.length} stickers">${Object.keys(
     COOK,
@@ -924,16 +950,25 @@ const album = (fresh = []) =>
     .join('')}</div>`;
 const playMarket = () =>
   open(
-    `<h1>What shall we cook?</h1><div class="pick leafy">${Object.entries(COOK)
-      .map(([r, c]) => `<button data-a="playcook:${r}">${ICON[r]}${c.n}</button>`)
-      .join('')}</div>${album()}${back}`,
+    !S.tickets
+      ? `${mid(pocket(), '<h1>No tickets left</h1>', p('Finish a math room to get one.'))}${explore}${album()}${back}`
+      : `${pocket()}<h1>What shall we cook?</h1><div class="pick leafy">${Object.entries(COOK)
+          .map(([r, c]) => `<button data-a="playcook:${r}">${ICON[r]}${c.n}</button>`)
+          .join('')}</div>${album()}${back}`,
   );
 const readyToSell = () =>
   open(
     `${mid(big(stall.r), `<h1>${COOK[stall.r].n} are ready!</h1>`)}<button class="go leafy" data-a="playstand">${ICON.leaf}Open my stall</button>${back}`,
   );
+/* Cooking starts with an empty stall. It may also be one that she left halfway and that a ticket is paid for. */
+const emptyStall = ({ r, cooked }) => ({ r, cooked, got: 0, sold: 0, helped: 0, right: 0, fresh: [] });
+const cookToPlay = () => {
+  const { r } = S.playing;
+  stall = emptyStall(S.playing);
+  play('cook', { r, need: COOK[r].need, n: BATCH, pretend: true });
+};
 const openPlayStall = (price, fair) => {
-  stall.cooked = false; // sold or not, these treats are gone once the stall opens
+  stall.cooked = false;
   const { r } = stall,
     all = Object.keys(NEIGHBOURS),
     first = turn % all.length;
@@ -952,23 +987,26 @@ const openPlayStall = (price, fair) => {
   turn++;
 };
 const soldForLeaves = (x) => {
+  S.playing = null; // the ticket is used up with the first sale
   stall.got += x.got;
   stall.sold += x.n;
   if (x.helped) stall.helped++;
   if (x.right) stall.right++;
   const sticker = stickerOf(x.who, stall.r);
-  if (S.stickers.includes(sticker)) return;
-  S.stickers.push(sticker);
-  stall.fresh.push(sticker);
+  if (!S.stickers.includes(sticker)) {
+    S.stickers.push(sticker);
+    stall.fresh.push(sticker);
+  }
   save();
 };
 const stallEmpty = () => {
   const { sold, got, fresh, helped, right } = stall;
   skill = clamp(skill + (helped ? -1 : right ? 1 : 0), 1, 3);
   tab = 'market';
+  S.playing = null;
   render();
   open(
-    `${mid(`<h1>${sold} sold!</h1>`, `<div class="took">${Money.leaves.html(got)}</div>`, fresh.length ? p(fresh.length === 1 ? 'A new sticker!' : `${fresh.length} new stickers!`) : '')}${album(fresh)}${asleep() ? '' : `<button class="go leafy" data-a="playmarket">${ICON.leaf}Play again</button>`}${back}`,
+    `${mid(`<h1>${sold} sold!</h1>`, `<div class="took">${Money.leaves.html(got)}</div>`, fresh.length ? p(fresh.length === 1 ? 'A new sticker!' : `${fresh.length} new stickers!`) : '')}${album(fresh)}${asleep() ? '' : S.tickets ? `<button class="go leafy" data-a="playmarket">Play again${ICON.ticket}</button>` : explore}${back}`,
   );
 };
 
@@ -1284,7 +1322,7 @@ const chips = (action, names, on) =>
     .join('')}</div>`;
 const marketSheet = () =>
   open(
-    `<h1>Market</h1>${chips('mkt', MARKET, S.mkt)}<p class="note">It opens once a day, for 4 customers. The play market is always open and pays in leaves, not coins. Closed shuts both.</p><h2>Who sets the price?</h2>${chips('ask', PRICER, S.ask)}${done}`,
+    `<h1>Market</h1>${chips('mkt', MARKET, S.mkt)}<p class="note">It opens once a day, for 4 customers. The play market pays in leaves, not coins. Each time uses a ticket, and she gets one or two for every math room. Closed shuts both.</p><h2>Who sets the price?</h2>${chips('ask', PRICER, S.ask)}${done}`,
   );
 const petSheet = () =>
   open(
@@ -1905,11 +1943,15 @@ const A = {
   sell,
   playmarket() {
     stall = null;
-    playMarket();
+    if (!S.playing) return playMarket();
+    if (!S.playing.cooked) return cookToPlay();
+    stall = emptyStall(S.playing);
+    readyToSell();
   },
   playcook(r) {
-    stall = { r, cooked: false, got: 0, sold: 0, helped: 0, right: 0, fresh: [] };
-    play('cook', { r, need: COOK[r].need, n: BATCH, pretend: true });
+    if (asleep() || !useTicket(S, r)) return;
+    save();
+    cookToPlay();
   },
   playstand() {
     const { fair } = COOK[stall.r];

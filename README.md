@@ -35,6 +35,7 @@ npm run preview  # the built game, with the offline copy
 | `site/src/state.js`      | What a save looks like, and how old ones are upgraded                                                           |
 | `site/src/storage.js`    | Keeping the save on the phone, spare copies and backup codes                                                    |
 | `site/src/turn.js`       | The minutes of play a parent gives her when handing over the phone, and what happens after                      |
+| `site/src/tickets.js`    | What a finished math room gives for the play market, and what a ticket pays for                                 |
 | `site/src/daytime.js`    | The real time: the clock's hands and words, and which sky it is. Drawn by `world/sky.js`, `world/clockface.js`  |
 | `site/src/catalog.js`    | Pets, items, prices and recipes                                                                                 |
 | `site/src/decor.js`      | What stands in the playroom, and what it costs in rooms of math. The toys are in `world/toys.js`                |

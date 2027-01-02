@@ -802,7 +802,7 @@ const scenarios = {
     await g.shot('quest-treasure');
     assert.match(await g.page.textContent('#sheet'), /\+15.*Daily quest: 5 extra!/s);
     const S = await g.saved();
-    assert.deepEqual([S.pts, S.path.quest.done], [pts + 15, true]);
+    assert.deepEqual([S.pts, S.path.quest.done, S.tickets], [pts + 15, true, 4], 'two tickets on top of two');
     await g.act('onward:home');
     await g.act('tab:desk');
     assert.equal(await g.page.locator('.quest, .present').count(), 0, 'nothing more until tomorrow');
@@ -1659,7 +1659,7 @@ const scenarios = {
     // The real market has been today, and tomorrow's cookies wait on the shelf.
     const batch = { r: 'cookies', n: 5, cooked: true };
     const sold = { r: 'cookies', day: today, served: 4, got: 10, sold: 5, price: 2, done: true };
-    const g = await open(site, played({ batch, stall: sold, sells: 4, mkt: 'day' }));
+    const g = await open(site, played({ batch, stall: sold, sells: 4, mkt: 'day', tickets: 2 }));
     const tap = (name) => g.page.locator(`[data-a="${name}"]`).last().tap(); // a sheet lies over the page
     await tap('tab:market');
     const before = await g.saved();
@@ -1678,11 +1678,12 @@ const scenarios = {
     let S = await g.saved();
     assert.equal(S.stickers.length, 4);
     assert.ok(S.stickers.every((k) => k.endsWith('-pancakes')));
-    const { stickers: _, seen: __, turn: _a, ...rest } = S;
-    const { stickers: ___, seen: ____, turn: _b, ...same } = before;
+    assert.deepEqual([S.tickets, S.playing], [1, null], 'one game uses one ticket');
+    const { stickers: _, seen: __, turn: _a, tickets: _c, ...rest } = S;
+    const { stickers: ___, seen: ____, turn: _b, tickets: _d, ...same } = before;
     assert.deepEqual(rest, same, 'coins, ingredients, treats and the real market stay as they were');
 
-    // Leaving halfway loses nothing, and the real market tomorrow pays real coins.
+    // Leaving halfway loses nothing, and the ticket stays good for what she began.
     await tap('playmarket');
     await tap('playcook:cookies');
     await g.page.waitForFunction(() => document.body.dataset.s.startsWith('cook'));
@@ -1690,6 +1691,29 @@ const scenarios = {
     await g.page.waitForSelector('#ui:not(.off)');
     S = await g.saved();
     assert.deepEqual([S.pts, S.batch, S.stickers.length], [before.pts, batch, 4]);
+    assert.deepEqual([S.tickets, S.playing], [0, { r: 'cookies', cooked: false }]);
+    await g.shot('play-market-waiting');
+    await tap('playmarket');
+    await cook(g, 'cookies');
+    await tap('close');
+    await tap('playmarket');
+    await tap('playstand');
+    await tap('playstall');
+    await sellAll(g);
+    await g.page.waitForTimeout(1200);
+    await g.shot('play-market-last');
+    assert.equal(await g.page.locator('#sheet [data-a="playmarket"]').count(), 0);
+    await tap('close');
+    await g.shot('play-market-none');
+    await tap('playmarket');
+    await g.page.waitForTimeout(600);
+    await g.shot('play-market-no-tickets');
+    assert.equal(await g.page.locator('[data-a^="playcook"]').count(), 0, 'no ticket, no cooking');
+    const stickers = (await g.saved()).stickers.length;
+    await tap('tab:desk');
+    assert.match(await g.page.locator('#tabs [aria-current]').textContent(), /Explore/);
+
+    // The real market tomorrow needs no ticket and pays real coins.
     await g.reopenWith({ stall: { ...sold, day: today - 1 } });
     await tap('tab:market');
     await tap('stand');
@@ -1697,25 +1721,28 @@ const scenarios = {
     await sellAll(g);
     S = await g.saved();
     assert.equal(S.pts, before.pts + 10);
-    assert.deepEqual([S.batch, S.sells, S.stickers.length], [null, 5, 4]);
+    assert.deepEqual([S.batch, S.sells, S.stickers.length, S.tickets], [null, 5, stickers, 0]);
     return g;
   },
   async 'the play market fits the smallest phone and leaves with the market'() {
     const save = played({ mkt: 'after', stampedDay: 0, trail: 0, batch: null, stall: null, sells: 0 });
     const g = await open(site, { ...save, money: 'yen' });
     await g.page.setViewportSize({ width: 320, height: 568 });
-    await g.act('tab:market');
-    await g.act('playmarket');
-    await g.page.waitForTimeout(600); // the sheet slides in
-    await g.shot('play-market-small');
-    const { bottom, wide } = await g.page.evaluate(() => {
-      const box = document.querySelector('#sheet > div');
-      return {
-        bottom: document.querySelector('[data-a="close"]').getBoundingClientRect().bottom,
-        wide: box.scrollWidth - box.clientWidth,
-      };
-    });
-    assert.ok(bottom <= 568 && wide <= 0, `${bottom} ${wide}`);
+    for (const tickets of [2, 0]) {
+      await g.reopenWith({ tickets });
+      await g.act('tab:market');
+      await g.act('playmarket');
+      await g.page.waitForTimeout(600); // the sheet slides in
+      await g.shot(`play-market-small-${tickets}`);
+      const { bottom, wide } = await g.page.evaluate(() => {
+        const box = document.querySelector('#sheet > div');
+        return {
+          bottom: document.querySelector('[data-a="close"]').getBoundingClientRect().bottom,
+          wide: box.scrollWidth - box.clientWidth,
+        };
+      });
+      assert.ok(bottom <= 568 && wide <= 0, `${bottom} ${wide}`);
+    }
     await g.act('close');
     await g.reopenWith({ mkt: 'off' });
     assert.equal(await g.page.locator('[data-a="tab:market"]').count(), 0);
