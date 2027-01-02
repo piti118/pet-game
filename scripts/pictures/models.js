@@ -955,6 +955,28 @@ export const MODELS = {
     },
     [-0.35, 0.7],
   ),
+  ticket: is(
+    (g) => {
+      const s = new T.Shape(),
+        [w, h, bite] = [1, 0.56, 0.2];
+      s.moveTo(-w, h);
+      s.lineTo(w, h);
+      for (const side of [1, -1]) {
+        s.lineTo(side * w, side * bite);
+        s.absarc(side * w, 0, bite, (side * PI) / 2, (-side * PI) / 2, side > 0);
+        s.lineTo(side * w, -side * h);
+        s.lineTo(-side * w, -side * h);
+      }
+      made(g, 'gloss', (p) => {
+        p.solid(0xff9a3d, s, 0.16, [0, 0, -0.08]);
+        p.box(0xfff3dc, [1.2, 0.74, 0.1], [0, 0, 0.07], [0, 0, 0], 0.045);
+      });
+      const leaf = made(g, 'gloss', LEAF, [0.02, 0, 0.16]);
+      leaf.scale.setScalar(0.32);
+      leaf.rotation.z = -0.5;
+    },
+    [-0.15, 0.08, 0.28],
+  ),
   leaf: is((g) => made(g, 'gloss', LEAF), [-0.2, 0.05, -0.5]),
   bunny: NEIGHBOUR('bunny'),
   chick: NEIGHBOUR('chick'),
